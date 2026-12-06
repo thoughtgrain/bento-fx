@@ -2,7 +2,7 @@
 
 Twenty-four audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain.
 
-The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**, and every one fits in an insert's 64 KB memory limit.
+The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**, and every one fits in an insert's 64 KB memory limit. Each one has been tested on a bento.
 
 🎧 **Listen first:** [`audio/kit-glitch-demo.mp3`](audio/kit-glitch-demo.mp3) (Kit Glitch going from dry to wild) and [`audio/audition.mp3`](audio/audition.mp3) (all 23 other effects, five seconds each; the order is in [`audio/audition-timeline.txt`](audio/audition-timeline.txt)).
 
@@ -48,7 +48,7 @@ You don't have to copy all 24. Each effect is its own folder, so take only the o
 
 ## The effects at a glance
 
-| Effect | Category | X / Y pad | In one line |
+| Effect | Category | X / Y pad | Summary |
 |---|---|---|---|
 | [Kit Glitch](#kit-glitch) | Multi | Glitch / Chaos | Grid-synced stutters, reverses, pitch jumps, gates and crush, from gentle to intense |
 | [Abyss Verb](#abyss-verb) | Reverb | Decay / Mix | Small rooms to vast halls; Decay sets the space's size too |
@@ -524,7 +524,7 @@ cc -O2 -I <sdk>/include demo.c -lm -o demo
 
 ## How I tested them
 
-Every plugin passes the SDK's `test`, which checks finite output with every control swept at odd block sizes, processing in place, `reset()` matching a fresh instance, and Live FX tails that end. Every one also passes `build` with no warnings. Beyond that, I measured each one against what it's supposed to do:
+Each plugin has been tested on a bento. Before that, every plugin passed the SDK's `test`, which checks finite output with every control swept at odd block sizes, processing in place, `reset()` matching a fresh instance, and Live FX tails that end. Every one also passes `build` with no warnings. Beyond that, I measured each one against what it's supposed to do:
 
 - **Pitch:** Grain Shift lands on its interval; Freq Drift shifts the right way by the right number of Hz and suppresses the mirror sideband by about 50 dB; Comb Tine tunes within 0.1%.
 - **Time:** Hot Echo and Petal Echo echo within 2 ms of the note value; Step Gate opens and closes on its steps.
@@ -533,7 +533,7 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
 - **Dynamics:** Squeeze's gain reduction matches its ratio and knee; Punch Shaper raises or lowers the crest factor in the direction its knobs say.
 - **Levels:** each effect, run on a drum-and-pad loop, stays within a sensible range of the dry level.
 
-The desktop tests can't measure the device's CPU use; the Plugins page's Developer tab does.
+The desktop tests can't measure CPU use, so check the Developer tab of the bento's Plugins page if you stack several of the heavier effects (the reverbs especially).
 
 ## What's in this repo
 
