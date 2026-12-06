@@ -1,6 +1,6 @@
 # bento-fx
 
-Twenty-four audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain.
+Twenty-four audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download the latest release →](https://github.com/thoughtgrain/bento-fx/releases/latest)**
 
 The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**, and every one fits in an insert's 64 KB memory limit. Each one has been tested on a bento.
 
@@ -26,8 +26,8 @@ The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intens
 
 You need bento firmware with plugin support (SDK 1.0 / plugin ABI 1.0).
 
-1. Download this repo (green **Code** button → **Download ZIP**) and unzip it.
-2. Copy the folders inside [`Plugins/`](Plugins) into the `Plugins` folder at the root of your microSD card. If the card has no `Plugins` folder yet, copy the whole `Plugins` folder there.
+1. Download **`bento-fx-v1.0.0.zip`** from the [latest release](https://github.com/thoughtgrain/bento-fx/releases/latest) and unzip it. (Or download this whole repo with the green **Code** button → **Download ZIP**; the same plugins are in its [`Plugins/`](Plugins) folder.)
+2. Copy the folders inside its `Plugins` folder into the `Plugins` folder at the root of your microSD card. If the card has no `Plugins` folder yet, copy the whole `Plugins` folder there.
    **Merge, don't replace:** your card's `Plugins` folder may already hold other plugins (1010music's own, for example). Copy these folders in next to them.
 3. Put the card back in the bento. The plugins show up in the FX browser, listed by category with **Thoughtgrain** as the creator.
 
