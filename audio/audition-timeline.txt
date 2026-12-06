@@ -1,0 +1,24 @@
+0:00  Dry (no effect)
+0:04  Abyss Verb
+0:09  Band Stack
+0:14  Comb Tine
+0:19  Crease Filter
+0:24  Crumble
+0:29  Dusk LP
+0:34  Freq Drift
+0:39  Grain Shift
+0:44  Great Hall
+0:49  Grit Forge
+0:54  Hot Echo
+0:59  Iron Verb
+1:04  Morph Filter
+1:09  Petal Echo
+1:14  Phase Blend
+1:19  Precision EQ
+1:24  Punch Shaper
+1:29  Spiral Flange
+1:34  Squeeze
+1:39  Step Gate
+1:44  Strip EQ
+1:49  Tape Wow
+1:54  Vista Chorus

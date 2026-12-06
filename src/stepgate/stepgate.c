@@ -1,0 +1,182 @@
+//
+//  stepgate.c
+//  Step Gate: a 16-step rhythmic gate (the classic trance gate). Each step
+//  has its own level; Length, Attack and Release shape every pulse.
+//
+//  Copyright (c) 2026 Thoughtgrain
+//
+//  The steps follow the song's position while it plays, so the pattern stays
+//  locked to the bar; stopped, it runs on its own at the tempo. Rotate shifts
+//  the pattern; Random swaps steps for random levels, the same way every time
+//  for a given bar of the song (a new set each bar, repeating every 8 bars).
+//  Depth 0 is no gating at all, 100% is full silence between pulses.
+//
+
+#include "../tg_dsp.h"
+
+#define kSteps	16
+
+enum
+{
+	kS1, kS2, kS3, kS4, kS5, kS6, kS7, kS8, kS9, kS10, kS11, kS12, kS13, kS14, kS15, kS16,
+	kDepth, kLength, kAttack, kRelease, kRate, kRotate, kRandom, kParamCount
+};
+
+#define STEP(key, label, def)	{ key, label, 0.0f, 1.0f, def, mp_unit_percent, mp_curve_linear }
+
+static const mp_param_desc k_params[kParamCount] =
+{
+	STEP("s1", "Step 1", 1.0f),  STEP("s2", "Step 2", 0.0f),  STEP("s3", "Step 3", 0.6f),  STEP("s4", "Step 4", 1.0f),
+	STEP("s5", "Step 5", 0.0f),  STEP("s6", "Step 6", 1.0f),  STEP("s7", "Step 7", 0.6f),  STEP("s8", "Step 8", 0.0f),
+	STEP("s9", "Step 9", 1.0f),  STEP("s10", "Step 10", 0.0f), STEP("s11", "Step 11", 0.6f), STEP("s12", "Step 12", 1.0f),
+	STEP("s13", "Step 13", 0.0f), STEP("s14", "Step 14", 1.0f), STEP("s15", "Step 15", 0.0f), STEP("s16", "Step 16", 0.8f),
+	{ "depth",  "Depth",   0.0f, 1.0f,   0.85f, mp_unit_percent, mp_curve_linear },
+	{ "length", "Length",  0.05f, 1.0f,  0.6f,  mp_unit_percent, mp_curve_linear },	// Of a step
+	{ "atk",    "Attack",  0.5f, 100.0f, 2.0f,  mp_unit_ms,      mp_curve_exp },
+	{ "rel",    "Release", 1.0f, 500.0f, 25.0f, mp_unit_ms,      mp_curve_exp },
+	{ "rate",   "Rate",    0.0f, 3.0f,   1.0f,  mp_unit_choice,  mp_curve_linear },
+	{ "rotate", "Rotate",  0.0f, 15.0f,  0.0f,  mp_unit_int,     mp_curve_linear },
+	{ "random", "Random",  0.0f, 1.0f,   0.0f,  mp_unit_percent, mp_curve_linear },
+};
+
+static const char* const k_rate_names[] = { "1/32", "1/16", "1/8", "1/4" };
+static const float k_rate_steps[] = { 0.5f, 1.0f, 2.0f, 4.0f };		// In 16ths
+static const char* const* const k_choices[kParamCount] =
+{
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, k_rate_names, 0, 0
+};
+
+typedef struct
+{
+	float		sample_rate;
+	float		to_next;		// Frames until the next step
+	float		t;				// Frames into this step
+	unsigned	step;			// 0..15
+	unsigned	cycle;			// Pattern repeats, for Random
+	float		level;			// This step's level
+	float		env;
+	tg_ramp		depth;
+	unsigned	primed;
+} stepgate_state;
+
+
+static unsigned hash32(unsigned x)
+{
+	x ^= x >> 16;
+	x *= 0x7feb352du;
+	x ^= x >> 15;
+	x *= 0x846ca68bu;
+	x ^= x >> 16;
+	return x;
+}
+
+static float step_level(const stepgate_state* st, const float* p, unsigned step)
+{
+	unsigned rot = tg_choice(p[kRotate]) % kSteps;
+	unsigned s = (step + kSteps - rot) % kSteps;
+	float level = p[kS1 + s];
+	unsigned h = hash32((st->cycle % 8u) * 977u + s * 131u + 7u);
+	if ((float)(h >> 8) * (1.0f / 16777216.0f) < p[kRandom])
+		level = (float)((h >> 4) & 15u) / 15.0f;
+	return level;
+}
+
+static void stepgate_reset(void* state)
+{
+	stepgate_state* st = (stepgate_state*)state;
+	float sr = st->sample_rate;
+	memset(st, 0, sizeof(*st));
+	st->sample_rate = sr;
+	st->step = kSteps - 1u;
+}
+
+static void stepgate_init(void* state, const mp_init_info* info)
+{
+	((stepgate_state*)state)->sample_rate = info->sample_rate;
+	stepgate_reset(state);
+}
+
+static void stepgate_process(void* state, const mp_fx_block* blk)
+{
+	stepgate_state* st = (stepgate_state*)state;
+	const float* p = blk->params;
+	const mp_transport* tr = blk->transport;
+	unsigned frames = blk->frames;
+
+	unsigned rate = tg_choice(p[kRate]);
+	if (3u < rate)
+		rate = 3u;
+	float step_frames = k_rate_steps[rate] * tg_step_frames(tr, st->sample_rate);
+	unsigned step_ticks = (unsigned)(k_rate_steps[rate] * (float)(MP_TICKS_PER_BEAT / 4));
+
+	// Locked to the song while it plays
+	if (tr->playing)
+	{
+		unsigned in_pattern = mp_ticks_mod(tr->song_ticks, kSteps * step_ticks);
+		unsigned step = in_pattern / step_ticks;
+		float into = (float)(in_pattern % step_ticks) * step_frames / (float)step_ticks;
+		unsigned cycle = mp_ticks_mod(tr->song_ticks, 8u * kSteps * step_ticks) / (kSteps * step_ticks);
+		// Compare where we are with where the song is, around the pattern
+		float pattern = (float)kSteps * step_frames;
+		float ours = (float)st->step * step_frames + st->t;
+		float theirs = (float)step * step_frames + into;
+		float diff = fabsf(ours - theirs);
+		if (pattern - diff < diff)
+			diff = pattern - diff;
+		if (64.0f < diff  ||  !st->primed)
+		{
+			st->step = step;
+			st->cycle = cycle;
+			st->t = into;
+			st->to_next = step_frames - into;
+			st->level = step_level(st, p, step);
+		}
+	}
+	else if (!st->primed)
+		st->to_next = 0.0f;
+
+	float atk = tg_ms_coef(p[kAttack], st->sample_rate);
+	float rel = tg_ms_coef(p[kRelease], st->sample_rate);
+	float open_frames = p[kLength] * step_frames;
+	tg_ramp_begin(&st->depth, p[kDepth], frames, st->primed);
+	st->primed = 1;
+
+	for (unsigned i = 0; i < frames; i++)
+	{
+		if (st->to_next <= 0.0f)
+		{
+			st->to_next += step_frames;
+			st->t = 0.0f;
+			st->step = (st->step + 1u) % kSteps;
+			if (st->step == 0u)
+				st->cycle++;
+			st->level = step_level(st, p, st->step);
+		}
+
+		float target = (st->t < open_frames) ? st->level : 0.0f;
+		st->env += (target - st->env) * ((st->env < target) ? atk : rel);
+		float depth = tg_ramp_next(&st->depth);
+		float g = 1.0f - depth * (1.0f - st->env);
+
+		blk->out_l[i] = blk->in_l[i] * g;
+		blk->out_r[i] = blk->in_r[i] * g;
+		st->t += 1.0f;
+		st->to_next -= 1.0f;
+	}
+	tg_ramp_end(&st->depth, p[kDepth]);
+	st->env = tg_flush(st->env);
+}
+
+const mp_fx_desc mp_stepgate_desc =
+{
+	MP_ABI_VERSION, "com.thoughtgrain.stepgate", "Step Gate", MP_VERSION(1, 0, 0),
+	kParamCount, k_params,
+	kDepth, kLength,
+	sizeof(stepgate_state), 0,
+	stepgate_init, stepgate_reset, stepgate_process, 0,
+	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
+	k_choices, "Thoughtgrain", MP_CATEGORY_OTHER,
+};
+
+MP_FX_ENTRY(mp_stepgate_desc);

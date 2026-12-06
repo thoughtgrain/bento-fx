@@ -1,0 +1,148 @@
+//
+//  precisioneq.c
+//  Precision EQ: a four-band parametric EQ for detailed work. Every band
+//  has frequency, gain and Q; the outer bands can also be shelves or cuts.
+//
+//  Copyright (c) 2026 Thoughtgrain
+//
+//  Band 1: Bell, Low Shelf or High-pass. Bands 2 and 3: Bell. Band 4: Bell,
+//  High Shelf or Low-pass. For the cut types, Q shapes the corner (0.7 is
+//  flat; higher adds a bump) and Gain is ignored. A bell or shelf at 0 dB is
+//  skipped, so an unused band costs nothing.
+//
+
+#include "../tg_dsp.h"
+
+#define kBands	4
+
+enum
+{
+	kType1, kFreq1, kGain1, kQ1,
+	kFreq2, kGain2, kQ2,
+	kFreq3, kGain3, kQ3,
+	kType4, kFreq4, kGain4, kQ4,
+	kOutput, kParamCount
+};
+
+static const mp_param_desc k_params[kParamCount] =
+{
+	{ "type1", "1 Type", 0.0f,    2.0f,     0.0f,     mp_unit_choice, mp_curve_linear },
+	{ "freq1", "1 Freq", 20.0f,   20000.0f, 80.0f,    mp_unit_hz,     mp_curve_exp },
+	{ "gain1", "1 Gain", -18.0f,  18.0f,    0.0f,     mp_unit_db,     mp_curve_linear },
+	{ "q1",    "1 Q",    0.2f,    16.0f,    0.7f,     mp_unit_none,   mp_curve_exp },
+	{ "freq2", "2 Freq", 20.0f,   20000.0f, 400.0f,   mp_unit_hz,     mp_curve_exp },
+	{ "gain2", "2 Gain", -18.0f,  18.0f,    0.0f,     mp_unit_db,     mp_curve_linear },
+	{ "q2",    "2 Q",    0.2f,    16.0f,    1.0f,     mp_unit_none,   mp_curve_exp },
+	{ "freq3", "3 Freq", 20.0f,   20000.0f, 2500.0f,  mp_unit_hz,     mp_curve_exp },
+	{ "gain3", "3 Gain", -18.0f,  18.0f,    0.0f,     mp_unit_db,     mp_curve_linear },
+	{ "q3",    "3 Q",    0.2f,    16.0f,    1.0f,     mp_unit_none,   mp_curve_exp },
+	{ "type4", "4 Type", 0.0f,    2.0f,     0.0f,     mp_unit_choice, mp_curve_linear },
+	{ "freq4", "4 Freq", 20.0f,   20000.0f, 9000.0f,  mp_unit_hz,     mp_curve_exp },
+	{ "gain4", "4 Gain", -18.0f,  18.0f,    0.0f,     mp_unit_db,     mp_curve_linear },
+	{ "q4",    "4 Q",    0.2f,    16.0f,    0.7f,     mp_unit_none,   mp_curve_exp },
+	{ "out",   "Output", -18.0f,  12.0f,    0.0f,     mp_unit_db,     mp_curve_linear },
+};
+
+static const char* const k_low_types[] = { "Bell", "Low Shelf", "High-pass" };
+static const char* const k_high_types[] = { "Bell", "High Shelf", "Low-pass" };
+static const char* const* const k_choices[kParamCount] =
+{
+	k_low_types, 0, 0, 0,  0, 0, 0,  0, 0, 0,  k_high_types, 0, 0, 0,  0
+};
+
+typedef struct
+{
+	float		sample_rate;
+	tg_bq		f[kBands];
+	tg_bq_state	s[kBands][2];
+	unsigned	on[kBands];
+	tg_ramp		out;
+	unsigned	primed;
+} precisioneq_state;
+
+
+static void set_band(precisioneq_state* st, unsigned b, unsigned type, float freq, float gain, float q)
+{
+	unsigned on = (type == tg_bq_highpass  ||  type == tg_bq_lowpass  ||  0.05f < fabsf(gain));
+	// Shelves sound best with a gentle slope; map Q to the shelf's
+	if (type == tg_bq_lowshelf  ||  type == tg_bq_highshelf)
+		q = tg_clamp(q, 0.3f, 2.0f);
+	tg_bq_set(&st->f[b], type, freq, q, gain, st->sample_rate);
+	if (on  &&  !st->on[b])
+		st->s[b][0].z1 = st->s[b][0].z2 = st->s[b][1].z1 = st->s[b][1].z2 = 0.0f;
+	st->on[b] = on;
+}
+
+static void set_bands(precisioneq_state* st, const float* p)
+{
+	static const unsigned low_map[3] = { tg_bq_peak, tg_bq_lowshelf, tg_bq_highpass };
+	static const unsigned high_map[3] = { tg_bq_peak, tg_bq_highshelf, tg_bq_lowpass };
+	unsigned t1 = tg_choice(p[kType1]);
+	unsigned t4 = tg_choice(p[kType4]);
+	set_band(st, 0, low_map[t1 < 3u ? t1 : 0u], p[kFreq1], p[kGain1], p[kQ1]);
+	set_band(st, 1, tg_bq_peak, p[kFreq2], p[kGain2], p[kQ2]);
+	set_band(st, 2, tg_bq_peak, p[kFreq3], p[kGain3], p[kQ3]);
+	set_band(st, 3, high_map[t4 < 3u ? t4 : 0u], p[kFreq4], p[kGain4], p[kQ4]);
+}
+
+static void precisioneq_reset(void* state)
+{
+	precisioneq_state* st = (precisioneq_state*)state;
+	float sr = st->sample_rate;
+	memset(st, 0, sizeof(*st));
+	st->sample_rate = sr;
+}
+
+static void precisioneq_init(void* state, const mp_init_info* info)
+{
+	((precisioneq_state*)state)->sample_rate = info->sample_rate;
+	precisioneq_reset(state);
+}
+
+static void precisioneq_process(void* state, const mp_fx_block* blk)
+{
+	precisioneq_state* st = (precisioneq_state*)state;
+	const float* p = blk->params;
+	unsigned frames = blk->frames;
+
+	if (!st->primed  ||  blk->params_changed)
+		set_bands(st, p);
+	tg_ramp_begin(&st->out, tg_db(p[kOutput]), frames, st->primed);
+	st->primed = 1;
+
+	for (unsigned i = 0; i < frames; i++)
+	{
+		float l = blk->in_l[i];
+		float r = blk->in_r[i];
+		for (unsigned b = 0; b < kBands; b++)
+		{
+			if (!st->on[b])
+				continue;
+			l = tg_bq_run(&st->f[b], &st->s[b][0], l);
+			r = tg_bq_run(&st->f[b], &st->s[b][1], r);
+		}
+		float g = tg_ramp_next(&st->out);
+		blk->out_l[i] = tg_safe(l * g);
+		blk->out_r[i] = tg_safe(r * g);
+	}
+
+	tg_ramp_end(&st->out, tg_db(p[kOutput]));
+	for (unsigned b = 0; b < kBands; b++)
+	{
+		tg_bq_flush(&st->s[b][0]);
+		tg_bq_flush(&st->s[b][1]);
+	}
+}
+
+const mp_fx_desc mp_precisioneq_desc =
+{
+	MP_ABI_VERSION, "com.thoughtgrain.precisioneq", "Precision EQ", MP_VERSION(1, 0, 0),
+	kParamCount, k_params,
+	kFreq2, kGain2,
+	sizeof(precisioneq_state), 0,
+	precisioneq_init, precisioneq_reset, precisioneq_process, 0,
+	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
+	k_choices, "Thoughtgrain", MP_CATEGORY_EQ,
+};
+
+MP_FX_ENTRY(mp_precisioneq_desc);
