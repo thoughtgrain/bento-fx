@@ -45,6 +45,7 @@ typedef struct
 	unsigned	band_type;
 	float		fast, slow;
 	float		gain_db;		// Smoothed
+	float		gain;			// Linear, where the last block left it
 	float		look[kLook][2];	// The delayed audio
 	unsigned	look_pos;
 	tg_ramp		out, mix;
@@ -70,6 +71,7 @@ static void punchshaper_reset(void* state)
 	float sr = st->sample_rate;
 	memset(st, 0, sizeof(*st));
 	st->sample_rate = sr;
+	st->gain = 1.0f;
 }
 
 static void punchshaper_init(void* state, const mp_init_info* info)
@@ -105,49 +107,76 @@ static void punchshaper_process(void* state, const mp_fx_block* blk)
 	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
 	st->primed = 1;
 
-	for (unsigned i = 0; i < frames; i++)
-	{
-		float in_l = blk->in_l[i];
-		float in_r = blk->in_r[i];
-		float det = 0.5f * (in_l + in_r);
-		if (band != 0u)
-			det = tg_bq_run(&st->band, &st->bs, det);
-		det = fabsf(det);
+	// The followers and gain run once every 4 frames, on their peak, and the
+	// gain glides across them (the look-ahead keeps it in step with the audio)
+	float fa4 = 1.0f - (1.0f - fast_atk) * (1.0f - fast_atk) * (1.0f - fast_atk) * (1.0f - fast_atk);
+	float fr4 = 1.0f - (1.0f - fast_rel) * (1.0f - fast_rel) * (1.0f - fast_rel) * (1.0f - fast_rel);
+	float sa4 = 1.0f - (1.0f - slow_atk) * (1.0f - slow_atk) * (1.0f - slow_atk) * (1.0f - slow_atk);
+	float sr4 = 1.0f - (1.0f - slow_rel) * (1.0f - slow_rel) * (1.0f - slow_rel) * (1.0f - slow_rel);
+	float sm4 = 1.0f - (1.0f - smooth) * (1.0f - smooth) * (1.0f - smooth) * (1.0f - smooth);
 
-		st->fast += (det - st->fast) * ((st->fast < det) ? fast_atk : fast_rel);
-		st->slow += (det - st->slow) * ((st->slow < det) ? slow_atk : slow_rel);
+	// Locals, so they stay in registers
+	float fast = st->fast, slow = st->slow, gain_db = st->gain_db, gain = st->gain;
+	float out = st->out.value, out_step = st->out.step;
+	float mix = st->mix.value, mix_step = st->mix.step;
+	unsigned look_pos = st->look_pos;
+
+	for (unsigned i0 = 0; i0 < frames; i0 += 4u)
+	{
+		unsigned n = (frames - i0 < 4u) ? frames - i0 : 4u;
+		float det = 0.0f;
+		for (unsigned i = i0; i < i0 + n; i++)
+		{
+			float x = 0.5f * (blk->in_l[i] + blk->in_r[i]);
+			if (band != 0u)
+				x = tg_bq_run(&st->band, &st->bs, x);
+			det = fmaxf(det, fabsf(x));
+		}
+
+		fast += (det - fast) * ((fast < det) ? fa4 : fr4);
+		slow += (det - slow) * ((slow < det) ? sa4 : sr4);
 
 		// How far apart the followers are: + attack, - sustain, -1..1
 		float diff = 0.0f;
-		if (gate < st->slow  ||  gate < st->fast)
-			diff = tg_clamp(2.0f * (st->fast - st->slow) / (st->slow + st->fast + 1e-6f), -1.0f, 1.0f);
+		if (gate < slow  ||  gate < fast)
+			diff = tg_clamp(2.0f * (fast - slow) / (slow + fast + 1e-6f), -1.0f, 1.0f);
 		float want = (0.0f < diff) ? atk_db * diff : -sus_db * diff;
-		st->gain_db += (want - st->gain_db) * smooth;
+		gain_db += (want - gain_db) * sm4;
 
-		float g = tg_db(st->gain_db) * tg_ramp_next(&st->out);
-		float mix = tg_ramp_next(&st->mix);
-		// Swap this frame into the look-ahead and take the one from 1.3 ms ago
-		float* slot = st->look[st->look_pos];
-		float d_l = slot[0], d_r = slot[1];
-		slot[0] = in_l;
-		slot[1] = in_r;
-		st->look_pos = (st->look_pos + 1u) & (kLook - 1u);
+		float g_step = (tg_db_fast(gain_db) - gain) / (float)n;
+		for (unsigned i = i0; i < i0 + n; i++)
+		{
+			gain += g_step;
+			float in_l = blk->in_l[i], in_r = blk->in_r[i];
 
-		blk->out_l[i] = tg_safe(d_l + (d_l * g - d_l) * mix);
-		blk->out_r[i] = tg_safe(d_r + (d_r * g - d_r) * mix);
+			// Swap this frame into the look-ahead and take the one from 1.3 ms ago
+			float* slot = st->look[look_pos];
+			float d_l = slot[0], d_r = slot[1];
+			slot[0] = in_l;
+			slot[1] = in_r;
+			look_pos = (look_pos + 1u) & (kLook - 1u);
+
+			float g = gain * out;
+			blk->out_l[i] = tg_safe(d_l + (d_l * g - d_l) * mix);
+			blk->out_r[i] = tg_safe(d_r + (d_r * g - d_r) * mix);
+			out += out_step;
+			mix += mix_step;
+		}
 	}
+	st->gain = gain;
 
 	tg_ramp_end(&st->out, tg_db(p[kOutput]));
 	tg_ramp_end(&st->mix, p[kMix]);
+	st->look_pos = look_pos;
 	tg_bq_flush(&st->bs);
-	st->fast = tg_flush(st->fast);
-	st->slow = tg_flush(st->slow);
-	st->gain_db = tg_flush(st->gain_db);
+	st->fast = tg_flush(fast);
+	st->slow = tg_flush(slow);
+	st->gain_db = tg_flush(gain_db);
 }
 
 const mp_fx_desc mp_punchshaper_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.punchshaper", "Punch Shaper", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.punchshaper", "Punch Shaper", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kAttack, kSustain,
 	sizeof(punchshaper_state), 0,

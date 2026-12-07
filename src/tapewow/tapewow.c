@@ -105,54 +105,82 @@ static void tapewow_process(void* state, const mp_fx_block* blk)
 		drift_step[c] = (tgt - st->drift[c]) * tg_clamp(drift_coef, 0.0f, 1.0f) / (float)frames;
 	}
 
-	for (unsigned i = 0; i < frames; i++)
-	{
-		float in[2] = { blk->in_l[i], blk->in_r[i] };
-		float out[2];
-		float mix = tg_ramp_next(&st->mix);
-		float nlev = tg_ramp_next(&st->noise);
-		float n = tg_noise(&st->seed);
+	// Locals, so they stay in registers
+	float mix = st->mix.value, mix_step = st->mix.step;
+	float nlev = st->noise.value, nlev_step = st->noise.step;
+	float hp_l = st->hp[0], hp_r = st->hp[1], lp_l = st->lp[0], lp_r = st->lp[1], nhp = st->nhp[0];
+	unsigned pos = st->pos, filled = st->filled, seed = st->seed;
+	const tg_line* line_l = &st->line[0];
+	const tg_line* line_r = &st->line[1];
 
-		for (unsigned c = 0; c < 2; c++)
-		{
-			tg_line_write(&st->line[c], st->pos, in[c]);
-			st->drift[c] += drift_step[c];
-
-			float wob = random ? st->drift[c] : 0.8f * tg_sin1(st->phase[c]) + 0.2f * st->drift[c];
-			float d = 1.0f + swing * (1.0f + wob);
-			float y = tg_line_read(&st->line[c], st->pos, d, st->filled);
-
-			// The band: high-pass at Base, low-pass at the top
-			y = tg_hp1(&st->hp[c], y, hp_coef);
-			y = tg_lp1(&st->lp[c], y, lp_coef);
-
-			float hiss = tg_hp1(&st->nhp[c], (c ? -n : n), nhp_coef) * nlev * 0.05f;
-			out[c] = in[c] + (y - in[c]) * mix + hiss;
-		}
-		// Stereo also offsets the right wobble's phase
-		st->phase[0] = tg_wrap(st->phase[0] + inc);
-		st->phase[1] = tg_wrap(st->phase[0] + 0.25f * p[kStereo]);
-
-		blk->out_l[i] = out[0];
-		blk->out_r[i] = out[1];
-		st->pos++;
-		if (st->filled < kLineFrames)
-			st->filled++;
-	}
-
-	tg_ramp_end(&st->mix, p[kMix]);
-	tg_ramp_end(&st->noise, p[kNoise]);
+	// The wobble is slow (10 Hz at most): each channel's delay is worked out
+	// every 16 frames and stepped evenly in between
+	float d[2];
 	for (unsigned c = 0; c < 2; c++)
 	{
-		st->hp[c] = tg_flush(st->hp[c]);
-		st->lp[c] = tg_flush(st->lp[c]);
-		st->nhp[c] = tg_flush(st->nhp[c]);
+		float wob = random ? st->drift[c] : 0.8f * tg_sin1(st->phase[c]) + 0.2f * st->drift[c];
+		d[c] = 1.0f + swing * (1.0f + wob);
 	}
+	for (unsigned i0 = 0; i0 < frames; i0 += 16u)
+	{
+		unsigned n = (frames - i0 < 16u) ? frames - i0 : 16u;
+		st->phase[0] = tg_wrap(st->phase[0] + inc * (float)n);
+		st->phase[1] = tg_wrap(st->phase[0] + 0.25f * p[kStereo]);		// Stereo also offsets the right's phase
+		float step[2];
+		for (unsigned c = 0; c < 2; c++)
+		{
+			st->drift[c] += drift_step[c] * (float)n;
+			float wob = random ? st->drift[c] : 0.8f * tg_sin1(st->phase[c]) + 0.2f * st->drift[c];
+			step[c] = (1.0f + swing * (1.0f + wob) - d[c]) / (float)n;
+		}
+		unsigned checked = (filled < kLineFrames);
+
+		for (unsigned i = i0; i < i0 + n; i++)
+		{
+			float in_l = blk->in_l[i], in_r = blk->in_r[i];
+			tg_line_write(&st->line[0], pos, in_l);
+			tg_line_write(&st->line[1], pos, in_r);
+			filled += checked;
+
+			float yl = checked ? tg_line_read(line_l, pos, d[0], filled) : tg_line_readu(line_l, pos, d[0]);
+			float yr = checked ? tg_line_read(line_r, pos, d[1], filled) : tg_line_readu(line_r, pos, d[1]);
+			d[0] += step[0];
+			d[1] += step[1];
+
+			// The band: high-pass at Base, low-pass at the top
+			hp_l += (yl - hp_l) * hp_coef;
+			hp_r += (yr - hp_r) * hp_coef;
+			lp_l += ((yl - hp_l) - lp_l) * lp_coef;
+			lp_r += ((yr - hp_r) - lp_r) * lp_coef;
+
+			// Hiss: one high-passed noise, inverted on the right
+			float nz = tg_noise(&seed);
+			nhp += (nz - nhp) * nhp_coef;
+			float hiss = (nz - nhp) * nlev * 0.05f;
+
+			blk->out_l[i] = in_l + (lp_l - in_l) * mix + hiss;
+			blk->out_r[i] = in_r + (lp_r - in_r) * mix - hiss;
+			mix += mix_step;
+			nlev += nlev_step;
+			pos++;
+		}
+	}
+
+	st->pos = pos;
+	st->filled = filled;
+	st->seed = seed;
+	tg_ramp_end(&st->mix, p[kMix]);
+	tg_ramp_end(&st->noise, p[kNoise]);
+	st->hp[0] = tg_flush(hp_l);
+	st->hp[1] = tg_flush(hp_r);
+	st->lp[0] = tg_flush(lp_l);
+	st->lp[1] = tg_flush(lp_r);
+	st->nhp[0] = tg_flush(nhp);
 }
 
 const mp_fx_desc mp_tapewow_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.tapewow", "Tape Wow", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.tapewow", "Tape Wow", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kDepth, kSpeed,
 	sizeof(tapewow_state), 2u * kLineFrames * sizeof(short),

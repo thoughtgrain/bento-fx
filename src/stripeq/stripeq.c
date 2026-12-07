@@ -88,33 +88,27 @@ static void stripeq_process(void* state, const mp_fx_block* blk)
 	tg_ramp_begin(&st->gain, tg_db(p[kGain]), frames, st->primed);
 	st->primed = 1;
 
+	// Band by band over the whole block (in place in the output), then the trim
+	float* out_l = blk->out_l;
+	float* out_r = blk->out_r;
+	if (out_l != blk->in_l)
+		memcpy(out_l, blk->in_l, frames * sizeof(float));
+	if (out_r != blk->in_r)
+		memcpy(out_r, blk->in_r, frames * sizeof(float));
+	tg_bq_bands(st->f, st->s, st->on, kBands, out_l, out_r, frames);
+	float g = st->gain.value, g_step = st->gain.step;
 	for (unsigned i = 0; i < frames; i++)
 	{
-		float l = blk->in_l[i];
-		float r = blk->in_r[i];
-		for (unsigned b = 0; b < kBands; b++)
-		{
-			if (!st->on[b])
-				continue;
-			l = tg_bq_run(&st->f[b], &st->s[b][0], l);
-			r = tg_bq_run(&st->f[b], &st->s[b][1], r);
-		}
-		float g = tg_ramp_next(&st->gain);
-		blk->out_l[i] = tg_safe(l * g);
-		blk->out_r[i] = tg_safe(r * g);
+		out_l[i] = tg_safe(out_l[i] * g);
+		out_r[i] = tg_safe(out_r[i] * g);
+		g += g_step;
 	}
-
 	tg_ramp_end(&st->gain, tg_db(p[kGain]));
-	for (unsigned b = 0; b < kBands; b++)
-	{
-		tg_bq_flush(&st->s[b][0]);
-		tg_bq_flush(&st->s[b][1]);
-	}
 }
 
 const mp_fx_desc mp_stripeq_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.stripeq", "Strip EQ", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.stripeq", "Strip EQ", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kMidFreq, kMidGain,
 	sizeof(stripeq_state), 0,

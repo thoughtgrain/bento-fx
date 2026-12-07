@@ -35,13 +35,15 @@ static const char* const* const k_choices[kParamCount] = { 0, k_tg_div_names, 0,
 
 typedef struct
 {
-	tg_half			line[2];
-	tg_half_clock	clk;
+	tg_hstereo		ring;			// Half-rate, interleaved stereo
 	float			sample_rate;
 	float			delay[2];		// Gliding delay times, frames
 	float			lp[2], hp[2];
 	float			lfo;
 	float			tail_peak;
+	unsigned		odd;			// A pair half done
+	float			pend_l, pend_r;	// Its first frame's input
+	float			cur_l, cur_r, prev_l, prev_r;	// The echo, at half rate
 	tg_ramp			mix, drive;
 	unsigned		primed;
 } petalecho_state;
@@ -50,22 +52,32 @@ typedef struct
 static void petalecho_reset(void* state)
 {
 	petalecho_state* st = (petalecho_state*)state;
-	tg_half l0 = st->line[0], l1 = st->line[1];
+	short* data = st->ring.data;
 	float sr = st->sample_rate;
 	memset(st, 0, sizeof(*st));
-	st->line[0] = l0;
-	st->line[1] = l1;
-	st->line[0].acc = st->line[1].acc = 0.0f;
+	tg_hs_init(&st->ring, data, kHalfFrames);
 	st->sample_rate = sr;
 }
 
 static void petalecho_init(void* state, const mp_init_info* info)
 {
 	petalecho_state* st = (petalecho_state*)state;
-	short* at = tg_line_init(&st->line[0].line, (short*)info->buffer, kHalfFrames);
-	tg_line_init(&st->line[1].line, at, kHalfFrames);
+	st->ring.data = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;
 	petalecho_reset(state);
+}
+
+// Channel ch, dh half-rate frames before the next write (dh >= 1), or
+// silence where nothing's written yet
+static inline float read_half(const short* data, unsigned pos, unsigned filled, float dh, unsigned ch)
+{
+	unsigned i = (unsigned)dh;
+	float frac = dh - (float)i;
+	if (filled <= i + 1u)
+		return 0.0f;
+	float a = (float)data[2u * ((pos - i) & (kHalfFrames - 1u)) + ch];
+	float b = (float)data[2u * ((pos - i - 1u) & (kHalfFrames - 1u)) + ch];
+	return (a + (b - a) * frac) * (1.0f / 32767.0f);
 }
 
 static void petalecho_process(void* state, const mp_fx_block* blk)
@@ -95,63 +107,114 @@ static void petalecho_process(void* state, const mp_fx_block* blk)
 		fb = 0.85f;
 	float feed_in = blk->engaged ? 1.0f : 0.0f;
 
-	// Tilt: below zero a low-pass closing from 20 kHz to 800 Hz, above zero a high-pass up to 2 kHz
+	// Tilt: below zero a low-pass closing from 20 kHz to 800 Hz, above zero a
+	// high-pass up to 2 kHz. The echo loop runs at half rate (24 kHz), like
+	// its memory, so the filters are set for that rate.
+	float half_rate = 0.5f * st->sample_rate;
 	float tilt = p[kFilter];
-	float lp_coef = tg_onepole_coef((tilt < 0.0f) ? 20000.0f * tg_exp2(4.6f * tilt) : 20000.0f, st->sample_rate);
-	float hp_coef = tg_onepole_coef((0.0f < tilt) ? 20.0f * tg_exp2(6.6f * tilt) : 5.0f, st->sample_rate);
+	float lp_coef = tg_onepole_coef(fminf((tilt < 0.0f) ? 20000.0f * tg_exp2(4.6f * tilt) : 20000.0f, 0.45f * half_rate), half_rate);
+	float hp_coef = tg_onepole_coef((0.0f < tilt) ? 20.0f * tg_exp2(6.6f * tilt) : 5.0f, half_rate);
+	float glide2 = 2.0f * glide;				// Per pair
 
 	float w = p[kWidth];
 	float drive_gain = 1.0f + 8.0f * p[kDrive];
+	float drive_norm = 0.5f * feed_in / tg_sat(drive_gain);	// Driving doesn't change the level; 0.5 averages the pair
 	float wob_depth = p[kMod] * 0.006f;			// Up to 0.6% of the time
 	float lfo_inc = 0.6f / st->sample_rate;
-	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
+
+	// Mix: dry stays full up to 50%, the echoes reach full at 50%; ramped
+	float mix0 = st->primed ? st->mix.value : p[kMix];
+	float dry = tg_clamp(2.0f - 2.0f * mix0, 0.0f, 1.0f), wet = tg_clamp(2.0f * mix0, 0.0f, 1.0f);
+	float dry_step = (tg_clamp(2.0f - 2.0f * p[kMix], 0.0f, 1.0f) - dry) / (float)frames;
+	float wet_step = (tg_clamp(2.0f * p[kMix], 0.0f, 1.0f) - wet) / (float)frames;
+	st->mix.value = p[kMix];
 	st->primed = 1;
 
+	// The wow is slow (0.6 Hz): once a block is plenty
+	float wob = wob_depth * tg_sin1(st->lfo);
+	st->lfo = tg_wrap(st->lfo + lfo_inc * (float)frames);
+
+	// Locals, so they stay in registers
+	short* const data = st->ring.data;
+	unsigned pos = st->ring.pos, filled = st->ring.filled;
+	float dl = st->delay[0], dr = st->delay[1];
+	float tl = target[0], tr = target[1];
+	float lp_l = st->lp[0], lp_r = st->lp[1], hp_l = st->hp[0], hp_r = st->hp[1];
+	float cur_l = st->cur_l, cur_r = st->cur_r, prev_l = st->prev_l, prev_r = st->prev_r;
+	const float* in_l = blk->in_l;
+	const float* in_r = blk->in_r;
+	float* out_l = blk->out_l;
+	float* out_r = blk->out_r;
 	float peak = 0.0f;
-	for (unsigned i = 0; i < frames; i++)
+	unsigned i = 0;
+
+	// One tick of the echo loop at half rate, for a pair whose summed (driven) input is (xl, xr)
+#define TICK(xl, xr) do { \
+		dl += (tl - dl) * glide2; \
+		dr += (tr - dr) * glide2; \
+		float yl_ = read_half(data, pos, filled, 0.5f * dl * (1.0f + wob), 0u); \
+		float yr_ = read_half(data, pos, filled, 0.5f * dr * (1.0f - wob), 1u); \
+		lp_l += (yl_ - lp_l) * lp_coef; \
+		lp_r += (yr_ - lp_r) * lp_coef; \
+		hp_l += (lp_l - hp_l) * hp_coef; \
+		hp_r += (lp_r - hp_r) * hp_coef; \
+		yl_ = lp_l - hp_l; \
+		yr_ = lp_r - hp_r; \
+		float mono_ = 0.5f * ((xl) + (xr)); \
+		float to_l_ = (xl) + (mono_ - (xl)) * w + fb * (yl_ + (yr_ - yl_) * w); \
+		float to_r_ = (xr) * (1.0f - w) + fb * (yr_ + (yl_ - yr_) * w); \
+		short* wp_ = data + 2u * (pos & (kHalfFrames - 1u)); \
+		wp_[0] = tg_to_short(tg_sat(to_l_)); \
+		wp_[1] = tg_to_short(tg_sat(to_r_)); \
+		pos++; \
+		filled += (filled < kHalfFrames); \
+		prev_l = cur_l; prev_r = cur_r; \
+		cur_l = yl_; cur_r = yr_; \
+		peak = fmaxf(peak, fmaxf(fabsf(yl_), fabsf(yr_))); \
+	} while (0)
+#define DRV(x) (tg_sat((x) * drive_gain) * drive_norm)
+#define OUT(n, yl, yr) do { \
+		out_l[n] = tg_safe(in_l[n] * dry + (yl) * wet); \
+		out_r[n] = tg_safe(in_r[n] * dry + (yr) * wet); \
+		dry += dry_step; \
+		wet += wet_step; \
+	} while (0)
+
+	if (st->odd  &&  i < frames)
 	{
-		float in_l = blk->in_l[i];
-		float in_r = blk->in_r[i];
-		float mix = tg_ramp_next(&st->mix);
-
-		float wob = 1.0f + wob_depth * tg_sin1(st->lfo);
-		st->lfo = tg_wrap(st->lfo + lfo_inc);
-
-		float y[2];
-		for (unsigned c = 0; c < 2; c++)
-		{
-			st->delay[c] += (target[c] - st->delay[c]) * glide;
-			float d = tg_clamp(st->delay[c] * (c ? 2.0f - wob : wob), 4.0f, kMaxDelay);
-			y[c] = tg_half_read(&st->line[c], &st->clk, d);
-			y[c] = tg_lp1(&st->lp[c], y[c], lp_coef);
-			y[c] = tg_hp1(&st->hp[c], y[c], hp_coef);
-		}
-
-		// Input: driven, and at full Width all of it enters on the left
-		float xl = tg_sat(in_l * drive_gain) / tg_sat(drive_gain) * feed_in;
-		float xr = tg_sat(in_r * drive_gain) / tg_sat(drive_gain) * feed_in;
-		float mono = 0.5f * (xl + xr);
-		float to_l = xl + (mono - xl) * w + fb * (y[0] + (y[1] - y[0]) * w);
-		float to_r = xr * (1.0f - w) + fb * (y[1] + (y[0] - y[1]) * w);
-		tg_half_write(&st->line[0], &st->clk, tg_sat(to_l));
-		tg_half_write(&st->line[1], &st->clk, tg_sat(to_r));
-		tg_half_tick(&st->clk, kHalfFrames);
-
-		// Mix: dry stays full up to 50%, the echoes reach full at 50%
-		float dry = tg_clamp(2.0f - 2.0f * mix, 0.0f, 1.0f);
-		float wet = tg_clamp(2.0f * mix, 0.0f, 1.0f);
-		blk->out_l[i] = tg_safe(in_l * dry + y[0] * wet);
-		blk->out_r[i] = tg_safe(in_r * dry + y[1] * wet);
-		peak = fmaxf(peak, fmaxf(fabsf(y[0]), fabsf(y[1])));
+		TICK(st->pend_l + DRV(in_l[0]), st->pend_r + DRV(in_r[0]));
+		OUT(0, 0.5f * (prev_l + cur_l), 0.5f * (prev_r + cur_r));
+		st->odd = 0;
+		i = 1;
 	}
+	for (; i + 1u < frames; i += 2u)
+	{
+		float ol = cur_l, or_ = cur_r;
+		TICK(DRV(in_l[i]) + DRV(in_l[i + 1u]), DRV(in_r[i]) + DRV(in_r[i + 1u]));
+		OUT(i, ol, or_);
+		OUT(i + 1u, 0.5f * (prev_l + cur_l), 0.5f * (prev_r + cur_r));
+	}
+	if (i < frames)
+	{
+		st->pend_l = DRV(in_l[i]);
+		st->pend_r = DRV(in_r[i]);
+		OUT(i, cur_l, cur_r);
+		st->odd = 1;
+	}
+#undef TICK
+#undef DRV
+#undef OUT
+
 	st->tail_peak = peak;
-
-	tg_ramp_end(&st->mix, p[kMix]);
-	for (unsigned c = 0; c < 2; c++)
-	{
-		st->lp[c] = tg_flush(st->lp[c]);
-		st->hp[c] = tg_flush(st->hp[c]);
-	}
+	st->ring.pos = pos;
+	st->ring.filled = filled;
+	st->delay[0] = dl;
+	st->delay[1] = dr;
+	st->cur_l = cur_l; st->cur_r = cur_r; st->prev_l = prev_l; st->prev_r = prev_r;
+	st->lp[0] = tg_flush(lp_l);
+	st->lp[1] = tg_flush(lp_r);
+	st->hp[0] = tg_flush(hp_l);
+	st->hp[1] = tg_flush(hp_r);
 }
 
 static unsigned petalecho_tail(void* state)
@@ -161,7 +224,7 @@ static unsigned petalecho_tail(void* state)
 
 const mp_fx_desc mp_petalecho_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.petalecho", "Petal Echo", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.petalecho", "Petal Echo", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kFeedback, kTime,
 	sizeof(petalecho_state), 2u * kHalfFrames * sizeof(short),

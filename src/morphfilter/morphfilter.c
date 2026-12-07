@@ -152,20 +152,26 @@ static void morphfilter_process(void* state, const mp_fx_block* blk)
 	float w_hp = (0.5f < t) ? 2.0f * t - 1.0f : 0.0f;
 	float w_bp = 1.0f - w_lp - w_hp;
 
-	for (unsigned i = 0; i < frames; i++)
+	// Coefficients every 8 frames, state in locals
+	tg_svf fl = st->f[0], fr = st->f[1];
+	for (unsigned i0 = 0; i0 < frames; i0 += 8u)
 	{
-		float in[2] = { blk->in_l[i], blk->in_r[i] };
-		float out[2];
-		for (unsigned c = 0; c < 2; c++)
+		unsigned n = (frames - i0 < 8u) ? frames - i0 : 8u;
+		float half = 0.5f * (float)n;
+		float k_mid = kk + dk * half;
+		tg_svf_coef c = tg_svf_make(gg + dg * half, k_mid);
+		float bp = w_bp * k_mid;
+		for (unsigned i = i0; i < i0 + n; i++)
 		{
-			tg_svf_out o = tg_svf_run(&st->f[c], in[c], gg, kk);
-			out[c] = tg_safe(w_lp * o.lp + w_bp * kk * o.bp + w_hp * o.hp);
+			tg_svf_out o = tg_svf_tick(&fl, blk->in_l[i], &c);
+			blk->out_l[i] = tg_safe(w_lp * o.lp + bp * o.bp + w_hp * o.hp);
+			o = tg_svf_tick(&fr, blk->in_r[i], &c);
+			blk->out_r[i] = tg_safe(w_lp * o.lp + bp * o.bp + w_hp * o.hp);
 		}
-		blk->out_l[i] = out[0];
-		blk->out_r[i] = out[1];
-		gg += dg;
-		kk += dk;
+		gg += dg * (float)n;
+		kk += dk * (float)n;
 	}
+	st->f[0] = fl; st->f[1] = fr;
 	st->g = g;
 	st->k = k;
 	tg_svf_flush(&st->f[0]);
@@ -174,7 +180,7 @@ static void morphfilter_process(void* state, const mp_fx_block* blk)
 
 const mp_fx_desc mp_morphfilter_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.morphfilter", "Morph Filter", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.morphfilter", "Morph Filter", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kFreq, kType,
 	sizeof(morphfilter_state), 0,

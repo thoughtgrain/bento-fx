@@ -15,6 +15,7 @@
 
 #define kLineFrames	2048u		// 42 ms
 #define kVoices		3
+#define kSub		16u			// Frames between LFO updates
 
 enum { kDepth, kSpeed, kHPF, kWidth, kMix, kParamCount };
 
@@ -69,60 +70,101 @@ static void vistachorus_process(void* state, const mp_fx_block* blk)
 	float hp_coef = tg_onepole_coef(p[kHPF], st->sample_rate);
 	float inc = p[kSpeed] / st->sample_rate;
 
-	tg_ramp_begin(&st->depth, p[kDepth], frames, st->primed);
-	tg_ramp_begin(&st->width, p[kWidth], frames, st->primed);
-	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
+	// Ramps for depth, width and mix
+	float depth0 = st->primed ? st->depth.value : p[kDepth];
+	float width = st->primed ? st->width.value : p[kWidth];
+	float mix = st->primed ? st->mix.value : p[kMix];
+	float depth_step = (p[kDepth] - depth0) / (float)frames;
+	float width_step = (p[kWidth] - width) / (float)frames;
+	float mix_step = (p[kMix] - mix) / (float)frames;
+	st->depth.value = p[kDepth];
+	st->width.value = p[kWidth];
+	st->mix.value = p[kMix];
 	st->primed = 1;
 
-	for (unsigned i = 0; i < frames; i++)
+	// Locals, so they stay in registers
+	const short* data = st->line.data;
+	short* wdata = st->line.data;
+	unsigned pos = st->pos, filled = st->filled;
+	float hp = st->hp;
+	const float scale = 1.0f / (32767.0f * 1.7320508f);	// Short to float, and the three voices add in power (1/sqrt 3)
+
+	// The LFOs are slow (8 Hz at most): each voice's two delays are worked out
+	// every 16 frames and stepped evenly in between
+	float dl[kVoices], dr[kVoices];
+	for (unsigned v = 0; v < kVoices; v++)
 	{
-		float in_l = blk->in_l[i];
-		float in_r = blk->in_r[i];
-		float depth = tg_ramp_next(&st->depth);
-		float width = tg_ramp_next(&st->width);
-		float mix = tg_ramp_next(&st->mix);
-
-		// The lows bypass the chorus
-		float mono = 0.5f * (in_l + in_r);
-		float low = mono - tg_hp1(&st->hp, mono, hp_coef);
-		tg_line_write(&st->line, st->pos, mono - low);
-
-		float wl = 0.0f, wr = 0.0f;
-		for (unsigned v = 0; v < kVoices; v++)
-		{
-			float lfo = tg_sin1(st->phase[v]);
-			float swing = depth * 6.0f * ms;		// Up to +-6 ms
-			wl += tg_line_read(&st->line, st->pos, k_centers[v] * ms + swing * lfo, st->filled);
-			wr += tg_line_read(&st->line, st->pos, k_centers[v] * ms - swing * lfo, st->filled);
-			st->phase[v] = tg_wrap(st->phase[v] + inc * k_rates[v]);
-		}
-		// The voices drift apart, so they add in power, not in step
-		wl *= 0.57735f;
-		wr *= 0.57735f;
-
-		// Width: from both sides the same (0) to fully separate (1)
-		float mid = 0.5f * (wl + wr);
-		float side = 0.5f * (wl - wr) * width;
-		float out_l = low + mid + side;
-		float out_r = low + mid - side;
-
-		blk->out_l[i] = in_l + (out_l - in_l) * mix;
-		blk->out_r[i] = in_r + (out_r - in_r) * mix;
-
-		st->pos++;
-		if (st->filled < kLineFrames)
-			st->filled++;
+		float lfo = tg_sin1(st->phase[v]);
+		float swing = depth0 * 6.0f * ms * lfo;
+		dl[v] = k_centers[v] * ms + swing;
+		dr[v] = k_centers[v] * ms - swing;
 	}
 
-	tg_ramp_end(&st->depth, p[kDepth]);
-	tg_ramp_end(&st->width, p[kWidth]);
-	tg_ramp_end(&st->mix, p[kMix]);
-	st->hp = tg_flush(st->hp);
+	// Frames i0 .. i0 + n, with (full = 1) or without the check for memory not written yet
+#define SPAN(FULL) do { \
+		for (unsigned i = i0; i < i0 + n; i++) \
+		{ \
+			float in_l = blk->in_l[i], in_r = blk->in_r[i]; \
+			float mono = 0.5f * (in_l + in_r); \
+			hp += (mono - hp) * hp_coef; \
+			float low = hp; /* The lows bypass the chorus */ \
+			wdata[pos & (kLineFrames - 1u)] = tg_to_short(mono - low); \
+			if (!(FULL)) filled++; \
+			float wl = 0.0f, wr = 0.0f; \
+			_Pragma("GCC unroll 3") \
+			for (unsigned v = 0; v < kVoices; v++) \
+			{ \
+				unsigned a = (unsigned)dl[v], b = (unsigned)dr[v]; \
+				float fa = dl[v] - (float)a, fb = dr[v] - (float)b; \
+				float a0 = (float)data[(pos - a) & (kLineFrames - 1u)], a1 = (float)data[(pos - a - 1u) & (kLineFrames - 1u)]; \
+				float b0 = (float)data[(pos - b) & (kLineFrames - 1u)], b1 = (float)data[(pos - b - 1u) & (kLineFrames - 1u)]; \
+				if (!(FULL)  &&  filled <= a + 1u) a0 = a1 = 0.0f; \
+				if (!(FULL)  &&  filled <= b + 1u) b0 = b1 = 0.0f; \
+				wl += a0 + (a1 - a0) * fa; \
+				wr += b0 + (b1 - b0) * fb; \
+				dl[v] += sl[v]; \
+				dr[v] += sr[v]; \
+			} \
+			wl *= scale; \
+			wr *= scale; \
+			float mid = 0.5f * (wl + wr); \
+			float side = 0.5f * (wl - wr) * width; /* Width: 0 both sides the same, 1 fully apart */ \
+			blk->out_l[i] = in_l + (low + mid + side - in_l) * mix; \
+			blk->out_r[i] = in_r + (low + mid - side - in_r) * mix; \
+			width += width_step; \
+			mix += mix_step; \
+			pos++; \
+		} \
+	} while (0)
+
+	for (unsigned i0 = 0; i0 < frames; i0 += kSub)
+	{
+		unsigned n = (frames - i0 < kSub) ? frames - i0 : kSub;
+		float depth_end = depth0 + depth_step * (float)(i0 + n);
+		float sl[kVoices], sr[kVoices];
+		for (unsigned v = 0; v < kVoices; v++)
+		{
+			st->phase[v] = tg_wrap(st->phase[v] + inc * k_rates[v] * (float)n);
+			float swing = depth_end * 6.0f * ms * tg_sin1(st->phase[v]);
+			sl[v] = (k_centers[v] * ms + swing - dl[v]) / (float)n;
+			sr[v] = (k_centers[v] * ms - swing - dr[v]) / (float)n;
+		}
+		unsigned full = (kLineFrames <= filled);
+		if (full)
+			SPAN(1u);
+		else
+			SPAN(0u);
+	}
+#undef SPAN
+
+	st->pos = pos;
+	st->filled = filled;
+	st->hp = tg_flush(hp);
 }
 
 const mp_fx_desc mp_vistachorus_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.vistachorus", "Vista Chorus", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.vistachorus", "Vista Chorus", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kDepth, kSpeed,
 	sizeof(vistachorus_state), kLineFrames * sizeof(short),

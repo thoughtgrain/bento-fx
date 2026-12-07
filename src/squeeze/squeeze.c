@@ -35,6 +35,7 @@ typedef struct
 	float		sample_rate;
 	float		sc[2];			// Sidechain high-pass states
 	float		gr;				// Gain reduction, dB (>= 0)
+	float		gain;			// The gain it last reached (linear)
 	tg_ramp		makeup, mix;
 	unsigned	primed;
 } squeeze_state;
@@ -46,6 +47,7 @@ static void squeeze_reset(void* state)
 	float sr = st->sample_rate;
 	memset(st, 0, sizeof(*st));
 	st->sample_rate = sr;
+	st->gain = 1.0f;
 }
 
 static void squeeze_init(void* state, const mp_init_info* info)
@@ -72,15 +74,28 @@ static void squeeze_process(void* state, const mp_fx_block* blk)
 	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
 	st->primed = 1;
 
-	for (unsigned i = 0; i < frames; i++)
-	{
-		float in_l = blk->in_l[i];
-		float in_r = blk->in_r[i];
+	// The gain computer runs once every 4 frames, on their peak, and the gain
+	// glides across them: the fastest attack (0.1 ms) is still 5 frames long
+	float atk4 = 1.0f - (1.0f - atk) * (1.0f - atk) * (1.0f - atk) * (1.0f - atk);
+	float rel4 = 1.0f - (1.0f - rel) * (1.0f - rel) * (1.0f - rel) * (1.0f - rel);
 
-		float dl = tg_hp1(&st->sc[0], in_l, sc_coef);
-		float dr = tg_hp1(&st->sc[1], in_r, sc_coef);
-		float level = fmaxf(fabsf(dl), fabsf(dr));
-		float level_db = (level < 1e-5f) ? -100.0f : 8.6858896f * logf(level);		// 20 log10
+	// Locals, so they stay in registers
+	float sc_l = st->sc[0], sc_r = st->sc[1], gr = st->gr;
+	float gain = st->gain;
+	float makeup = st->makeup.value, makeup_step = st->makeup.step;
+	float mix = st->mix.value, mix_step = st->mix.step;
+
+	for (unsigned i0 = 0; i0 < frames; i0 += 4u)
+	{
+		unsigned n = (frames - i0 < 4u) ? frames - i0 : 4u;
+		float level = 0.0f;
+		for (unsigned i = i0; i < i0 + n; i++)
+		{
+			sc_l += (blk->in_l[i] - sc_l) * sc_coef;
+			sc_r += (blk->in_r[i] - sc_r) * sc_coef;
+			level = fmaxf(level, fmaxf(fabsf(blk->in_l[i] - sc_l), fabsf(blk->in_r[i] - sc_r)));
+		}
+		float level_db = tg_gain_db(fmaxf(level, 1e-5f));		// Fast 20 log10
 
 		// Soft knee, 6 dB wide
 		float over = level_db - thr;
@@ -88,28 +103,36 @@ static void squeeze_process(void* state, const mp_fx_block* blk)
 		if (over <= -3.0f)
 			want = 0.0f;
 		else if (over < 3.0f)
-			want = slope * (over + 3.0f) * (over + 3.0f) / 12.0f;
+			want = slope * (over + 3.0f) * (over + 3.0f) * (1.0f / 12.0f);
 		else
 			want = slope * over;
+		gr += (want - gr) * ((gr < want) ? atk4 : rel4);
 
-		st->gr += (want - st->gr) * ((st->gr < want) ? atk : rel);
-		float gain = tg_db(-st->gr) * tg_ramp_next(&st->makeup);
-		float mix = tg_ramp_next(&st->mix);
-
-		blk->out_l[i] = tg_safe(in_l + (in_l * gain - in_l) * mix);
-		blk->out_r[i] = tg_safe(in_r + (in_r * gain - in_r) * mix);
+		float target = tg_db_fast(-gr);
+		float g_step = (target - gain) / (float)n;
+		for (unsigned i = i0; i < i0 + n; i++)
+		{
+			gain += g_step;
+			float in_l = blk->in_l[i], in_r = blk->in_r[i];
+			float g = gain * makeup;
+			blk->out_l[i] = tg_safe(in_l + (in_l * g - in_l) * mix);
+			blk->out_r[i] = tg_safe(in_r + (in_r * g - in_r) * mix);
+			makeup += makeup_step;
+			mix += mix_step;
+		}
 	}
+	st->gain = gain;
 
 	tg_ramp_end(&st->makeup, tg_db(p[kMakeup]));
 	tg_ramp_end(&st->mix, p[kMix]);
-	st->sc[0] = tg_flush(st->sc[0]);
-	st->sc[1] = tg_flush(st->sc[1]);
-	st->gr = tg_flush(st->gr);
+	st->sc[0] = tg_flush(sc_l);
+	st->sc[1] = tg_flush(sc_r);
+	st->gr = tg_flush(gr);
 }
 
 const mp_fx_desc mp_squeeze_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.squeeze", "Squeeze", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.squeeze", "Squeeze", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kThresh, kMakeup,
 	sizeof(squeeze_state), 0,

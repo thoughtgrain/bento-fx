@@ -2,7 +2,7 @@
 
 Twenty-four audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download the latest release →](https://github.com/thoughtgrain/bento-fx/releases/latest)**
 
-The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**, and every one fits in an insert's 64 KB memory limit. Each one has been tested on a bento.
+The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**, and every one fits in an insert's 64 KB memory limit. Version 1.1 (alpha) makes them all much lighter on the CPU (the heaviest by 60–77%), so they keep running when the rest of the bento is busy.
 
 🎧 **Listen first:** [`audio/kit-glitch-demo.mp3`](audio/kit-glitch-demo.mp3) (Kit Glitch going from dry to wild) and [`audio/audition.mp3`](audio/audition.mp3) (all 23 other effects, five seconds each; the order is in [`audio/audition-timeline.txt`](audio/audition-timeline.txt)).
 
@@ -15,10 +15,12 @@ The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intens
 - [The effects at a glance](#the-effects-at-a-glance)
 - [Effect reference](#effect-reference): every control, with its range and default
 - [Memory, CPU and limits](#memory-cpu-and-limits)
+- [Performance](#performance)
 - [Troubleshooting](#troubleshooting)
 - [Building from source](#building-from-source)
 - [How I tested them](#how-i-tested-them)
 - [What's in this repo](#whats-in-this-repo)
+- [Changelog](#changelog)
 
 ---
 
@@ -111,7 +113,7 @@ One reverb from small rooms to vast halls. **Decay** sets both how long it rings
 | Freq | 500 Hz–16 kHz | 4 kHz | Where the tail's treble damping starts |
 | Gain | 0–100% | 50% | How much treble above Freq survives each pass. 100% keeps it bright; lower is darker |
 | HPF | 20 Hz–2 kHz | 60 Hz | High-pass on what goes into the reverb (keeps kicks and bass out of the tail) |
-| LPF | 500 Hz–20 kHz | 12 kHz | Low-pass on what goes in |
+| LPF | 500 Hz–20 kHz | 12 kHz | Low-pass on what goes in (the reverb itself stops at about 7 kHz, so settings above 6 kHz all sound the same) |
 | Mix | 0–100% | 30% | **Y.** Dry/wet |
 
 ### Band Stack
@@ -228,7 +230,7 @@ A reverb for big spaces: early reflections, pre-delay and long, smooth tails. Th
 | Early | 0–100% | 40% | Level of the early reflections (six taps in the first 50 ms) |
 | Damp | 0–100% | 45% | How fast the treble dies in the tail (damping from 18 kHz down to 1.5 kHz) |
 | Size | 0.5–20 s | 4 s | **X.** Decay time |
-| LPF | 1–20 kHz | 9 kHz | Low-pass on the reverb |
+| LPF | 1–20 kHz | 9 kHz | Low-pass on the reverb (it stops at about 7 kHz, so settings above that all sound the same) |
 | HPF | 20 Hz–1 kHz | 80 Hz | High-pass on the reverb |
 | Mix | 0–100% | 30% | **Y.** Dry/wet |
 
@@ -269,7 +271,7 @@ A bright, dense character reverb in the spirit of early digital plates, with wid
 |---|---|---|---|
 | Size | 30–100% | 80% | **X.** Scales every tank length: small is boxy and metallic, large is a plate |
 | Fdbk | 0–98% | 70% | Decay (70% is about 3 s; 95% is about 13 s) |
-| Bright | 0–100% | 60% | Treble in the tail (damping from 1.5 kHz to 18 kHz) |
+| Bright | 0–100% | 60% | Treble in the tail (damping from 1.5 kHz up to the reverb's 7 kHz top) |
 | Pre | 0–150 ms | 10 ms | Pre-delay |
 | Width | 0–100% | 100% | Stereo width: 0 is mono |
 | Diffuse | 0–100% | 70% | How much the attack is smeared before the tank. Low keeps discrete echoes at the start |
@@ -444,41 +446,87 @@ A wide stereo chorus for anything from subtle movement to a huge stereo image. T
 
 The bento gives each plugin a small block for its variables, plus an optional buffer: up to 64 KB as an insert and 256 KB as a Live FX. All of these fit in 64 KB so they work in both places.
 
-**How the long ones fit.** The delays and reverbs store audio as 16-bit samples, at half the sample rate (24 kHz) internally. That's how a 660 ms stereo delay or a 20-second hall fits in 64 KB. I filter before and after, and the top octave of an echo or reverb tail is mostly absorbed in a real room anyway.
+**How the long ones fit.** The delays store audio as 16-bit samples at half the sample rate (24 kHz), and their whole echo loop runs at that rate. That's how a 660 ms stereo delay fits in 64 KB. The reverbs run at a third of the sample rate (16 kHz), so their tails stop at about 7 kHz. I filter before and after, and the top end of an echo or a reverb tail is mostly absorbed in a real room anyway.
 
 | Effect | Buffer | Code loaded |
 |---|---|---|
-| Kit Glitch | 64 KB | 4.2 KB |
-| Abyss Verb | 57.5 KB | 3.4 KB |
-| Band Stack | none | 2.2 KB |
-| Comb Tine | 32 KB | 2.2 KB |
-| Crease Filter | none | 2.8 KB |
-| Crumble | 64 KB | 2.6 KB |
-| Dusk LP | none | 2.0 KB |
-| Freq Drift | none | 2.1 KB |
-| Grain Shift | 64 KB | 2.4 KB |
-| Great Hall | 61.5 KB | 3.7 KB |
+| Kit Glitch | 64 KB | 4.7 KB |
+| Abyss Verb | 41 KB | 4.2 KB |
+| Band Stack | none | 2.5 KB |
+| Comb Tine | 32 KB | 2.0 KB |
+| Crease Filter | none | 3.1 KB |
+| Crumble | 64 KB | 2.5 KB |
+| Dusk LP | none | 2.2 KB |
+| Freq Drift | none | 2.7 KB |
+| Grain Shift | 64 KB | 2.1 KB |
+| Great Hall | 49 KB | 5.1 KB |
 | Grit Forge | none | 1.9 KB |
-| Hot Echo | 64 KB | 3.0 KB |
-| Iron Verb | 54 KB | 3.7 KB |
-| Morph Filter | none | 1.7 KB |
-| Petal Echo | 64 KB | 3.3 KB |
-| Phase Blend | none | 1.6 KB |
-| Precision EQ | none | 3.2 KB |
-| Punch Shaper | none | 2.4 KB |
-| Spiral Flange | 16 KB | 1.6 KB |
-| Squeeze | none | 1.6 KB |
-| Step Gate | none | 2.2 KB |
-| Strip EQ | none | 2.5 KB |
-| Tape Wow | 8 KB | 2.2 KB |
-| Vista Chorus | 4 KB | 1.5 KB |
+| Hot Echo | 64 KB | 4.0 KB |
+| Iron Verb | 51 KB | 4.6 KB |
+| Morph Filter | none | 1.8 KB |
+| Petal Echo | 64 KB | 4.2 KB |
+| Phase Blend | none | 2.3 KB |
+| Precision EQ | none | 3.5 KB |
+| Punch Shaper | none | 2.6 KB |
+| Spiral Flange | 16 KB | 2.1 KB |
+| Squeeze | none | 1.9 KB |
+| Step Gate | none | 2.1 KB |
+| Strip EQ | none | 2.7 KB |
+| Tape Wow | 8 KB | 2.6 KB |
+| Vista Chorus | 4 KB | 2.8 KB |
 
 What the device allows:
 
-- **Code space:** all the plugins loaded in one project share 65,280 bytes. Mine use 1.5–4.2 KB each, so about 20 of them fit at once. A plugin only loads when something in the project uses it.
+- **Code space:** all the plugins loaded in one project share 65,280 bytes. Mine use 1.8–5.1 KB each, so about 20 of them fit at once. A plugin only loads when something in the project uses it.
 - **Buffered Live FX:** the bento has room for two buffered Live FX at a time (pads A and B), and each insert gets its own buffer.
-- **CPU:** each running copy may use up to 5% of the audio CPU. The reverbs are the heaviest; check them on the device's meter (below).
+- **CPU:** each running copy may use up to 5% of the audio CPU (500 cycles a sample). If a plugin goes over that for four blocks in a row, the bento turns it off. See [Performance](#performance) for where each one sits.
 - **Per project:** up to 32 different plugins loaded, and up to 8 tracks with an insert.
+
+## Performance
+
+*Version 1.1 is an alpha: preliminary tests on a bento have passed, and more are under way.*
+
+The bento turns a plugin off if it uses more than its CPU budget (500 cycles a sample, 64,000 a block) for four blocks in a row. Version 1.0 was too close to that line: once the rest of the bento got busy, the heavier effects dropped out. Version 1.1 cuts the work by 56% across the set, and by 60–77% on the heaviest.
+
+I measured each plugin by building it with the SDK's exact compiler settings, running it on an emulated Cortex-M7 (QEMU's MPS2-AN500 board), and counting the instructions it runs per 128-frame block. Each one ran at its defaults and at busier settings (every EQ band in use, high feedback, and so on); the table shows the heavier of the two, as a share of the 64,000-cycle budget.
+
+| Effect | v1.0 | v1.1 | Less work |
+|---|---|---|---|
+| Great Hall | 133% | 37% | 73% |
+| Spiral Flange | 129% | 30% | 77% |
+| Abyss Verb | 100% | 31% | 69% |
+| Iron Verb | 87% | 33% | 62% |
+| Freq Drift | 77% | 31% | 60% |
+| Grain Shift | 74% | 36% | 52% |
+| Petal Echo | 70% | 22% | 68% |
+| Vista Chorus | 69% | 34% | 51% |
+| Band Stack | 60% | 39% | 34% |
+| Phase Blend | 56% | 20% | 63% |
+| Crease Filter | 55% | 38% | 32% |
+| Tape Wow | 54% | 25% | 55% |
+| Hot Echo | 54% | 20% | 63% |
+| Crumble | 49% | 26% | 47% |
+| Comb Tine | 45% | 21% | 53% |
+| Grit Forge | 39% | 23% | 42% |
+| Strip EQ | 39% | 24% | 39% |
+| Kit Glitch | 36% | 26% | 28% |
+| Precision EQ | 32% | 19% | 40% |
+| Punch Shaper | 31% | 18% | 43% |
+| Squeeze | 30% | 14% | 53% |
+| Dusk LP | 19% | 13% | 30% |
+| Morph Filter | 17% | 10% | 42% |
+| Step Gate | 8% | 6% | 26% |
+
+Instructions are a floor, not the real cycle count. Cache misses on delay-line memory add cycles when the rest of the bento is busy, which is why version 1.0's figures under 100% could still get an effect turned off. The bento's own meter (Project → Plugins → Developer) shows the real numbers.
+
+What changed, in short:
+- **No math-library calls per sample.** `expf`, `logf`, `tanf` and `floorf` in the audio loops became fast approximations (accurate to better than 0.002%) or moved to once per block.
+- **Coefficients and LFOs at control rate.** Filter coefficients, sweep positions and wobble are worked out once a block or every 4–16 frames, and stepped smoothly in between.
+- **State in registers.** Every loop copies its state into local variables, so the compiler keeps it in registers instead of reloading it from memory every sample.
+- **Less memory traffic.** Stereo delay lines are interleaved, the reverbs keep their rings at fixed offsets and their networks in 16-bit units, and EQ bands run two at a time over whole blocks.
+- **Lower internal rates where it can't be heard.** The delays' echo loops run at 24 kHz, like their memory already did, and the reverbs run at 16 kHz.
+
+Most effects sound the same as before; Band Stack, Strip EQ, Precision EQ, Freq Drift, Crumble (at its defaults) and Step Gate produce identical output. The audible differences: the reverbs' tails stop at about 7 kHz instead of about 11 kHz, the delays' repeats are a touch brighter, and the saturators in the feedback loops (and Grit Forge's drive) have a slightly firmer curve.
 
 ## Troubleshooting
 
@@ -510,7 +558,7 @@ python <sdk>/tools/mpsdk.py test src/greathall
 python <sdk>/tools/mpsdk.py render src/dusklp drums.wav out.wav 0.5 0.8
 ```
 
-Every effect except Kit Glitch includes [`src/tg_dsp.h`](src/tg_dsp.h), the shared building blocks: smoothing ramps, one-pole filters, RBJ biquads, a zero-delay-feedback state-variable filter, 16-bit and half-rate delay lines, allpass diffusers, LFO and tempo helpers, and the safety limiter. Everything in it is `static inline`, so each plugin only carries what it uses.
+Every effect except Kit Glitch includes [`src/tg_dsp.h`](src/tg_dsp.h), the shared building blocks: fast `pow2`/`log2`/`floor` approximations, smoothing ramps, one-pole filters, RBJ biquads (including a two-bands-at-a-time stereo runner), a zero-delay-feedback state-variable filter with precomputed coefficients, 16-bit and half-rate delay lines, allpass diffusers, LFO and tempo helpers, and the safety limiter. Everything in it is `static inline`, so each plugin only carries what it uses.
 
 Kit Glitch is self-contained. [`src/kitglitch/demo.c`](src/kitglitch/demo.c) is the desktop harness that rendered its demo: it synthesizes a 120 BPM drum loop, automates Glitch and Chaos over time, and writes a WAV:
 
@@ -524,7 +572,9 @@ cc -O2 -I <sdk>/include demo.c -lm -o demo
 
 ## How I tested them
 
-Each plugin has been tested on a bento. Before that, every plugin passed the SDK's `test`, which checks finite output with every control swept at odd block sizes, processing in place, `reset()` matching a fresh instance, and Live FX tails that end. Every one also passes `build` with no warnings. Beyond that, I measured each one against what it's supposed to do:
+Version 1.0 of each plugin was tested on a bento. Version 1.1 (the speed-up) is an **alpha**: it passes everything below and has passed preliminary tests on a bento, with more device testing still to come. If one misbehaves on your bento, please open an issue.
+
+Every plugin passes the SDK's `test`, which checks finite output with every control swept at odd block sizes, processing in place, `reset()` matching a fresh instance, and Live FX tails that end. Every one also passes `build` with no warnings. Beyond that, I measured each one against what it's supposed to do:
 
 - **Pitch:** Grain Shift lands on its interval; Freq Drift shifts the right way by the right number of Hz and suppresses the mirror sideband by about 50 dB; Comb Tine tunes within 0.1%.
 - **Time:** Hot Echo and Petal Echo echo within 2 ms of the note value; Step Gate opens and closes on its steps.
@@ -532,8 +582,7 @@ Each plugin has been tested on a bento. Before that, every plugin passed the SDK
 - **Filters and EQs:** response curves match their settings; Band Stack is flat to 0.1 dB with every band at 100%.
 - **Dynamics:** Squeeze's gain reduction matches its ratio and knee; Punch Shaper raises or lowers the crest factor in the direction its knobs say.
 - **Levels:** each effect, run on a drum-and-pad loop, stays within a sensible range of the dry level.
-
-The desktop tests can't measure CPU use, so check the Developer tab of the bento's Plugins page if you stack several of the heavier effects (the reverbs especially).
+- **Speed (v1.1):** instruction counts on an emulated Cortex-M7 (see [Performance](#performance)), and every optimized plugin compared against version 1.0's output on the same audio, so I knew which changes altered the sound and by how much.
 
 ## What's in this repo
 
@@ -549,5 +598,11 @@ audio/
   audition.mp3              The other 23, five seconds each
   audition-timeline.txt     Where each effect starts in audition.mp3
 ```
+
+## Changelog
+
+**1.1.0 (alpha):** much lighter on the CPU, 56% less work across the set and 60–77% on the heaviest effects, so they keep running when the rest of the bento is busy. See [Performance](#performance) for the numbers and what changed. The reverbs now run at 16 kHz internally (tails stop at about 7 kHz).
+
+**1.0.0:** first release: Kit Glitch and 23 effects.
 
 © 2026 Thoughtgrain.

@@ -89,23 +89,28 @@ static void dusklp_process(void* state, const mp_fx_block* blk)
 	float dk = (k - st->k) / (float)frames;
 	float g0 = st->g[0], g1 = st->g[1], kk = st->k;
 
-	for (unsigned i = 0; i < frames; i++)
+	// Coefficients every 8 frames (g ramps across the block; a division per
+	// sample isn't needed for that), state in locals
+	tg_svf al = st->a[0], ar = st->a[1], bl = st->b[0], br = st->b[1];
+	for (unsigned i0 = 0; i0 < frames; i0 += 8u)
 	{
-		float l = blk->in_l[i];
-		float r = blk->in_r[i];
-
-		// Resonance drops the passband; give some of it back
-		float comp = 1.0f + 0.5f * (2.0f - kk);
-		l = tg_svf_run(&st->b[0], tg_svf_run(&st->a[0], l, g0, 1.414f).lp, g0, kk).lp;
-		r = tg_svf_run(&st->b[1], tg_svf_run(&st->a[1], r, g1, 1.414f).lp, g1, kk).lp;
-
-		blk->out_l[i] = tg_safe(l * comp);
-		blk->out_r[i] = tg_safe(r * comp);
-		g0 += dg0;
-		g1 += dg1;
-		kk += dk;
+		unsigned n = (frames - i0 < 8u) ? frames - i0 : 8u;
+		float half = 0.5f * (float)n;
+		tg_svf_coef cl1 = tg_svf_make(g0 + dg0 * half, 1.414f), cl2 = tg_svf_make(g0 + dg0 * half, kk + dk * half);
+		tg_svf_coef cr1 = tg_svf_make(g1 + dg1 * half, 1.414f), cr2 = tg_svf_make(g1 + dg1 * half, kk + dk * half);
+		float comp = 1.0f + 0.5f * (2.0f - (kk + dk * half));		// Resonance drops the passband; give some back
+		for (unsigned i = i0; i < i0 + n; i++)
+		{
+			float l = tg_svf_lp(&bl, tg_svf_lp(&al, blk->in_l[i], &cl1), &cl2);
+			float r = tg_svf_lp(&br, tg_svf_lp(&ar, blk->in_r[i], &cr1), &cr2);
+			blk->out_l[i] = tg_safe(l * comp);
+			blk->out_r[i] = tg_safe(r * comp);
+		}
+		g0 += dg0 * (float)n;
+		g1 += dg1 * (float)n;
+		kk += dk * (float)n;
 	}
-
+	st->a[0] = al; st->a[1] = ar; st->b[0] = bl; st->b[1] = br;
 	st->g[0] = g_end[0];
 	st->g[1] = g_end[1];
 	st->k = k;
@@ -118,7 +123,7 @@ static void dusklp_process(void* state, const mp_fx_block* blk)
 
 const mp_fx_desc mp_dusklp_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.dusklp", "Dusk LP", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.dusklp", "Dusk LP", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kFreq, kReso,
 	sizeof(dusklp_state), 0,

@@ -18,6 +18,7 @@
 #include "../tg_dsp.h"
 
 #define kMaxShift	2500.0f		// Hz at full Shift
+#define kChunk		32u
 
 enum { kSpeed, kDepth, kPhase, kLag, kShift, kSpread, kAlt, kMix, kParamCount };
 
@@ -56,19 +57,51 @@ typedef struct
 } freqdrift_state;
 
 
-static float run_chain(chain* ch, const float* k, float x)
+// Run one allpass chain over n samples, x to y. Each section is
+// y[n] = k (x[n] + y[n-2]) - x[n-2], so samples go in pairs: a pair depends
+// only on the pair before, and all four sections run together with their
+// state in registers.
+static void run_chain(chain* ch, const float* k, const float* x, float* y, unsigned n)
 {
+	float xm1[4], xm2[4], ym1[4], ym2[4], c[4];
+#pragma GCC unroll 4
 	for (unsigned s = 0; s < 4; s++)
 	{
-		// y[n] = k (x[n] + y[n-2]) - x[n-2]
-		float y = k[s] * (x + ch->y2[s]) - ch->x2[s];
-		ch->x2[s] = ch->x1[s];
-		ch->x1[s] = x;
-		ch->y2[s] = ch->y1[s];
-		ch->y1[s] = y;
-		x = y;
+		xm1[s] = ch->x1[s]; xm2[s] = ch->x2[s]; ym1[s] = ch->y1[s]; ym2[s] = ch->y2[s]; c[s] = k[s];
 	}
-	return x;
+	unsigned j = 0;
+	for (; j + 1u < n; j += 2u)
+	{
+		float a = x[j], b = x[j + 1u];
+#pragma GCC unroll 4
+		for (unsigned s = 0; s < 4; s++)
+		{
+			float ya = c[s] * (a + ym2[s]) - xm2[s];
+			float yb = c[s] * (b + ym1[s]) - xm1[s];
+			xm2[s] = a; xm1[s] = b; ym2[s] = ya; ym1[s] = yb;
+			a = ya;
+			b = yb;
+		}
+		y[j] = a;
+		y[j + 1u] = b;
+	}
+	if (j < n)
+	{
+		float a = x[j];
+#pragma GCC unroll 4
+		for (unsigned s = 0; s < 4; s++)
+		{
+			float ya = c[s] * (a + ym2[s]) - xm2[s];
+			xm2[s] = xm1[s]; xm1[s] = a; ym2[s] = ym1[s]; ym1[s] = ya;
+			a = ya;
+		}
+		y[j] = a;
+	}
+#pragma GCC unroll 4
+	for (unsigned s = 0; s < 4; s++)
+	{
+		ch->x1[s] = xm1[s]; ch->x2[s] = xm2[s]; ch->y1[s] = ym1[s]; ch->y2[s] = ym2[s];
+	}
 }
 
 static void freqdrift_reset(void* state)
@@ -119,31 +152,50 @@ static void freqdrift_process(void* state, const mp_fx_block* blk)
 	tg_ramp_begin(&st->alt, p[kAlt], frames, st->primed);
 	st->primed = 1;
 
-	for (unsigned i = 0; i < frames; i++)
+	// In chunks of up to 32 frames: each allpass chain runs over the chunk
+	// in one tight loop, then the shift is applied
+	float mix = st->mix.value, mix_step = st->mix.step;
+	float alt = st->alt.value, alt_step = st->alt.step;
+	for (unsigned i0 = 0; i0 < frames; i0 += kChunk)
 	{
-		float in[2] = { blk->in_l[i], blk->in_r[i] };
-		float out[2];
-		float mix = tg_ramp_next(&st->mix);
-		float alt = tg_ramp_next(&st->alt);
+		unsigned n = (frames - i0 < kChunk) ? frames - i0 : kChunk;
+		float re[2][kChunk + 1u], im[2][kChunk];
 		for (unsigned c = 0; c < 2; c++)
 		{
-			float re = st->b_delay[c];			// Path A, one sample late
-			st->b_delay[c] = run_chain(&st->a[c], k_ap_a, in[c]);
-			float im = run_chain(&st->b[c], k_ap_b, in[c]);
-
-			float up = re * st->cos_[c] + im * st->sin_[c];
-			float down = re * st->cos_[c] - im * st->sin_[c];
-			float wet = up + (down - up) * alt;
-			out[c] = tg_safe(in[c] + (wet - in[c]) * mix);
-
-			float nc = st->cos_[c] * rot_c[c] - st->sin_[c] * rot_s[c];
-			st->sin_[c] = st->sin_[c] * rot_c[c] + st->cos_[c] * rot_s[c];
-			st->cos_[c] = nc;
+			const float* in = c ? blk->in_r + i0 : blk->in_l + i0;
+			// Path A, one sample late: written one slot along, after the
+			// last chunk's final sample
+			re[c][0] = st->b_delay[c];
+			run_chain(&st->a[c], k_ap_a, in, re[c] + 1, n);
+			st->b_delay[c] = re[c][n];
+			run_chain(&st->b[c], k_ap_b, in, im[c], n);
 		}
-		blk->out_l[i] = out[0];
-		blk->out_r[i] = out[1];
-	}
 
+		float cl = st->cos_[0], sl = st->sin_[0], cr = st->cos_[1], sr = st->sin_[1];
+		float m = mix, a = alt;
+		for (unsigned j = 0; j < n; j++)
+		{
+			// Up = re cos + im sin, down = re cos - im sin; Alt blends from one to the other
+			float bl = 1.0f - 2.0f * a;
+			float wl = re[0][j] * cl + bl * im[0][j] * sl;
+			float wr = re[1][j] * cr + bl * im[1][j] * sr;
+			float xl = blk->in_l[i0 + j], xr = blk->in_r[i0 + j];
+			blk->out_l[i0 + j] = tg_safe(xl + (wl - xl) * m);
+			blk->out_r[i0 + j] = tg_safe(xr + (wr - xr) * m);
+
+			float t = cl * rot_c[0] - sl * rot_s[0];
+			sl = sl * rot_c[0] + cl * rot_s[0];
+			cl = t;
+			t = cr * rot_c[1] - sr * rot_s[1];
+			sr = sr * rot_c[1] + cr * rot_s[1];
+			cr = t;
+			m += mix_step;
+			a += alt_step;
+		}
+		st->cos_[0] = cl; st->sin_[0] = sl; st->cos_[1] = cr; st->sin_[1] = sr;
+		mix = m;
+		alt = a;
+	}
 	tg_ramp_end(&st->mix, p[kMix]);
 	tg_ramp_end(&st->alt, p[kAlt]);
 	for (unsigned c = 0; c < 2; c++)
@@ -161,7 +213,7 @@ static void freqdrift_process(void* state, const mp_fx_block* blk)
 
 const mp_fx_desc mp_freqdrift_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.freqdrift", "Freq Drift", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.freqdrift", "Freq Drift", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kShift, kAlt,
 	sizeof(freqdrift_state), 0,

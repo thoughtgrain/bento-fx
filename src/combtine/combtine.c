@@ -36,7 +36,7 @@ static const char* const* const k_choices[kParamCount] = { 0, 0, k_tg_phase_name
 
 typedef struct
 {
-	tg_line		line[2];
+	short*		ring;			// Interleaved stereo, kLineFrames frames
 	float		sample_rate;
 	unsigned	pos, filled;
 	float		phase;
@@ -62,9 +62,7 @@ static void combtine_reset(void* state)
 static void combtine_init(void* state, const mp_init_info* info)
 {
 	combtine_state* st = (combtine_state*)state;
-	short* at = (short*)info->buffer;
-	at = tg_line_init(&st->line[0], at, kLineFrames);
-	tg_line_init(&st->line[1], at, kLineFrames);
+	st->ring = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;
 	combtine_reset(state);
 }
@@ -98,38 +96,68 @@ static void combtine_process(void* state, const mp_fx_block* blk)
 		st->delay[0] = target[0];
 		st->delay[1] = target[1];
 	}
-	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
+	float mix = st->primed ? st->mix.value : p[kMix];
+	float mix_step = (p[kMix] - mix) / (float)frames;
+	st->mix.value = p[kMix];
 	st->primed = 1;
 	float glide = 1.0f - expf(-1.0f / (0.005f * st->sample_rate));		// 5 ms
+	float out_gain = 1.0f - 0.5f * p[kFeedback];
+
+	// Locals, so they stay in registers
+	short* const ring = st->ring;
+	unsigned pos = st->pos, filled = st->filled;
+	float dl = st->delay[0], dr = st->delay[1];
+	float lp_l = st->lp[0], lp_r = st->lp[1];
+	float tl = target[0], tr = target[1];
+	const float scale = 1.0f / 32767.0f;
 
 	for (unsigned i = 0; i < frames; i++)
 	{
-		float in[2] = { blk->in_l[i], blk->in_r[i] };
-		float out[2];
-		float mix = tg_ramp_next(&st->mix);
-		for (unsigned c = 0; c < 2; c++)
+		float in_l = blk->in_l[i], in_r = blk->in_r[i];
+		dl += (tl - dl) * glide;
+		dr += (tr - dr) * glide;
+
+		// Each channel's sample one period back (silent where nothing's written yet)
+		unsigned il = (unsigned)dl, ir = (unsigned)dr;
+		float fl = dl - (float)il, fr = dr - (float)ir;
+		const short* al = ring + 2u * ((pos - il) & (kLineFrames - 1u));
+		const short* bl = ring + 2u * ((pos - il - 1u) & (kLineFrames - 1u));
+		const short* ar = ring + 2u * ((pos - ir) & (kLineFrames - 1u));
+		const short* br = ring + 2u * ((pos - ir - 1u) & (kLineFrames - 1u));
+		float back_l = ((float)al[0] + ((float)bl[0] - (float)al[0]) * fl) * scale;
+		float back_r = ((float)ar[1] + ((float)br[1] - (float)ar[1]) * fr) * scale;
+		if (filled < kLineFrames)
 		{
-			st->delay[c] += (target[c] - st->delay[c]) * glide;
-			float back = tg_line_read(&st->line[c], st->pos, st->delay[c], st->filled);
-			back = tg_lp1(&st->lp[c], back, lp_coef);
-			float y = tg_sat(in[c] + fb * back);
-			tg_line_write(&st->line[c], st->pos, y);
-			out[c] = in[c] + (y * (1.0f - 0.5f * p[kFeedback]) - in[c]) * mix;
+			if (filled <= il + 1u) back_l = 0.0f;
+			if (filled <= ir + 1u) back_r = 0.0f;
+			filled++;
 		}
-		blk->out_l[i] = tg_safe(out[0]);
-		blk->out_r[i] = tg_safe(out[1]);
-		st->pos++;
-		if (st->filled < kLineFrames)
-			st->filled++;
+
+		lp_l += (back_l - lp_l) * lp_coef;
+		lp_r += (back_r - lp_r) * lp_coef;
+		float yl = tg_sat(in_l + fb * lp_l);
+		float yr = tg_sat(in_r + fb * lp_r);
+		short* w = ring + 2u * (pos & (kLineFrames - 1u));
+		w[0] = tg_to_short(yl);
+		w[1] = tg_to_short(yr);
+
+		blk->out_l[i] = tg_safe(in_l + (yl * out_gain - in_l) * mix);
+		blk->out_r[i] = tg_safe(in_r + (yr * out_gain - in_r) * mix);
+		mix += mix_step;
+		pos++;
 	}
-	tg_ramp_end(&st->mix, p[kMix]);
-	st->lp[0] = tg_flush(st->lp[0]);
-	st->lp[1] = tg_flush(st->lp[1]);
+
+	st->pos = pos;
+	st->filled = filled;
+	st->delay[0] = dl;
+	st->delay[1] = dr;
+	st->lp[0] = tg_flush(lp_l);
+	st->lp[1] = tg_flush(lp_r);
 }
 
 const mp_fx_desc mp_combtine_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.combtine", "Comb Tine", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.combtine", "Comb Tine", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kFreq, kFeedback,
 	sizeof(combtine_state), 2u * kLineFrames * sizeof(short),

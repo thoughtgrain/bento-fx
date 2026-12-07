@@ -139,38 +139,45 @@ static void stepgate_process(void* state, const mp_fx_block* blk)
 	float atk = tg_ms_coef(p[kAttack], st->sample_rate);
 	float rel = tg_ms_coef(p[kRelease], st->sample_rate);
 	float open_frames = p[kLength] * step_frames;
-	tg_ramp_begin(&st->depth, p[kDepth], frames, st->primed);
+	float depth = st->primed ? st->depth.value : p[kDepth];
+	float depth_step = (p[kDepth] - depth) / (float)frames;
+	st->depth.value = p[kDepth];
 	st->primed = 1;
+
+	// Locals, so they stay in registers; a new step (rare) goes through the struct
+	float to_next = st->to_next, t = st->t, env = st->env, level = st->level;
 
 	for (unsigned i = 0; i < frames; i++)
 	{
-		if (st->to_next <= 0.0f)
+		if (to_next <= 0.0f)
 		{
-			st->to_next += step_frames;
-			st->t = 0.0f;
+			to_next += step_frames;
+			t = 0.0f;
 			st->step = (st->step + 1u) % kSteps;
 			if (st->step == 0u)
 				st->cycle++;
-			st->level = step_level(st, p, st->step);
+			level = step_level(st, p, st->step);
 		}
 
-		float target = (st->t < open_frames) ? st->level : 0.0f;
-		st->env += (target - st->env) * ((st->env < target) ? atk : rel);
-		float depth = tg_ramp_next(&st->depth);
-		float g = 1.0f - depth * (1.0f - st->env);
+		float target = (t < open_frames) ? level : 0.0f;
+		env += (target - env) * ((env < target) ? atk : rel);
+		float g = 1.0f - depth * (1.0f - env);
 
 		blk->out_l[i] = blk->in_l[i] * g;
 		blk->out_r[i] = blk->in_r[i] * g;
-		st->t += 1.0f;
-		st->to_next -= 1.0f;
+		depth += depth_step;
+		t += 1.0f;
+		to_next -= 1.0f;
 	}
-	tg_ramp_end(&st->depth, p[kDepth]);
-	st->env = tg_flush(st->env);
+	st->to_next = to_next;
+	st->t = t;
+	st->level = level;
+	st->env = tg_flush(env);
 }
 
 const mp_fx_desc mp_stepgate_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.stepgate", "Step Gate", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.stepgate", "Step Gate", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kDepth, kLength,
 	sizeof(stepgate_state), 0,
