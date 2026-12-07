@@ -33,7 +33,7 @@ static const mp_param_desc k_params[kParamCount] =
 
 typedef struct
 {
-	tg_line		line[2];
+	short*		ring;			// Interleaved stereo, kLineFrames frames
 	float		sample_rate;
 	unsigned	pos, filled;
 	float		grain;			// Grain phase, 0..1
@@ -60,8 +60,7 @@ static void grainshift_reset(void* state)
 static void grainshift_init(void* state, const mp_init_info* info)
 {
 	grainshift_state* st = (grainshift_state*)state;
-	short* at = tg_line_init(&st->line[0], (short*)info->buffer, kLineFrames);
-	tg_line_init(&st->line[1], at, kLineFrames);
+	st->ring = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;
 	grainshift_reset(state);
 }
@@ -84,61 +83,92 @@ static void grainshift_process(void* state, const mp_fx_block* blk)
 	if (!st->primed)
 		st->ratio = ratio;
 	float ratio_step = (ratio - st->ratio) / (float)frames;
-	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
+	float mix = st->primed ? st->mix.value : p[kMix];
+	float mix_step = (p[kMix] - mix) / (float)frames;
+	st->mix.value = p[kMix];
 	st->primed = 1;
+
+	// Locals, so they stay in registers
+	short* const ring = st->ring;
+	unsigned pos = st->pos, filled = st->filled;
+	float grain = st->grain, r = st->ratio;
+	float hp_l = st->hp[0], hp_r = st->hp[1], lp_l = st->lp[0], lp_r = st->lp[1];
+	float fb_l = st->fb[0], fb_r = st->fb[1];
+	unsigned down = (st->ratio <= 1.0f);
+	float inv_window = 1.0f / window;
+	const float scale = 1.0f / 32767.0f;
 
 	for (unsigned i = 0; i < frames; i++)
 	{
-		float in[2] = { blk->in_l[i], blk->in_r[i] };
-		float mix = tg_ramp_next(&st->mix);
+		float xl = blk->in_l[i], xr = blk->in_r[i];
+		short* w = ring + 2u * (pos & (kLineFrames - 1u));
+		w[0] = tg_to_short(tg_sat(xl + fbk * fb_l));
+		w[1] = tg_to_short(tg_sat(xr + fbk * fb_r));
+		filled += (filled < kLineFrames);
 
-		for (unsigned c = 0; c < 2; c++)
-			tg_line_write(&st->line[c], st->pos, tg_sat(in[c] + fbk * st->fb[c]));
+		// The delay grows (pitch down) or shrinks (pitch up) across a grain;
+		// the second head is half a grain behind
+		float h2 = (grain < 0.5f) ? grain + 0.5f : grain - 0.5f;
+		float d1 = 1.0f + (down ? grain : 1.0f - grain) * window;
+		float d2 = 1.0f + (down ? h2 : 1.0f - h2) * window;
+		float sw = tg_sin1(0.5f * grain);			// sin(pi grain)
+		float w1 = sw * sw;							// Hann; the other head's is 1 - w1
+		float w2 = 1.0f - w1;
 
-		// The delay grows (pitch down) or shrinks (pitch up) across a grain
-		float h1 = st->grain;
-		float h2 = tg_wrap(st->grain + 0.5f);
-		float d1 = (st->ratio <= 1.0f) ? 1.0f + h1 * window : 1.0f + (1.0f - h1) * window;
-		float d2 = (st->ratio <= 1.0f) ? 1.0f + h2 * window : 1.0f + (1.0f - h2) * window;
-		float w1 = tg_sin1(0.5f * h1);
-		float w2 = tg_sin1(0.5f * h2);
-		w1 *= w1;
-		w2 *= w2;
-
-		float out[2];
-		for (unsigned c = 0; c < 2; c++)
+		// Both heads, both channels (silent where nothing's written yet)
+		unsigned i1 = (unsigned)d1, i2 = (unsigned)d2;
+		float f1 = d1 - (float)i1, f2 = d2 - (float)i2;
+		if (filled < kLineFrames)				// Only in the first third of a second
 		{
-			float wet = w1 * tg_line_read(&st->line[c], st->pos, d1, st->filled)
-					  + w2 * tg_line_read(&st->line[c], st->pos, d2, st->filled);
-			wet = tg_hp1(&st->hp[c], wet, hp_coef);
-			wet = tg_lp1(&st->lp[c], wet, lp_coef);
-			st->fb[c] = wet;
-			out[c] = tg_safe(in[c] + (wet - in[c]) * mix);
+			if (filled <= i1 + 1u) w1 = 0.0f;
+			if (filled <= i2 + 1u) w2 = 0.0f;
 		}
-		blk->out_l[i] = out[0];
-		blk->out_r[i] = out[1];
+		const short* a1 = ring + 2u * ((pos - i1) & (kLineFrames - 1u));
+		const short* b1 = ring + 2u * ((pos - i1 - 1u) & (kLineFrames - 1u));
+		const short* a2 = ring + 2u * ((pos - i2) & (kLineFrames - 1u));
+		const short* b2 = ring + 2u * ((pos - i2 - 1u) & (kLineFrames - 1u));
+		w1 *= scale;
+		w2 *= scale;
+		float wl = w1 * ((float)a1[0] + ((float)b1[0] - (float)a1[0]) * f1) + w2 * ((float)a2[0] + ((float)b2[0] - (float)a2[0]) * f2);
+		float wr = w1 * ((float)a1[1] + ((float)b1[1] - (float)a1[1]) * f1) + w2 * ((float)a2[1] + ((float)b2[1] - (float)a2[1]) * f2);
 
-		// The grain phase moves by |1 - ratio| / window per frame
-		st->grain = tg_wrap(st->grain + fabsf(1.0f - st->ratio) / window);
-		st->ratio += ratio_step;
-		st->pos++;
-		if (st->filled < kLineFrames)
-			st->filled++;
+		hp_l += (wl - hp_l) * hp_coef;
+		hp_r += (wr - hp_r) * hp_coef;
+		wl -= hp_l;
+		wr -= hp_r;
+		lp_l += (wl - lp_l) * lp_coef;
+		lp_r += (wr - lp_r) * lp_coef;
+		fb_l = lp_l;
+		fb_r = lp_r;
+
+		blk->out_l[i] = tg_safe(xl + (lp_l - xl) * mix);
+		blk->out_r[i] = tg_safe(xr + (lp_r - xr) * mix);
+		mix += mix_step;
+
+		// The grain moves by |1 - ratio| / window per frame
+		grain += fabsf(1.0f - r) * inv_window;
+		if (1.0f <= grain)
+			grain -= 1.0f;
+		r += ratio_step;
+		down = (r <= 1.0f);
+		pos++;
 	}
 
+	st->pos = pos;
+	st->filled = filled;
+	st->grain = grain;
 	st->ratio = ratio;
-	tg_ramp_end(&st->mix, p[kMix]);
-	for (unsigned c = 0; c < 2; c++)
-	{
-		st->hp[c] = tg_flush(st->hp[c]);
-		st->lp[c] = tg_flush(st->lp[c]);
-		st->fb[c] = tg_flush(st->fb[c]);
-	}
+	st->hp[0] = tg_flush(hp_l);
+	st->hp[1] = tg_flush(hp_r);
+	st->lp[0] = tg_flush(lp_l);
+	st->lp[1] = tg_flush(lp_r);
+	st->fb[0] = tg_flush(fb_l);
+	st->fb[1] = tg_flush(fb_r);
 }
 
 const mp_fx_desc mp_grainshift_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.grainshift", "Grain Shift", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.grainshift", "Grain Shift", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kTune, kFeedback,
 	sizeof(grainshift_state), 2u * kLineFrames * sizeof(short),

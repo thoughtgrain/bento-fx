@@ -11,9 +11,13 @@
 //  a delay, damping (Bright) and a low cut, another allpass and a delay,
 //  each branch feeding the other. Feedback sets how much goes round again;
 //  Size scales every tank length. Output taps come from several points in
-//  both branches, which is what makes it dense and wide. It runs at 24 kHz
-//  in 16-bit lines to fit an insert's 64 KB. As a Live FX it rings out after
+//  both branches, which is what makes it dense and wide. It runs at 16 kHz,
+//  a third of the sample rate, in 16-bit lines, to fit an insert's 64 KB
+//  and keep the work down. As a Live FX it rings out after
 //  release, with feedback capped so it always fades.
+//
+//  Speed: every ring sits in the buffer at a fixed offset; lengths and taps
+//  are worked out once a block; the tank ticks once every three frames.
 //
 
 #include "../tg_dsp.h"
@@ -34,113 +38,155 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "mix",   "Mix",     0.0f,  1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 };
 
-// Tank pieces at 24 kHz, full Size, and their rings
+// Tank pieces at 16 kHz and full Size, their rings, and where the rings sit
 enum { ap_a1, dl_a1, ap_a2, dl_a2, ap_b1, dl_b1, ap_b2, dl_b2, kTank };
-static const unsigned k_len[kTank] = { 542, 3590, 1451, 2999, 732, 3400, 2041, 2550 };
-static const unsigned k_ring[kTank] = { 1024, 4096, 2048, 4096, 1024, 4096, 2048, 4096 };
-static const unsigned k_diff_len[4] = { 115, 86, 305, 223 };
-static const unsigned k_diff_ring[4] = { 128, 128, 512, 256 };
+static const unsigned k_len[kTank] = { 359, 2393, 967, 1999, 487, 2267, 1361, 1699 };
+#define M_AP1	511u
+#define M_DL	4095u
+#define M_AP2	2047u
+#define O_AP_A1	0u
+#define O_DL_A1	512u
+#define O_AP_A2	4608u
+#define O_DL_A2	6656u
+#define O_AP_B1	10752u
+#define O_DL_B1	11264u
+#define O_AP_B2	15360u
+#define O_DL_B2	17408u
+#define O_DIFF0	21504u			// Input diffusers: 79, 59, 199 and 149 ticks
+#define O_DIFF1	21632u
+#define O_DIFF2	21696u
+#define O_DIFF3	21952u
+#define O_PRE	22208u
+#define kBufShorts	(O_PRE + kPreSize)
 
 typedef struct
 {
-	tg_line		tank[kTank];
-	tg_line		diff[4];
-	tg_line		pre;
+	short*		buf;			// Every ring, at the offsets above
 	float		sample_rate, core_rate;
 	unsigned	pos, filled, odd;
-	float		acc;
+	float		pending;
 	float		damp[2], lowc[2];
 	float		cross[2];		// Each branch's output, fed into the other
 	float		cur_l, cur_r, prev_l, prev_r;
+	float		in_lp;
 	float		up[2];
-	tg_bq		aa;
-	tg_bq_state	aa_s;
 	float		tail_peak;
-	tg_ramp		mix;
+	float		mix;
 	unsigned	primed;
 } ironverb_state;
+
+// Per-block settings for the tank
+typedef struct
+{
+	unsigned	len[kTank];
+	unsigned	tap[6];			// Output taps
+	unsigned	pre;
+	float		fb, dg, dg2, damp, lowc;
+} core_set;
 
 
 static void ironverb_reset(void* state)
 {
 	ironverb_state* st = (ironverb_state*)state;
-	st->pos = st->filled = st->odd = 0;
-	st->acc = 0.0f;
-	st->damp[0] = st->damp[1] = st->lowc[0] = st->lowc[1] = 0.0f;
-	st->cross[0] = st->cross[1] = 0.0f;
-	st->cur_l = st->cur_r = st->prev_l = st->prev_r = 0.0f;
-	st->up[0] = st->up[1] = 0.0f;
-	st->aa_s.z1 = st->aa_s.z2 = 0.0f;
-	st->tail_peak = 0.0f;
-	st->mix.value = st->mix.step = 0.0f;
-	st->primed = 0;
+	short* buf = st->buf;
+	float sr = st->sample_rate, cr = st->core_rate;
+	memset(st, 0, sizeof(*st));
+	st->buf = buf;
+	st->sample_rate = sr;
+	st->core_rate = cr;
 }
 
 static void ironverb_init(void* state, const mp_init_info* info)
 {
 	ironverb_state* st = (ironverb_state*)state;
-	short* at = (short*)info->buffer;
-	for (unsigned i = 0; i < kTank; i++)
-		at = tg_line_init(&st->tank[i], at, k_ring[i]);
-	for (unsigned i = 0; i < 4u; i++)
-		at = tg_line_init(&st->diff[i], at, k_diff_ring[i]);
-	tg_line_init(&st->pre, at, kPreSize);
+	st->buf = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;
-	st->core_rate = 0.5f * info->sample_rate;
-	tg_bq_set(&st->aa, tg_bq_lowpass, 0.22f * info->sample_rate, 0.707f, 0.0f, info->sample_rate);
+	st->core_rate = info->sample_rate / 3.0f;
 	ironverb_reset(state);
 }
 
-static void core_tick(ironverb_state* st, float x, const float* p, float fb, float size,
-					  float damp_coef, float low_coef)
+// The network runs in short units (x 32767), so reads and writes need no scaling
+#define RD(off, mask, d)	((checked && filled <= (d)) ? 0.0f : (float)buf[(off) + ((pos - (d)) & (mask))])
+#define WR(off, mask, v)	(buf[(off) + (pos & (mask))] = tg_short_raw(v))
+// Schroeder allpass on the ring at off, d ticks long, coefficient g
+#define AP(off, mask, d, g, x) ({ \
+		float d_ = RD(off, mask, d); \
+		float v_ = (x) + (g) * d_; \
+		WR(off, mask, v_); \
+		d_ - (g) * v_; })
+
+static inline __attribute__((always_inline)) void core_tick(ironverb_state* st, float x, const core_set* cs, unsigned checked)
 {
-	unsigned pos = st->pos, f = st->filled;
-	unsigned len[kTank];
-	for (unsigned i = 0; i < kTank; i++)
-		len[i] = (unsigned)((float)k_len[i] * size);
+	short* const buf = st->buf;
+	unsigned pos = st->pos;
+	unsigned filled = st->filled;
+	x *= 32767.0f;
+	const unsigned* len = cs->len;
 
-	tg_line_write(&st->pre, pos, x);
-	x = tg_line_read(&st->pre, pos, p[kPre] * 0.001f * st->core_rate, f + 1u);
-
-	float dg = 0.75f * p[kDiffuse];
-	for (unsigned i = 0; i < 4u; i++)
-		x = tg_allpass(&st->diff[i], pos, k_diff_len[i], (i < 2u) ? dg : 0.85f * dg, x, f);
-
-	// Branch A takes the input plus branch B's output, and the reverse
-	float out[2];
-	for (unsigned b = 0; b < 2u; b++)
+	WR(O_PRE, kPreSize - 1u, x);
+	if (cs->pre != 0u)
 	{
-		unsigned o = b * 4u;
-		float v = x + fb * st->cross[1u - b];
-		v = tg_allpass(&st->tank[o + 0u], pos, len[o + 0u], -0.6f, v, f);
-		float d1 = tg_line_tap(&st->tank[o + 1u], pos, len[o + 1u], f);
-		tg_line_write(&st->tank[o + 1u], pos, v);
-		d1 = tg_lp1(&st->damp[b], d1, damp_coef);
-		d1 = tg_hp1(&st->lowc[b], d1, low_coef);
-		d1 = tg_allpass(&st->tank[o + 2u], pos, len[o + 2u], 0.5f, d1 * fb, f);
-		float d2 = tg_line_tap(&st->tank[o + 3u], pos, len[o + 3u], f);
-		tg_line_write(&st->tank[o + 3u], pos, tg_sat(d1));
-		st->cross[b] = d2;
-		out[b] = d2;
+		filled++;
+		x = RD(O_PRE, kPreSize - 1u, cs->pre);
+		filled--;
 	}
 
+	x = AP(O_DIFF0, 127u, 79u, cs->dg, x);
+	x = AP(O_DIFF1, 63u, 59u, cs->dg, x);
+	x = AP(O_DIFF2, 255u, 199u, cs->dg2, x);
+	x = AP(O_DIFF3, 255u, 149u, cs->dg2, x);
+
+	float fb = cs->fb;
+
+	// Branch A: the input plus branch B's output
+	float v = AP(O_AP_A1, M_AP1, len[ap_a1], -0.6f, x + fb * st->cross[1]);
+	float d1 = RD(O_DL_A1, M_DL, len[dl_a1]);
+	WR(O_DL_A1, M_DL, v);
+	st->damp[0] += (d1 - st->damp[0]) * cs->damp;
+	st->lowc[0] += (st->damp[0] - st->lowc[0]) * cs->lowc;
+	d1 = AP(O_AP_A2, M_AP2, len[ap_a2], 0.5f, (st->damp[0] - st->lowc[0]) * fb);
+	float out_a = RD(O_DL_A2, M_DL, len[dl_a2]);
+	WR(O_DL_A2, M_DL, 32767.0f * tg_sat(d1 * (1.0f / 32767.0f)));
+
+	// Branch B: the input plus branch A's output
+	v = AP(O_AP_B1, M_AP1, len[ap_b1], -0.6f, x + fb * st->cross[0]);
+	d1 = RD(O_DL_B1, M_DL, len[dl_b1]);
+	WR(O_DL_B1, M_DL, v);
+	st->damp[1] += (d1 - st->damp[1]) * cs->damp;
+	st->lowc[1] += (st->damp[1] - st->lowc[1]) * cs->lowc;
+	d1 = AP(O_AP_B2, M_AP2, len[ap_b2], 0.5f, (st->damp[1] - st->lowc[1]) * fb);
+	float out_b = RD(O_DL_B2, M_DL, len[dl_b2]);
+	WR(O_DL_B2, M_DL, 32767.0f * tg_sat(d1 * (1.0f / 32767.0f)));
+
+	st->cross[0] = out_a;
+	st->cross[1] = out_b;
+
 	// Taps from around the tank
-	float l = 0.6f * tg_line_tap(&st->tank[dl_b1], pos, len[dl_b1] / 3u, f)
-			+ 0.6f * tg_line_tap(&st->tank[dl_b1], pos, (len[dl_b1] * 3u) / 4u, f)
-			- 0.6f * tg_line_tap(&st->tank[dl_a2], pos, len[dl_a2] / 2u, f)
-			+ 0.4f * out[0];
-	float r = 0.6f * tg_line_tap(&st->tank[dl_a1], pos, len[dl_a1] / 3u, f)
-			+ 0.6f * tg_line_tap(&st->tank[dl_a1], pos, (len[dl_a1] * 3u) / 4u, f)
-			- 0.6f * tg_line_tap(&st->tank[dl_b2], pos, len[dl_b2] / 2u, f)
-			+ 0.4f * out[1];
+	const unsigned* t = cs->tap;
+	float l = 0.3f * (RD(O_DL_B1, M_DL, t[0]) + RD(O_DL_B1, M_DL, t[1]) - RD(O_DL_A2, M_DL, t[2])) + 0.2f * out_a;
+	float r = 0.3f * (RD(O_DL_A1, M_DL, t[3]) + RD(O_DL_A1, M_DL, t[4]) - RD(O_DL_B2, M_DL, t[5])) + 0.2f * out_b;
 
 	st->prev_l = st->cur_l;
 	st->prev_r = st->cur_r;
-	st->cur_l = 0.5f * l;
-	st->cur_r = 0.5f * r;
-	st->pos++;
-	if (st->filled < 4096u)
-		st->filled++;
+	st->cur_l = l * (1.0f / 32767.0f);
+	st->cur_r = r * (1.0f / 32767.0f);
+	st->pos = pos + 1u;
+	if (filled < kPreSize)
+		st->filled = filled + 1u;
+}
+
+#undef RD
+#undef WR
+#undef AP
+
+static __attribute__((noinline)) void tick_checked(ironverb_state* st, float x, const core_set* cs)
+{
+	core_tick(st, x, cs, 1u);
+}
+
+static __attribute__((noinline)) void tick_fast(ironverb_state* st, float x, const core_set* cs)
+{
+	core_tick(st, x, cs, 0u);
 }
 
 static void ironverb_process(void* state, const mp_fx_block* blk)
@@ -149,64 +195,94 @@ static void ironverb_process(void* state, const mp_fx_block* blk)
 	const float* p = blk->params;
 	unsigned frames = blk->frames;
 
-	float fb = p[kFeedback];
-	if (!blk->engaged  &&  0.8f < fb)
-		fb = 0.8f;
-	float feed = blk->engaged ? 1.0f : 0.0f;
+	core_set cs;
+	cs.fb = p[kFeedback];
+	if (!blk->engaged  &&  0.8f < cs.fb)
+		cs.fb = 0.8f;
 	float size = tg_clamp(p[kSize], 0.3f, 1.0f);
-	float damp_coef = tg_onepole_coef(1500.0f * tg_exp2(3.6f * p[kBright]), st->core_rate);
-	float low_coef = tg_onepole_coef(p[kLowCut], st->core_rate);
-	float up_coef = tg_onepole_coef(11000.0f, st->sample_rate);
-	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
+	for (unsigned k = 0; k < kTank; k++)
+		cs.len[k] = (unsigned)((float)k_len[k] * size);
+	cs.tap[0] = cs.len[dl_b1] / 3u;
+	cs.tap[1] = (cs.len[dl_b1] * 3u) / 4u;
+	cs.tap[2] = cs.len[dl_a2] / 2u;
+	cs.tap[3] = cs.len[dl_a1] / 3u;
+	cs.tap[4] = (cs.len[dl_a1] * 3u) / 4u;
+	cs.tap[5] = cs.len[dl_b2] / 2u;
+	cs.pre = (unsigned)(p[kPre] * 0.001f * st->core_rate + 0.5f);
+	cs.dg = 0.75f * p[kDiffuse];
+	cs.dg2 = 0.85f * cs.dg;
+	cs.damp = tg_onepole_coef(fminf(1500.0f * tg_exp2(3.6f * p[kBright]), 0.45f * st->core_rate), st->core_rate);
+	cs.lowc = tg_onepole_coef(p[kLowCut], st->core_rate);
+
+	float in_coef = tg_onepole_coef(6000.0f, st->sample_rate);		// Anti-alias for the third-rate tank
+	float up_coef = tg_onepole_coef(7000.0f, st->sample_rate);
+	float feed = blk->engaged ? (0.5f / 3.0f) : 0.0f;		// Mono, averaged over three frames
+	float width = p[kWidth];
+
+	float mix0 = st->primed ? st->mix : p[kMix];
+	float dry = tg_clamp(2.0f - 2.0f * mix0, 0.0f, 1.0f), wet = tg_clamp(2.0f * mix0, 0.0f, 1.0f);
+	float dry_step = (tg_clamp(2.0f - 2.0f * p[kMix], 0.0f, 1.0f) - dry) / (float)frames;
+	float wet_step = (tg_clamp(2.0f * p[kMix], 0.0f, 1.0f) - wet) / (float)frames;
+	st->mix = p[kMix];
 	st->primed = 1;
 
+	float in_lp = st->in_lp, acc = st->pending;
+	float up_l = st->up[0], up_r = st->up[1];
+	unsigned phase = st->odd;				// 0..2: where we are in the three frames of a tick
+	unsigned checked = (st->filled < kPreSize);
+	const float* in_l = blk->in_l;
+	const float* in_r = blk->in_r;
+	float* out_l = blk->out_l;
+	float* out_r = blk->out_r;
 	float peak = 0.0f;
+
+	// The tank ticks once every three frames; the output steps in a straight
+	// line between ticks, three frames behind
 	for (unsigned i = 0; i < frames; i++)
 	{
-		float in_l = blk->in_l[i];
-		float in_r = blk->in_r[i];
-		st->acc += tg_bq_run(&st->aa, &st->aa_s, 0.5f * (in_l + in_r) * feed);
+		float xl = in_l[i], xr = in_r[i];
+		in_lp += ((xl + xr) - in_lp) * in_coef;
+		acc += in_lp;
 
-		float w_l, w_r;
-		if (st->odd)
+		float t = (float)(phase + 1u) * (1.0f / 3.0f);
+		float wl = st->prev_l + (st->cur_l - st->prev_l) * t;
+		float wr = st->prev_r + (st->cur_r - st->prev_r) * t;
+		if (++phase == 3u)
 		{
-			core_tick(st, 0.5f * st->acc, p, fb, size, damp_coef, low_coef);
-			st->acc = 0.0f;
-			w_l = 0.5f * (st->prev_l + st->cur_l);
-			w_r = 0.5f * (st->prev_r + st->cur_r);
+			if (checked)
+			{
+				tick_checked(st, acc * feed, &cs);
+				checked = (st->filled < kPreSize);
+			}
+			else
+				tick_fast(st, acc * feed, &cs);
+			peak = fmaxf(peak, fmaxf(fabsf(st->cur_l), fabsf(st->cur_r)));
+			acc = 0.0f;
+			phase = 0;
 		}
-		else
-		{
-			w_l = st->cur_l;
-			w_r = st->cur_r;
-		}
-		st->odd ^= 1u;
-		w_l = tg_lp1(&st->up[0], w_l, up_coef);
-		w_r = tg_lp1(&st->up[1], w_r, up_coef);
 
-		// Width: 0 is mono, 100% the full spread
-		float mid = 0.5f * (w_l + w_r);
-		float side = 0.5f * (w_l - w_r) * p[kWidth];
-		w_l = mid + side;
-		w_r = mid - side;
-
-		float mix = tg_ramp_next(&st->mix);
-		float dry = tg_clamp(2.0f - 2.0f * mix, 0.0f, 1.0f);
-		float wet = tg_clamp(2.0f * mix, 0.0f, 1.0f);
-		blk->out_l[i] = tg_safe(in_l * dry + w_l * wet);
-		blk->out_r[i] = tg_safe(in_r * dry + w_r * wet);
-		peak = fmaxf(peak, fmaxf(fabsf(w_l), fabsf(w_r)));
+		// Smooth, set the width, mix
+		up_l += (wl - up_l) * up_coef;
+		up_r += (wr - up_r) * up_coef;
+		float mid = 0.5f * (up_l + up_r), side = 0.5f * (up_l - up_r) * width;
+		out_l[i] = tg_safe(xl * dry + (mid + side) * wet);
+		out_r[i] = tg_safe(xr * dry + (mid - side) * wet);
+		dry += dry_step;
+		wet += wet_step;
 	}
-	st->tail_peak = peak;
+	st->odd = phase;
+	st->pending = acc;
 
-	tg_ramp_end(&st->mix, p[kMix]);
+	st->tail_peak = peak;
+	st->in_lp = tg_flush(in_lp);
+	st->up[0] = tg_flush(up_l);
+	st->up[1] = tg_flush(up_r);
 	for (unsigned c = 0; c < 2; c++)
 	{
 		st->damp[c] = tg_flush(st->damp[c]);
 		st->lowc[c] = tg_flush(st->lowc[c]);
-		st->up[c] = tg_flush(st->up[c]);
+		st->cross[c] = tg_flush(st->cross[c]);
 	}
-	tg_bq_flush(&st->aa_s);
 }
 
 static unsigned ironverb_tail(void* state)
@@ -216,11 +292,10 @@ static unsigned ironverb_tail(void* state)
 
 const mp_fx_desc mp_ironverb_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.ironverb", "Iron Verb", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.ironverb", "Iron Verb", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kSize, kMix,
-	sizeof(ironverb_state),
-	(2u * 1024u + 2u * 2048u + 4u * 4096u + 128u + 128u + 512u + 256u + kPreSize) * sizeof(short),
+	sizeof(ironverb_state), kBufShorts * sizeof(short),
 	ironverb_init, ironverb_reset, ironverb_process, ironverb_tail,
 	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
 	0, "Thoughtgrain", MP_CATEGORY_REVERB,

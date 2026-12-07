@@ -9,7 +9,8 @@
 //  and after stage six are mixed by Stages, then mixed with the dry signal:
 //  four stages give two notches, six give three. Lag offsets the right
 //  channel's LFO for stereo motion. The allpass coefficients are updated
-//  every 16 frames, which is smooth at any LFO speed here.
+//  every 16 frames, which is smooth at any LFO speed here. The twelve
+//  allpass states stay in registers for the whole block.
 //
 
 #include "../tg_dsp.h"
@@ -68,9 +69,14 @@ static float shaped_lfo(float ph, float shape)
 	return (ph < peak) ? ph / peak : (1.0f - ph) / (1.0f - peak);
 }
 
+// Allpass coefficient (tan(w/2) - 1) / (tan(w/2) + 1) for a frequency. The
+// sweep tops out at 12 kHz, where a short series for tan is within 1.5%:
+// no library call.
 static float coef(float hz, float sample_rate)
 {
-	float t = tanf(TG_PI * tg_clamp(hz, 20.0f, 0.45f * sample_rate) / sample_rate);
+	float x = TG_PI * tg_clamp(hz, 20.0f, 12000.0f) / sample_rate;
+	float x2 = x * x;
+	float t = x * (1.0f + x2 * (0.33333333f + x2 * 0.13333333f));
 	return (t - 1.0f) / (t + 1.0f);
 }
 
@@ -82,60 +88,74 @@ static void phaseblend_process(void* state, const mp_fx_block* blk)
 	float inc = p[kSpeed] / st->sample_rate;
 	float fbk = p[kFeedback];
 	float six = p[kStageMix];
-	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
+	float mix = st->primed ? st->mix.value : p[kMix];
+	float mix_step = (p[kMix] - mix) / (float)frames;
+	st->mix.value = p[kMix];
 	st->primed = 1;
 
-	for (unsigned i = 0; i < frames; i++)
-	{
-		if (i % kSubBlock == 0u)
-		{
-			for (unsigned c = 0; c < 2; c++)
-			{
-				float ph = tg_wrap(st->phase + (c ? 0.5f * p[kLag] : 0.0f));
-				float lfo = shaped_lfo(ph, p[kShape]) - 0.5f;		// -0.5..0.5
-				st->a[c] = coef(p[kFreq] * tg_exp2(4.0f * p[kDepth] * lfo), st->sample_rate);
-			}
-		}
+	// Locals, so the twelve allpass states stay in registers
+	float zl0 = st->z[0][0], zl1 = st->z[0][1], zl2 = st->z[0][2], zl3 = st->z[0][3], zl4 = st->z[0][4], zl5 = st->z[0][5];
+	float zr0 = st->z[1][0], zr1 = st->z[1][1], zr2 = st->z[1][2], zr3 = st->z[1][3], zr4 = st->z[1][4], zr5 = st->z[1][5];
+	float fb_l = st->fb[0], fb_r = st->fb[1];
+	float phase = st->phase;
 
-		float in[2] = { blk->in_l[i], blk->in_r[i] };
-		float out[2];
-		float mix = tg_ramp_next(&st->mix);
-		for (unsigned c = 0; c < 2; c++)
+	for (unsigned i0 = 0; i0 < frames; i0 += kSubBlock)
+	{
+		unsigned n = (frames - i0 < kSubBlock) ? frames - i0 : kSubBlock;
+
+		// The sweep, once every 16 frames
+		float ph_l = phase, ph_r = tg_wrap(phase + 0.5f * p[kLag]);
+		float al = coef(p[kFreq] * tg_pow2(4.0f * p[kDepth] * (shaped_lfo(ph_l, p[kShape]) - 0.5f)), st->sample_rate);
+		float ar = coef(p[kFreq] * tg_pow2(4.0f * p[kDepth] * (shaped_lfo(ph_r, p[kShape]) - 0.5f)), st->sample_rate);
+		phase = tg_wrap(phase + inc * (float)n);
+
+		for (unsigned i = i0; i < i0 + n; i++)
 		{
-			float a = st->a[c];
-			float x = in[c] + fbk * st->fb[c];
-			float four = 0.0f;
-			for (unsigned s = 0; s < kStages; s++)
-			{
-				// First-order allpass: y = a x + z; z = x - a y
-				float y = a * x + st->z[c][s];
-				st->z[c][s] = x - a * y;
-				x = y;
-				if (s == 3u)
-					four = x;
-			}
-			float wet = four + (x - four) * six;
-			st->fb[c] = tg_sat(wet);
+			float xl = blk->in_l[i], xr = blk->in_r[i];
+			float y, four_l, four_r;
+
+			// First-order allpasses: y = a x + z; z = x - a y
+			float x = xl + fbk * fb_l;
+			y = al * x + zl0; zl0 = x - al * y; x = y;
+			y = al * x + zl1; zl1 = x - al * y; x = y;
+			y = al * x + zl2; zl2 = x - al * y; x = y;
+			y = al * x + zl3; zl3 = x - al * y; x = y;
+			four_l = x;
+			y = al * x + zl4; zl4 = x - al * y; x = y;
+			y = al * x + zl5; zl5 = x - al * y; x = y;
+			float wl = four_l + (x - four_l) * six;
+
+			x = xr + fbk * fb_r;
+			y = ar * x + zr0; zr0 = x - ar * y; x = y;
+			y = ar * x + zr1; zr1 = x - ar * y; x = y;
+			y = ar * x + zr2; zr2 = x - ar * y; x = y;
+			y = ar * x + zr3; zr3 = x - ar * y; x = y;
+			four_r = x;
+			y = ar * x + zr4; zr4 = x - ar * y; x = y;
+			y = ar * x + zr5; zr5 = x - ar * y; x = y;
+			float wr = four_r + (x - four_r) * six;
+
+			fb_l = tg_sat(wl);
+			fb_r = tg_sat(wr);
 			// Mix 50% is the classic phaser: equal dry and phased
-			out[c] = tg_safe(in[c] + (wet - in[c]) * mix);
+			blk->out_l[i] = tg_safe(xl + (wl - xl) * mix);
+			blk->out_r[i] = tg_safe(xr + (wr - xr) * mix);
+			mix += mix_step;
 		}
-		blk->out_l[i] = out[0];
-		blk->out_r[i] = out[1];
-		st->phase = tg_wrap(st->phase + inc);
 	}
 
-	tg_ramp_end(&st->mix, p[kMix]);
-	for (unsigned c = 0; c < 2; c++)
-	{
-		st->fb[c] = tg_flush(st->fb[c]);
-		for (unsigned s = 0; s < kStages; s++)
-			st->z[c][s] = tg_flush(st->z[c][s]);
-	}
+	st->phase = phase;
+	st->fb[0] = tg_flush(fb_l);
+	st->fb[1] = tg_flush(fb_r);
+	st->z[0][0] = tg_flush(zl0); st->z[0][1] = tg_flush(zl1); st->z[0][2] = tg_flush(zl2);
+	st->z[0][3] = tg_flush(zl3); st->z[0][4] = tg_flush(zl4); st->z[0][5] = tg_flush(zl5);
+	st->z[1][0] = tg_flush(zr0); st->z[1][1] = tg_flush(zr1); st->z[1][2] = tg_flush(zr2);
+	st->z[1][3] = tg_flush(zr3); st->z[1][4] = tg_flush(zr4); st->z[1][5] = tg_flush(zr5);
 }
 
 const mp_fx_desc mp_phaseblend_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.phaseblend", "Phase Blend", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.phaseblend", "Phase Blend", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kSpeed, kFeedback,
 	sizeof(phaseblend_state), 0,

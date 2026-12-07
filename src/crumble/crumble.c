@@ -99,25 +99,49 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 	float osc_inc = p[kRate] / st->sample_rate;
 	float fade = 1.0f / (float)kFade;
 
-	tg_ramp_begin(&st->drive, p[kDrive], frames, st->primed);
-	tg_ramp_begin(&st->ring_depth, p[kRing], frames, st->primed);
+	float inv_scale = 1.0f / scale;
+	unsigned crush = (bits < 15.5f);
+
+	// Ramps in locals; the drive's level compensation 1 / (1 + 0.8 Drive) ramps too
+	float drv = st->primed ? st->drive.value : p[kDrive];
+	float ring = st->primed ? st->ring_depth.value : p[kRing];
+	float drv_step = (p[kDrive] - drv) / (float)frames;
+	float ring_step = (p[kRing] - ring) / (float)frames;
+	float dnorm = 1.0f / (1.0f + 0.8f * drv);
+	float dnorm_step = (1.0f / (1.0f + 0.8f * p[kDrive]) - dnorm) / (float)frames;
+	unsigned use_drive = (0.0f < drv  ||  0.0f < p[kDrive]);
+	unsigned use_ring = (0.0f < ring  ||  0.0f < p[kRing]);
+	st->drive.value = p[kDrive];
+	st->ring_depth.value = p[kRing];
 	st->primed = 1;
+	float osc = st->osc;
+
+	// The hot state in locals, so it stays in registers (written back below)
+	short* const rl = st->ring[0].data;
+	short* const rr = st->ring[1].data;
+	unsigned pos = st->pos, filled = st->filled;
+	float to_grid = st->to_grid, hold_left = st->hold_left;
+	unsigned frz_left = st->frz_left, frz_len = st->frz_len, frz_src = st->frz_src, frz_t = st->frz_t;
+	unsigned drop_left = st->drop_left;
+	float frz_gain = st->frz_gain, drop_gain = st->drop_gain;
+	float held_l = st->held[0], held_r = st->held[1];
+	const float s16 = 1.0f / 32767.0f;
 
 	for (unsigned i = 0; i < frames; i++)
 	{
-		float in[2] = { blk->in_l[i], blk->in_r[i] };
+		float in_l = blk->in_l[i], in_r = blk->in_r[i];
 
 		// The grid: maybe start a stutter or a drop-out
-		st->to_grid -= 1.0f;
-		if (st->to_grid <= 0.0f)
+		to_grid -= 1.0f;
+		if (to_grid <= 0.0f)
 		{
-			st->to_grid += grid;
+			to_grid += grid;
 			st->slot++;
 
 			unsigned ft = tg_choice(p[kFTime]);
 			float slice_steps = (3u <= ft) ? k_ftime_steps[(unsigned)(roll(st) * 2.999f)] : k_ftime_steps[ft];
 			unsigned slots = (unsigned)(slice_steps * 2.0f + 0.5f);		// 32nds per slice
-			if (st->frz_left == 0  &&  (st->slot % slots) == 0u  &&  roll(st) < p[kFreeze])
+			if (frz_left == 0  &&  (st->slot % slots) == 0u  &&  roll(st) < p[kFreeze])
 			{
 				unsigned len = (unsigned)(slice_steps * step);
 				if (kMaxSlice < len)
@@ -128,81 +152,102 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 				unsigned fit = (kRingFrames - 64u) / (len ? len : 1u) - 1u;
 				if (fit < reps)
 					reps = fit;
-				if (0u < reps  &&  len <= st->filled  &&  kFade * 4u < len)
+				if (0u < reps  &&  len <= filled  &&  kFade * 4u < len)
 				{
-					st->frz_len = len;
-					st->frz_src = st->pos - len;
-					st->frz_t = 0;
-					st->frz_left = len * reps;
+					frz_len = len;
+					frz_src = pos - len;
+					frz_t = 0;
+					frz_left = len * reps;
 				}
 			}
-			if (st->drop_left == 0  &&  roll(st) < 0.4f * p[kDrop])
-				st->drop_left = (unsigned)(grid * (1.0f + (float)(int)(roll(st) * 4.0f * p[kDrop])));
+			if (drop_left == 0  &&  roll(st) < 0.4f * p[kDrop])
+				drop_left = (unsigned)(grid * (1.0f + (float)(int)(roll(st) * 4.0f * p[kDrop])));
 		}
 
-		for (unsigned c = 0; c < 2; c++)
-			tg_line_write(&st->ring[c], st->pos, in[c]);
+		rl[pos & (kRingFrames - 1u)] = tg_to_short(in_l);
+		rr[pos & (kRingFrames - 1u)] = tg_to_short(in_r);
 
 		// Stutter, faded in and out
-		float x[2] = { in[0], in[1] };
-		float frz_target = (0u < st->frz_left) ? 1.0f : 0.0f;
-		st->frz_gain += tg_clamp(frz_target - st->frz_gain, -fade, fade);
-		if (0.0f < st->frz_gain)
+		float xl = in_l, xr = in_r;
+		frz_gain += tg_clamp(((0u < frz_left) ? 1.0f : 0.0f) - frz_gain, -fade, fade);
+		if (0.0f < frz_gain)
 		{
-			unsigned d = st->pos - (st->frz_src + st->frz_t % st->frz_len);
-			for (unsigned c = 0; c < 2; c++)
+			unsigned d = pos - (frz_src + frz_t);		// frz_t wraps within the slice below
+			float rep_l = 0.0f, rep_r = 0.0f;
+			if (d < filled)
 			{
-				float rep = tg_line_tap(&st->ring[c], st->pos, d, st->filled);
-				x[c] += (rep - x[c]) * st->frz_gain;
+				unsigned k = (pos - d) & (kRingFrames - 1u);
+				rep_l = (float)rl[k] * s16;
+				rep_r = (float)rr[k] * s16;
 			}
+			xl += (rep_l - xl) * frz_gain;
+			xr += (rep_r - xr) * frz_gain;
 		}
-		if (0u < st->frz_left)
+		if (0u < frz_left)
 		{
-			st->frz_left--;
-			st->frz_t++;
+			frz_left--;
+			if (++frz_t == frz_len)
+				frz_t = 0;
 		}
 
 		// Sample-rate reduction: hold a value for SRR frames
-		st->hold_left -= 1.0f;
-		unsigned take = (st->hold_left <= 0.0f);
+		hold_left -= 1.0f;
+		unsigned take = (hold_left <= 0.0f);
 		if (take)
-			st->hold_left += hold;
+			hold_left += hold;
 
-		float drv = tg_ramp_next(&st->drive);
-		float ring = tg_ramp_next(&st->ring_depth);
 		float gain = 1.0f + 20.0f * drv * drv;
-		float mod = 1.0f + ring * (tg_sin1(st->osc) - 1.0f);
-		st->osc = tg_wrap(st->osc + osc_inc);
+		float mod = 1.0f;
+		if (use_ring)
+			mod += ring * (tg_sin1(osc) - 1.0f);
+		osc += osc_inc;
+		if (1.0f <= osc)
+			osc -= 1.0f;
 
-		float drop_target = (0u < st->drop_left) ? 0.0f : 1.0f;
-		st->drop_gain += tg_clamp(drop_target - st->drop_gain, -fade, fade);
-		if (0u < st->drop_left)
-			st->drop_left--;
+		drop_gain += tg_clamp(((0u < drop_left) ? 0.0f : 1.0f) - drop_gain, -fade, fade);
+		if (0u < drop_left)
+			drop_left--;
 
-		float out[2];
-		for (unsigned c = 0; c < 2; c++)
+		if (take)
 		{
-			float y = (0.0f < drv) ? tg_sat(x[c] * gain) / (1.0f + 0.8f * drv) : x[c];
-			if (take)
-				st->held[c] = (bits < 15.5f) ? floorf(y * scale + 0.5f) / scale : y;
-			y = st->held[c] * mod * st->drop_gain;
-			out[c] = tg_safe(y);
+			float yl = use_drive ? tg_sat(xl * gain) * dnorm : xl;
+			float yr = use_drive ? tg_sat(xr * gain) * dnorm : xr;
+			if (crush)
+			{
+				// Round to the nearest step
+				yl = tg_floor(yl * scale + 0.5f) * inv_scale;
+				yr = tg_floor(yr * scale + 0.5f) * inv_scale;
+			}
+			held_l = yl;
+			held_r = yr;
 		}
-		blk->out_l[i] = out[0];
-		blk->out_r[i] = out[1];
+		float g = mod * drop_gain;
+		blk->out_l[i] = tg_safe(held_l * g);
+		blk->out_r[i] = tg_safe(held_r * g);
+		drv += drv_step;
+		ring += ring_step;
+		dnorm += dnorm_step;
 
-		st->pos++;
-		if (st->filled < kRingFrames)
-			st->filled++;
+		pos++;
+		filled += (filled < kRingFrames);
 	}
 
-	tg_ramp_end(&st->drive, p[kDrive]);
-	tg_ramp_end(&st->ring_depth, p[kRing]);
+	st->pos = pos;
+	st->filled = filled;
+	st->to_grid = to_grid;
+	st->hold_left = hold_left;
+	st->frz_left = frz_left; st->frz_len = frz_len; st->frz_src = frz_src; st->frz_t = frz_t;
+	st->drop_left = drop_left;
+	st->frz_gain = frz_gain;
+	st->drop_gain = drop_gain;
+	st->held[0] = held_l;
+	st->held[1] = held_r;
+	st->osc = osc;
 }
 
 const mp_fx_desc mp_crumble_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.crumble", "Crumble", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.crumble", "Crumble", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kSRR, kBits,
 	sizeof(crumble_state), 2u * kRingFrames * sizeof(short),

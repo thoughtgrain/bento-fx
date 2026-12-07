@@ -5,10 +5,11 @@
 //
 //  Copyright (c) 2026 Thoughtgrain
 //
-//  How it fits in 64 KB: the reverb runs at half the sample rate (24 kHz),
-//  in 16-bit lines. The input is low-passed and averaged in pairs; the
-//  output is interpolated back up. The top octave of a hall's tail is mostly
-//  absorbed anyway, so it isn't missed.
+//  How it stays light: the reverb runs at a third of the sample rate
+//  (16 kHz), in 16-bit lines. The input is low-passed and averaged in
+//  threes; the output is interpolated back up. A hall's tail above about
+//  7 kHz is mostly absorbed in a real room anyway, so it isn't missed, and
+//  the network does a third of the work it would at full rate.
 //
 //  The core is an 8-line feedback delay network: eight delay lines whose
 //  outputs are mixed together (a Hadamard matrix) and fed back, each through
@@ -20,7 +21,7 @@
 #include "../tg_dsp.h"
 
 #define kLines		8
-#define kPreSize	4096u		// 170 ms at 24 kHz
+#define kPreSize	4096u		// 256 ms at 16 kHz
 
 enum { kPre, kEarly, kDamp, kSize, kLPF, kHPF, kMix, kParamCount };
 
@@ -35,9 +36,16 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "mix",   "Mix",   0.0f,   1.0f,     0.3f,     mp_unit_percent, mp_curve_linear },
 };
 
-// Line lengths at 24 kHz, and the power-of-two rings that hold them
-static const unsigned k_len[kLines] = { 1531, 1787, 2011, 2311, 2633, 2903, 3187, 3511 };
-static const unsigned k_ring[kLines] = { 2048, 2048, 2048, 4096, 4096, 4096, 4096, 4096 };
+// Line lengths at 16 kHz, and the power-of-two rings that hold them. All the
+// rings sit in the buffer at fixed offsets, so every read and write below
+// works with constants.
+static const unsigned k_len[kLines] = { 1021, 1193, 1327, 1543, 1753, 1933, 2129, 2341 };	// At 16 kHz
+static const unsigned k_ring[kLines] = { 2048, 2048, 2048, 2048, 2048, 2048, 4096, 4096 };
+static const unsigned k_off[kLines] = { 0, 2048, 4096, 6144, 8192, 10240, 12288, 16384 };
+#define kPreOff		20480u
+#define kDiff0Off	(kPreOff + kPreSize)
+#define kDiff1Off	(kDiff0Off + 128u)
+#define kBufShorts	(kDiff1Off + 256u)
 
 // Early reflections: times (ms after pre-delay), gains, and side (-1 left, 1 right)
 static const float k_er_ms[6] = { 7.0f, 13.0f, 19.0f, 27.0f, 37.0f, 49.0f };
@@ -46,9 +54,7 @@ static const float k_er_side[6] = { -1.0f, 1.0f, -0.6f, 0.7f, -0.3f, 0.4f };
 
 typedef struct
 {
-	tg_line		line[kLines];
-	tg_line		pre;
-	tg_line		diff[2];		// Input diffusers
+	short*		buf;			// Every ring, at the offsets above
 	float		sample_rate;
 	float		core_rate;
 	unsigned	pos, filled;	// Core-rate counters
@@ -57,7 +63,7 @@ typedef struct
 	float		damp[kLines];
 	float		gain[kLines];
 	float		cur_l, cur_r, prev_l, prev_r;
-	tg_bq		aa;				// Anti-alias low-pass before the core
+	float		aa_coef;		// Anti-alias low-pass before the core
 	tg_bq_state	aa_s[2];
 	float		lp[2], hp[2], up[2];
 	float		tail_peak;
@@ -67,18 +73,16 @@ typedef struct
 } greathall_state;
 
 
-static void hadamard8(float* x)
+static inline __attribute__((always_inline)) void hadamard8(float* x)
 {
-	for (unsigned h = 1; h < 8u; h <<= 1)
-		for (unsigned i = 0; i < 8u; i += 2u * h)
-			for (unsigned j = i; j < i + h; j++)
-			{
-				float a = x[j], b = x[j + h];
-				x[j] = a + b;
-				x[j + h] = a - b;
-			}
-	for (unsigned i = 0; i < 8u; i++)
-		x[i] *= 0.35355339f;
+	// Three butterfly stages, written out
+	float a0 = x[0] + x[1], a1 = x[0] - x[1], a2 = x[2] + x[3], a3 = x[2] - x[3];
+	float a4 = x[4] + x[5], a5 = x[4] - x[5], a6 = x[6] + x[7], a7 = x[6] - x[7];
+	float b0 = a0 + a2, b1 = a1 + a3, b2 = a0 - a2, b3 = a1 - a3;
+	float b4 = a4 + a6, b5 = a5 + a7, b6 = a4 - a6, b7 = a5 - a7;
+	const float k = 0.35355339f;
+	x[0] = (b0 + b4) * k; x[1] = (b1 + b5) * k; x[2] = (b2 + b6) * k; x[3] = (b3 + b7) * k;
+	x[4] = (b0 - b4) * k; x[5] = (b1 - b5) * k; x[6] = (b2 - b6) * k; x[7] = (b3 - b7) * k;
 }
 
 static void greathall_reset(void* state)
@@ -100,64 +104,110 @@ static void greathall_reset(void* state)
 static void greathall_init(void* state, const mp_init_info* info)
 {
 	greathall_state* st = (greathall_state*)state;
-	short* at = (short*)info->buffer;
-	for (unsigned i = 0; i < kLines; i++)
-		at = tg_line_init(&st->line[i], at, k_ring[i]);
-	at = tg_line_init(&st->pre, at, kPreSize);
-	at = tg_line_init(&st->diff[0], at, 256u);
-	tg_line_init(&st->diff[1], at, 512u);
+	st->buf = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;
-	st->core_rate = 0.5f * info->sample_rate;
-	tg_bq_set(&st->aa, tg_bq_lowpass, 0.22f * info->sample_rate, 0.707f, 0.0f, info->sample_rate);
+	st->core_rate = info->sample_rate / 3.0f;
+	st->aa_coef = tg_onepole_coef(6000.0f, info->sample_rate);
 	greathall_reset(state);
 }
 
-// One tick of the reverb at 24 kHz
-static void core_tick(greathall_state* st, float in_l, float in_r, float pre_frames, float early, float damp_coef)
+// The ring at offset off (size mask + 1): read d ticks back, or write now.
+// While the rings fill (checked), frames not written yet read as silence.
+// The network runs in short units (x 32767), so reads and writes need no scaling
+#define RD(off, mask, d)	((checked && filled <= (d)) ? 0.0f : (float)buf[(off) + ((pos - (d)) & (mask))])
+#define WR(off, mask, v)	(buf[(off) + (pos & (mask))] = tg_short_raw(v))
+
+// Per-block settings for the core
+typedef struct
 {
+	unsigned	pre;			// Pre-delay, ticks
+	unsigned	er[6];			// Early reflection taps, ticks
+	float		er_l[6], er_r[6];	// Their gains into each side
+	float		damp;			// Damping coefficient
+} core_set;
+
+// One tick of the reverb at 16 kHz. Inlined twice: with checked reads while
+// the rings fill, and without once they have.
+static inline __attribute__((always_inline)) void core_tick(greathall_state* st, float x, const core_set* cs, unsigned checked)
+{
+	short* const buf = st->buf;
 	unsigned pos = st->pos;
 	unsigned filled = st->filled;
+	x *= 32767.0f;
 
-	tg_line_write(&st->pre, pos, 0.5f * (in_l + in_r));
-	float x = tg_line_read(&st->pre, pos, pre_frames, filled + 1u);
+	WR(kPreOff, kPreSize - 1u, x);
+	if (cs->pre != 0u)
+	{
+		filled++;
+		x = RD(kPreOff, kPreSize - 1u, cs->pre);
+		filled--;
+	}
 
 	// Diffuse the input a little before it enters the network
-	x = tg_allpass(&st->diff[0], pos, 113u, 0.6f, x, filled);
-	x = tg_allpass(&st->diff[1], pos, 337u, 0.6f, x, filled);
+	float d0 = RD(kDiff0Off, 127u, 73u);
+	float v0 = x + 0.6f * d0;
+	WR(kDiff0Off, 127u, v0);
+	x = d0 - 0.6f * v0;
+	float d1 = RD(kDiff1Off, 255u, 223u);
+	float v1 = x + 0.6f * d1;
+	WR(kDiff1Off, 255u, v1);
+	x = d1 - 0.6f * v1;
 
-	float o[kLines];
+	float o[kLines], m[kLines];
+	float damp = cs->damp;
+#pragma GCC unroll 8
 	for (unsigned i = 0; i < kLines; i++)
 	{
-		o[i] = tg_line_tap(&st->line[i], pos, k_len[i], filled);
-		o[i] = tg_lp1(&st->damp[i], o[i], damp_coef);
+		float t = RD(k_off[i], k_ring[i] - 1u, k_len[i]);
+		float z = st->damp[i];
+		z += (t - z) * damp;
+		st->damp[i] = z;
+		o[i] = z;
+		m[i] = z * st->gain[i];
 	}
 	float y_l = o[0] - o[2] + o[4] - o[6] + 0.5f * (o[1] - o[5]);
 	float y_r = o[1] - o[3] + o[5] - o[7] + 0.5f * (o[2] - o[6]);
 
-	float m[kLines];
-	for (unsigned i = 0; i < kLines; i++)
-		m[i] = o[i] * st->gain[i];
 	hadamard8(m);
+	float xin = 0.35f * x;
+#pragma GCC unroll 8
 	for (unsigned i = 0; i < kLines; i++)
-		tg_line_write(&st->line[i], pos, m[i] + ((i & 1u) ? -0.35f : 0.35f) * x);
+		WR(k_off[i], k_ring[i] - 1u, m[i] + ((i & 1u) ? -xin : xin));
 
-	// Early reflections, panned
+	// Early reflections, panned (whole-tick taps; their times needn't be finer)
 	float er_l = 0.0f, er_r = 0.0f;
+	filled++;
+#pragma GCC unroll 6
 	for (unsigned e = 0; e < 6u; e++)
 	{
-		float v = k_er_gain[e] * tg_line_read(&st->pre, pos, pre_frames + k_er_ms[e] * 0.001f * st->core_rate, filled + 1u);
-		er_l += v * (1.0f - k_er_side[e]) * 0.5f;
-		er_r += v * (1.0f + k_er_side[e]) * 0.5f;
+		float v = RD(kPreOff, kPreSize - 1u, cs->er[e]);
+		er_l += v * cs->er_l[e];
+		er_r += v * cs->er_r[e];
 	}
 
 	st->prev_l = st->cur_l;
 	st->prev_r = st->cur_r;
-	st->cur_l = 0.5f * y_l + early * er_l;
-	st->cur_r = 0.5f * y_r + early * er_r;
+	st->cur_l = (0.5f * y_l + er_l) * (1.0f / 32767.0f);
+	st->cur_r = (0.5f * y_r + er_r) * (1.0f / 32767.0f);
 
-	st->pos++;
-	if (st->filled < kPreSize)
-		st->filled++;
+	st->pos = pos + 1u;
+	if (filled <= kPreSize)
+		st->filled = filled;
+}
+
+#undef RD
+#undef WR
+
+// The two versions, as functions: called once per pair of frames, so the
+// call costs little, and the code exists only twice
+static __attribute__((noinline)) void tick_checked(greathall_state* st, float x, const core_set* cs)
+{
+	core_tick(st, x, cs, 1u);
+}
+
+static __attribute__((noinline)) void tick_fast(greathall_state* st, float x, const core_set* cs)
+{
+	core_tick(st, x, cs, 0u);
 }
 
 static void greathall_process(void* state, const mp_fx_block* blk)
@@ -177,63 +227,88 @@ static void greathall_process(void* state, const mp_fx_block* blk)
 		st->decay = decay;
 	}
 
-	float pre_frames = p[kPre] * 0.001f * st->core_rate;
-	float damp_coef = tg_onepole_coef(18000.0f * tg_exp2(-3.6f * p[kDamp]), st->core_rate);	// 18 kHz .. 1.5 kHz
-	float lp_coef = tg_onepole_coef(p[kLPF], st->sample_rate);
+	core_set cs;
+	float ms = 0.001f * st->core_rate;
+	cs.pre = (unsigned)(p[kPre] * ms + 0.5f);
+	float early = p[kEarly];
+	for (unsigned e = 0; e < 6u; e++)
+	{
+		cs.er[e] = cs.pre + (unsigned)(k_er_ms[e] * ms + 0.5f);
+		cs.er_l[e] = early * k_er_gain[e] * (1.0f - k_er_side[e]) * 0.5f;
+		cs.er_r[e] = early * k_er_gain[e] * (1.0f + k_er_side[e]) * 0.5f;
+	}
+	cs.damp = tg_onepole_coef(fminf(18000.0f * tg_exp2(-3.6f * p[kDamp]), 0.45f * st->core_rate), st->core_rate);	// 18 kHz .. 1.5 kHz
+
+	// One low-pass on the way out does both jobs: smoothing the core's steps
+	// (7 kHz at most) and the LPF knob
+	float lp_coef = tg_onepole_coef(fminf(p[kLPF], 7000.0f), st->sample_rate);
 	float hp_coef = tg_onepole_coef(p[kHPF], st->sample_rate);
-	float up_coef = tg_onepole_coef(11000.0f, st->sample_rate);
-	float feed = blk->engaged ? 1.0f : 0.0f;
-	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
+	float aa_coef = st->aa_coef;
+	float feed = blk->engaged ? (0.5f / 3.0f) : 0.0f;		// Mono (L + R) / 2, averaged over three frames
+
+	// Mix: dry full up to 50%, wet full from 50%; ramped
+	float mix0 = st->primed ? st->mix.value : p[kMix];
+	float dry = tg_clamp(2.0f - 2.0f * mix0, 0.0f, 1.0f), wet = tg_clamp(2.0f * mix0, 0.0f, 1.0f);
+	float dry_step = (tg_clamp(2.0f - 2.0f * p[kMix], 0.0f, 1.0f) - dry) / (float)frames;
+	float wet_step = (tg_clamp(2.0f * p[kMix], 0.0f, 1.0f) - wet) / (float)frames;
+	st->mix.value = p[kMix];
 	st->primed = 1;
 
+	float aa = st->aa_s[0].z1, acc = st->acc_l;
+	float lp_l = st->lp[0], lp_r = st->lp[1], hp_l = st->hp[0], hp_r = st->hp[1];
+	unsigned phase = st->odd;				// 0..2: where we are in the three frames of a tick
+	unsigned checked = (st->filled < kPreSize);
+	const float* in_l = blk->in_l;
+	const float* in_r = blk->in_r;
+	float* out_l = blk->out_l;
+	float* out_r = blk->out_r;
 	float peak = 0.0f;
+
+	// The core ticks once every three frames (16 kHz). Each frame's output
+	// steps from the tick before last toward the last one, so the output is
+	// a straight line between ticks, three frames behind.
 	for (unsigned i = 0; i < frames; i++)
 	{
-		float in_l = blk->in_l[i];
-		float in_r = blk->in_r[i];
+		float xl = in_l[i], xr = in_r[i];
+		aa += ((xl + xr) - aa) * aa_coef;		// Anti-alias: one pole at 6 kHz, plus averaging three
+		acc += aa;
 
-		st->acc_l += tg_bq_run(&st->aa, &st->aa_s[0], in_l * feed);
-		st->acc_r += tg_bq_run(&st->aa, &st->aa_s[1], in_r * feed);
-		float w_l, w_r;
-		if (st->odd)
+		float t = (float)(phase + 1u) * (1.0f / 3.0f);
+		float wl = st->prev_l + (st->cur_l - st->prev_l) * t;
+		float wr = st->prev_r + (st->cur_r - st->prev_r) * t;
+		if (++phase == 3u)
 		{
-			core_tick(st, 0.5f * st->acc_l, 0.5f * st->acc_r, pre_frames, p[kEarly], damp_coef);
-			st->acc_l = st->acc_r = 0.0f;
-			w_l = 0.5f * (st->prev_l + st->cur_l);
-			w_r = 0.5f * (st->prev_r + st->cur_r);
+			if (checked)
+			{
+				tick_checked(st, acc * feed, &cs);
+				checked = (st->filled < kPreSize);
+			}
+			else
+				tick_fast(st, acc * feed, &cs);
+			peak = fmaxf(peak, fmaxf(fabsf(st->cur_l), fabsf(st->cur_r)));
+			acc = 0.0f;
+			phase = 0;
 		}
-		else
-		{
-			w_l = st->cur_l;
-			w_r = st->cur_r;
-		}
-		st->odd ^= 1u;
 
-		// Smooth the steps, then shape the tone
-		w_l = tg_lp1(&st->up[0], w_l, up_coef);
-		w_r = tg_lp1(&st->up[1], w_r, up_coef);
-		w_l = tg_hp1(&st->hp[0], tg_lp1(&st->lp[0], w_l, lp_coef), hp_coef);
-		w_r = tg_hp1(&st->hp[1], tg_lp1(&st->lp[1], w_r, lp_coef), hp_coef);
-
-		float mix = tg_ramp_next(&st->mix);
-		float dry = tg_clamp(2.0f - 2.0f * mix, 0.0f, 1.0f);
-		float wet = tg_clamp(2.0f * mix, 0.0f, 1.0f);
-		blk->out_l[i] = tg_safe(in_l * dry + w_l * wet);
-		blk->out_r[i] = tg_safe(in_r * dry + w_r * wet);
-		peak = fmaxf(peak, fmaxf(fabsf(w_l), fabsf(w_r)));
+		lp_l += (wl - lp_l) * lp_coef;
+		lp_r += (wr - lp_r) * lp_coef;
+		hp_l += (lp_l - hp_l) * hp_coef;
+		hp_r += (lp_r - hp_r) * hp_coef;
+		out_l[i] = tg_safe(xl * dry + (lp_l - hp_l) * wet);
+		out_r[i] = tg_safe(xr * dry + (lp_r - hp_r) * wet);
+		dry += dry_step;
+		wet += wet_step;
 	}
+	st->odd = phase;
+	st->acc_l = acc;
+	st->aa_s[0].z1 = tg_flush(aa);
 	st->tail_peak = peak;
-
-	tg_ramp_end(&st->mix, p[kMix]);
+	st->lp[0] = tg_flush(lp_l);
+	st->lp[1] = tg_flush(lp_r);
+	st->hp[0] = tg_flush(hp_l);
+	st->hp[1] = tg_flush(hp_r);
 	for (unsigned i = 0; i < kLines; i++)
 		st->damp[i] = tg_flush(st->damp[i]);
-	for (unsigned c = 0; c < 2; c++)
-	{
-		st->lp[c] = tg_flush(st->lp[c]);
-		st->hp[c] = tg_flush(st->hp[c]);
-		st->up[c] = tg_flush(st->up[c]);
-		tg_bq_flush(&st->aa_s[c]);
-	}
 }
 
 static unsigned greathall_tail(void* state)
@@ -243,10 +318,10 @@ static unsigned greathall_tail(void* state)
 
 const mp_fx_desc mp_greathall_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.greathall", "Great Hall", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.greathall", "Great Hall", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kSize, kMix,
-	sizeof(greathall_state), (3u * 2048u + 5u * 4096u + kPreSize + 256u + 512u) * sizeof(short),
+	sizeof(greathall_state), kBufShorts * sizeof(short),
 	greathall_init, greathall_reset, greathall_process, greathall_tail,
 	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
 	0, "Thoughtgrain", MP_CATEGORY_REVERB,

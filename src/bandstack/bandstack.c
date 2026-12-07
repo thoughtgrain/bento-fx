@@ -94,34 +94,30 @@ static void bandstack_process(void* state, const mp_fx_block* blk)
 	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
 	st->primed = 1;
 
-	for (unsigned i = 0; i < frames; i++)
+	// In chunks of 32 frames: copy, run each active band over the chunk
+	// (coefficients and state in registers), then mix with the dry signal
+	float mix = st->mix.value, mix_step = st->mix.step;
+	for (unsigned i0 = 0; i0 < frames; i0 += 32u)
 	{
-		float in_l = blk->in_l[i];
-		float in_r = blk->in_r[i];
-		float sum_l = in_l, sum_r = in_r;
-		for (unsigned b = 0; b < kBands; b++)
+		unsigned n = (frames - i0 < 32u) ? frames - i0 : 32u;
+		float wl[32], wr[32];
+		memcpy(wl, blk->in_l + i0, n * sizeof(float));
+		memcpy(wr, blk->in_r + i0, n * sizeof(float));
+		tg_bq_bands(st->f, st->s, st->on, kBands, wl, wr, n);
+		for (unsigned j = 0; j < n; j++)
 		{
-			if (!st->on[b])
-				continue;
-			sum_l = tg_bq_run(&st->f[b], &st->s[b][0], sum_l);
-			sum_r = tg_bq_run(&st->f[b], &st->s[b][1], sum_r);
+			float in_l = blk->in_l[i0 + j], in_r = blk->in_r[i0 + j];
+			blk->out_l[i0 + j] = tg_safe(in_l + (wl[j] - in_l) * mix);
+			blk->out_r[i0 + j] = tg_safe(in_r + (wr[j] - in_r) * mix);
+			mix += mix_step;
 		}
-		float mix = tg_ramp_next(&st->mix);
-		blk->out_l[i] = tg_safe(in_l + (sum_l - in_l) * mix);
-		blk->out_r[i] = tg_safe(in_r + (sum_r - in_r) * mix);
-	}
-
-	for (unsigned b = 0; b < kBands; b++)
-	{
-		tg_bq_flush(&st->s[b][0]);
-		tg_bq_flush(&st->s[b][1]);
 	}
 	tg_ramp_end(&st->mix, p[kMix]);
 }
 
 const mp_fx_desc mp_bandstack_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.bandstack", "Band Stack", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.bandstack", "Band Stack", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kShift, kMix,
 	sizeof(bandstack_state), 0,

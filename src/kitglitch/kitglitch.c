@@ -161,6 +161,13 @@ static float roll(unsigned base, unsigned k)
 	return (float)(hash32(base + k * 0x9E3779B9u) >> 8) * (1.0f / 16777216.0f);
 }
 
+// floor(x) without a library call: truncate, then step down for negatives that weren't whole
+static inline float tg_floor(float x)
+{
+	float t = (float)(int)x;
+	return (x < t) ? t - 1.0f : t;
+}
+
 static float clamp01(float x)
 {
 	return (x < 0.0f) ? 0.0f : (1.0f < x) ? 1.0f : x;
@@ -175,14 +182,6 @@ static short to_short(float x)
 		x = -32768.0f;
 	return (short)x;
 }
-
-static void ring_read(const kitglitch_state* st, unsigned frame, float* l, float* r)
-{
-	const short* s = st->ring + 2u * (frame & kRingMask);
-	*l = (float)s[0] * (1.0f / 32768.0f);
-	*r = (float)s[1] * (1.0f / 32768.0f);
-}
-
 
 //-----------------------------------------------------------------------------
 // init / reset
@@ -469,146 +468,172 @@ static void kitglitch_process(void* state, const mp_fx_block* blk)
 	float mix_step = (mix_target - st->mix) / (float)blk->frames;
 	st->primed = 1;
 
-	for (unsigned i = 0; i < blk->frames; i++)
+	// Work in segments between step boundaries. Inside one, the event can't
+	// change, so its state lives in locals (registers) and goes back to the
+	// struct only when the segment ends.
+	const float s16 = 1.0f / 32768.0f;
+	float slot_scale = 0.0f;
+	unsigned i = 0;
+	while (i < blk->frames)
 	{
-		float in_l = blk->in_l[i];
-		float in_r = blk->in_r[i];
-
 		if (st->to_next <= 0.0f)
 		{
 			st->step = (st->step + 1u) % steps;
 			st->to_next += step_frames;
 			start_step(st, params, (unsigned)step_frames);
 		}
+		unsigned n = (unsigned)st->to_next;
+		if ((float)n < st->to_next)
+			n++;
+		if (blk->frames - i < n)
+			n = blk->frames - i;
+		slot_scale = (float)st->gate_slots / step_frames;
 
-		// Record first, so a slice can start at this very frame
-		short* w = st->ring + 2u * (st->wpos & kRingMask);
-		w[0] = to_short(in_l);
-		w[1] = to_short(in_r);
+		// The event, fixed for this segment
+		const unsigned ev = st->ev, reverse = st->reverse, forward = st->forward, src = st->src;
+		const float accel = st->accel, speed_mul = st->speed_mul, crush_scale = st->crush_scale;
+		const float crush_inv = (0.0f < crush_scale) ? 1.0f / crush_scale : 0.0f;
+		const unsigned crush_hold = st->crush_hold, gate_mask = st->gate_mask, gate_slots = st->gate_slots;
+		short* const ring = st->ring;
+		// And what changes as it plays
+		unsigned wpos = st->wpos, valid = st->valid, t = st->t, len = st->len, jump = st->jump, hold_left = st->hold_left;
+		float pos = st->pos, speed = st->speed, mix = st->mix;
+		float off_l = st->off_l, off_r = st->off_r, last_l = st->last_l, last_r = st->last_r;
+		float gate_gain = st->gate_gain, held_l = st->held_l, held_r = st->held_r;
+		unsigned was_dry = st->was_dry;
 
-		float y_l = in_l;
-		float y_r = in_r;
-		unsigned dry = (st->crush_scale == 0.0f);
-		float gate_target = 1.0f;
-
-		switch (st->ev)
+		for (unsigned end = i + n; i < end; i++)
 		{
-			case ev_stutter:
-			case ev_reverse:
-			case ev_pitch:
-			case ev_tape:
+			float in_l = blk->in_l[i];
+			float in_r = blk->in_r[i];
+
+			// Record first, so a slice can start at this very frame
+			short* w = ring + 2u * (wpos & kRingMask);
+			w[0] = to_short(in_l);
+			w[1] = to_short(in_r);
+
+			float y_l = in_l;
+			float y_r = in_r;
+			unsigned dry = (crush_scale == 0.0f);
+			float gate_target = 1.0f;
+
+			if (ev == ev_gate)
 			{
-				if (st->reverse  ||  !st->forward  ||  st->pos != (float)st->t)
+				unsigned slot = (unsigned)((float)t * slot_scale);
+				if (gate_slots <= slot)
+					slot = gate_slots - 1u;
+				gate_target = (float)((gate_mask >> slot) & 1u);
+			}
+			else if (ev != ev_none  &&  ev != ev_crush)
+			{
+				if (reverse  ||  !forward  ||  pos != (float)t)
 					dry = 0;		// Not simply the live input any more
-				unsigned i0 = (unsigned)st->pos;
-				if (st->reverse)
-					ring_read(st, st->src + (st->len - 1u - i0), &y_l, &y_r);
+				unsigned i0 = (unsigned)pos;
+				if (reverse)
+				{
+					const short* r = ring + 2u * ((src + (len - 1u - i0)) & kRingMask);
+					y_l = (float)r[0] * s16;
+					y_r = (float)r[1] * s16;
+				}
 				else
 				{
-					float frac = st->pos - (float)i0;
+					float frac = pos - (float)i0;
 					unsigned i1 = i0 + 1u;
-					if (st->len <= i1)
+					if (len <= i1)
 						i1 = 0;
-					if (st->forward  &&  st->t < i1)
+					if (forward  &&  t < i1)
 						i1 = i0;			// Not recorded yet
-					float a_l, a_r, b_l, b_r;
-					ring_read(st, st->src + i0, &a_l, &a_r);
-					ring_read(st, st->src + i1, &b_l, &b_r);
-					y_l = a_l + (b_l - a_l) * frac;
-					y_r = a_r + (b_r - a_r) * frac;
+					const short* a = ring + 2u * ((src + i0) & kRingMask);
+					const short* b = ring + 2u * ((src + i1) & kRingMask);
+					float a_l = (float)a[0], a_r = (float)a[1];
+					y_l = (a_l + ((float)b[0] - a_l) * frac) * s16;
+					y_r = (a_r + ((float)b[1] - a_r) * frac) * s16;
 				}
 
-				if (st->ev == ev_tape)
+				if (ev == ev_tape)
 				{
-					float g = 4.0f * st->speed;		// Fade out as it stops
-					if (1.0f < g)
-						g = 1.0f;
+					float g = fminf(4.0f * speed, 1.0f);		// Fade out as it stops
 					y_l *= g;
 					y_r *= g;
-					st->speed *= st->speed_mul;
+					speed *= speed_mul;
 				}
 
-				st->pos += st->speed;
-				if ((float)st->len <= st->pos)
+				pos += speed;
+				if ((float)len <= pos)
 				{
 					// Next repeat
-					st->pos -= (float)st->len;
-					if (st->accel < 1.0f)
+					pos -= (float)len;
+					if (accel < 1.0f)
 					{
-						st->len = (unsigned)((float)st->len * st->accel);
-						if (st->len < kMinSlice)
-							st->len = kMinSlice;
-						st->pos = 0.0f;
+						len = (unsigned)((float)len * accel);
+						if (len < kMinSlice)
+							len = kMinSlice;
+						pos = 0.0f;
 					}
-					if ((float)st->len <= st->pos)
-						st->pos = 0.0f;
-					st->jump = 1;
+					if ((float)len <= pos)
+						pos = 0.0f;
+					jump = 1;
 				}
-				break;
 			}
 
-			case ev_gate:
+			// The gate level always moves smoothly, so a gate fades back in after its step
+			gate_gain += (gate_target - gate_gain) * kGateSmooth;
+			if (0.9999f < gate_gain)
+				gate_gain = 1.0f;
+			y_l *= gate_gain;
+			y_r *= gate_gain;
+
+			// Crush: hold each sample for a while, on fewer levels
+			if (0.0f < crush_scale)
 			{
-				unsigned slot = (unsigned)((float)st->t * (float)st->gate_slots / step_frames);
-				if (st->gate_slots <= slot)
-					slot = st->gate_slots - 1u;
-				gate_target = (float)((st->gate_mask >> slot) & 1u);
-				break;
+				if (hold_left == 0)
+				{
+					held_l = tg_floor(y_l * crush_scale + 0.5f) * crush_inv;
+					held_r = tg_floor(y_r * crush_scale + 0.5f) * crush_inv;
+					hold_left = crush_hold;
+				}
+				hold_left--;
+				y_l = held_l;
+				y_r = held_r;
 			}
 
-			default:
-				break;
-		}
-
-		// The gate level always moves smoothly, so a gate fades back in after its step
-		st->gate_gain += (gate_target - st->gate_gain) * kGateSmooth;
-		if (0.9999f < st->gate_gain)
-			st->gate_gain = 1.0f;
-		y_l *= st->gate_gain;
-		y_r *= st->gate_gain;
-
-		// Crush: hold each sample for a while, on fewer levels
-		if (0.0f < st->crush_scale)
-		{
-			if (st->hold_left == 0)
+			// Declick: start from where the last frame ended, then let it go
+			if (jump)
 			{
-				st->held_l = floorf(y_l * st->crush_scale + 0.5f) / st->crush_scale;
-				st->held_r = floorf(y_r * st->crush_scale + 0.5f) / st->crush_scale;
-				st->hold_left = st->crush_hold;
+				off_l = last_l - y_l;
+				off_r = last_r - y_r;
+				jump = 0;
 			}
-			st->hold_left--;
-			y_l = st->held_l;
-			y_r = st->held_r;
+			if (off_l != 0.0f  ||  off_r != 0.0f)
+			{
+				y_l += off_l;
+				y_r += off_r;
+				off_l *= kDeclick;
+				off_r *= kDeclick;
+				if (fabsf(off_l) < 1e-6f)
+					off_l = 0.0f;
+				if (fabsf(off_r) < 1e-6f)
+					off_r = 0.0f;
+			}
+			last_l = y_l;
+			last_r = y_r;
+			was_dry = dry  &&  gate_gain == 1.0f  &&  off_l == 0.0f  &&  off_r == 0.0f;
+
+			blk->out_l[i] = in_l + (y_l - in_l) * mix;
+			blk->out_r[i] = in_r + (y_r - in_r) * mix;
+
+			mix += mix_step;
+			t++;
+			wpos++;
+			valid += (valid < kRingFrames);
 		}
 
-		// Declick: start from where the last frame ended, then let it go
-		if (st->jump)
-		{
-			st->off_l = st->last_l - y_l;
-			st->off_r = st->last_r - y_r;
-			st->jump = 0;
-		}
-		y_l += st->off_l;
-		y_r += st->off_r;
-		st->off_l *= kDeclick;
-		st->off_r *= kDeclick;
-		if (fabsf(st->off_l) < 1e-6f)
-			st->off_l = 0.0f;
-		if (fabsf(st->off_r) < 1e-6f)
-			st->off_r = 0.0f;
-		st->last_l = y_l;
-		st->last_r = y_r;
-		st->was_dry = dry  &&  st->gate_gain == 1.0f  &&  st->off_l == 0.0f  &&  st->off_r == 0.0f;
-
-		blk->out_l[i] = in_l + (y_l - in_l) * st->mix;
-		blk->out_r[i] = in_r + (y_r - in_r) * st->mix;
-
-		st->mix += mix_step;
-		st->t++;
-		st->to_next -= 1.0f;
-		st->wpos++;
-		if (st->valid < kRingFrames)
-			st->valid++;
+		st->to_next -= (float)n;
+		st->wpos = wpos; st->valid = valid; st->t = t; st->len = len; st->jump = jump; st->hold_left = hold_left;
+		st->pos = pos; st->speed = speed; st->mix = mix;
+		st->off_l = off_l; st->off_r = off_r; st->last_l = last_l; st->last_r = last_r;
+		st->gate_gain = gate_gain; st->held_l = held_l; st->held_r = held_r;
+		st->was_dry = was_dry;
 	}
 	st->mix = mix_target;
 }
@@ -623,7 +648,7 @@ const mp_fx_desc mp_kitglitch_desc =
 	MP_ABI_VERSION,
 	"com.thoughtgrain.kitglitch",
 	"Kit Glitch",
-	MP_VERSION(1, 0, 0),
+	MP_VERSION(1, 1, 0),
 	kParamCount,
 	k_params,
 	kParamGlitch,			// X-Y pad X: gentle .. intense

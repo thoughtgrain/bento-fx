@@ -55,17 +55,48 @@ static void creasefilter_init(void* state, const mp_init_info* info)
 	creasefilter_reset(state);
 }
 
-// Sine folder: sin(pi/2 * x * drive), which folds back past +-1
-static float fold(float x, float amount)
+// Sine folder: sin(pi/2 * x * drive), which folds back past +-1, blended in
+// so Fold 0 is clean, and turned down as it folds harder (folding pushes
+// toward full scale)
+static inline float fold(float x, float drive, float blend, float norm)
 {
-	float drive = 1.0f + 7.0f * amount;
 	float ph = 0.25f * x * drive;			// sin(2 pi ph) = sin(pi/2 * x * drive)
-	ph = tg_wrap(ph);
-	float folded = tg_sin1(ph);
-	// Blend in, so Fold 0 is clean,
-	// and turned down as it folds harder, since folding pushes toward full scale
-	float blend = (amount < 0.1f) ? amount * 10.0f : 1.0f;
-	return (x + (folded - x) * blend) / (1.0f + 2.0f * amount);
+	float fl = (float)(int)ph;
+	if (ph < fl)
+		fl -= 1.0f;
+	float folded = tg_sin1(ph - fl);
+	return (x + (folded - x) * blend) * norm;
+}
+
+// One channel through the filter type t
+static inline __attribute__((always_inline)) float filter(unsigned t, tg_svf* a, tg_svf* b, float x,
+	const tg_svf_coef* ck, const tg_svf_coef* c14, const tg_svf_coef* cn, const tg_svf_coef* c2_1, const tg_svf_coef* c2n)
+{
+	tg_svf_out o, o2;
+	switch (t)
+	{
+		case type_lp4:
+			return tg_svf_lp(b, tg_svf_lp(a, x, c14), ck);
+		case type_lp2:
+			return tg_svf_lp(a, x, ck);
+		case type_bp2:
+			return ck->k * tg_svf_tick(a, x, ck).bp;
+		case type_hp2:
+			return tg_svf_tick(a, x, ck).hp;
+		case type_lpnotch:		// Low-pass with a notch an octave above
+			o = tg_svf_tick(a, x, ck);
+			o2 = tg_svf_tick(b, o.lp, c2_1);
+			return o2.lp + o2.hp;
+		case type_notch:
+			o = tg_svf_tick(a, x, cn);
+			return o.lp + o.hp;
+		case type_twonotch:		// Notches at Freq and an octave up
+			o = tg_svf_tick(a, x, cn);
+			o2 = tg_svf_tick(b, o.lp + o.hp, c2n);
+			return o2.lp + o2.hp;
+		default:
+			return x;
+	}
 }
 
 static void creasefilter_process(void* state, const mp_fx_block* blk)
@@ -74,10 +105,18 @@ static void creasefilter_process(void* state, const mp_fx_block* blk)
 	const float* p = blk->params;
 	unsigned frames = blk->frames;
 
-	tg_ramp_begin(&st->in_gain, tg_db(p[kInLevel]), frames, st->primed);
-	tg_ramp_begin(&st->out_gain, tg_db(p[kOutLevel]), frames, st->primed);
-	tg_ramp_begin(&st->fold, p[kFold], frames, st->primed);
-	tg_ramp_begin(&st->dist, p[kDist], frames, st->primed);
+	// Ramps (worked out here; the loop keeps them in registers)
+	float ig = st->primed ? st->in_gain.value : tg_db(p[kInLevel]);
+	float og = st->primed ? st->out_gain.value : tg_db(p[kOutLevel]);
+	float fd = st->primed ? st->fold.value : p[kFold];
+	float ds = st->primed ? st->dist.value : p[kDist];
+	float ig_step = (tg_db(p[kInLevel]) - ig) / (float)frames;
+	float fd_step = (p[kFold] - fd) / (float)frames;
+	float ds_step = (p[kDist] - ds) / (float)frames;
+	st->in_gain.value = tg_db(p[kInLevel]);
+	st->out_gain.value = tg_db(p[kOutLevel]);
+	st->fold.value = p[kFold];
+	st->dist.value = p[kDist];
 	st->primed = 1;
 
 	float hp_coef = tg_onepole_coef(p[kHPF], st->sample_rate);
@@ -85,77 +124,50 @@ static void creasefilter_process(void* state, const mp_fx_block* blk)
 	float g = tg_svf_g(p[kFreq], st->sample_rate);
 	float g2 = tg_svf_g(p[kFreq] * 2.0f, st->sample_rate);
 	float k = 2.0f - 1.9f * p[kReso];
+	tg_svf_coef ck = tg_svf_make(g, k), c14 = tg_svf_make(g, 1.414f), cn = tg_svf_make(g, k + 0.3f);
+	tg_svf_coef c2_1 = tg_svf_make(g2, 1.0f), c2n = tg_svf_make(g2, k + 0.3f);
+
+	float hp_l = st->hp[0], hp_r = st->hp[1];
+	tg_svf al = st->a[0], ar = st->a[1], bl = st->b[0], br = st->b[1];
+
+	// Fold's level compensation, Out Lvl / (1 + 2 Fold), ramped rather than divided per frame
+	float norm = og / (1.0f + 2.0f * fd);
+	float norm_step = (st->out_gain.value / (1.0f + 2.0f * p[kFold]) - norm) / (float)frames;
 
 	for (unsigned i = 0; i < frames; i++)
 	{
-		float in[2] = { blk->in_l[i], blk->in_r[i] };
-		float out[2];
-		float ig = tg_ramp_next(&st->in_gain);
-		float og = tg_ramp_next(&st->out_gain);
-		float fd = tg_ramp_next(&st->fold);
-		float ds = tg_ramp_next(&st->dist);
-		for (unsigned c = 0; c < 2; c++)
-		{
-			float x = tg_hp1(&st->hp[c], in[c] * ig, hp_coef);
-			x = fold(x, fd) * og;
+		float drive = 1.0f + 7.0f * fd;
+		float blend = fminf(fd * 10.0f, 1.0f);
+		float dgain = 1.0f + 9.0f * ds;
 
-			tg_svf_out o, o2;
-			switch (type)
-			{
-				case type_lp4:
-					o = tg_svf_run(&st->a[c], x, g, 1.414f);
-					x = tg_svf_run(&st->b[c], o.lp, g, k).lp;
-					break;
-				case type_lp2:
-					x = tg_svf_run(&st->a[c], x, g, k).lp;
-					break;
-				case type_bp2:
-					x = k * tg_svf_run(&st->a[c], x, g, k).bp;
-					break;
-				case type_hp2:
-					x = tg_svf_run(&st->a[c], x, g, k).hp;
-					break;
-				case type_lpnotch:		// Low-pass with a notch an octave above
-					o = tg_svf_run(&st->a[c], x, g, k);
-					o2 = tg_svf_run(&st->b[c], o.lp, g2, 1.0f);
-					x = o2.lp + o2.hp;
-					break;
-				case type_notch:
-					o = tg_svf_run(&st->a[c], x, g, k + 0.3f);
-					x = o.lp + o.hp;
-					break;
-				case type_twonotch:		// Notches at Freq and an octave up
-					o = tg_svf_run(&st->a[c], x, g, k + 0.3f);
-					o2 = tg_svf_run(&st->b[c], o.lp + o.hp, g2, k + 0.3f);
-					x = o2.lp + o2.hp;
-					break;
-				default:
-					break;
-			}
+		float xl = blk->in_l[i] * ig, xr = blk->in_r[i] * ig;
+		hp_l += (xl - hp_l) * hp_coef;
+		hp_r += (xr - hp_r) * hp_coef;
+		xl = fold(xl - hp_l, drive, blend, norm);
+		xr = fold(xr - hp_r, drive, blend, norm);
 
-			// Distortion: blend toward a hard-driven saturator
-			float driven = tg_sat(x * (1.0f + 9.0f * ds));
-			out[c] = tg_safe(x + (driven - x) * ds);
-		}
-		blk->out_l[i] = out[0];
-		blk->out_r[i] = out[1];
+		xl = filter(type, &al, &bl, xl, &ck, &c14, &cn, &c2_1, &c2n);
+		xr = filter(type, &ar, &br, xr, &ck, &c14, &cn, &c2_1, &c2n);
+
+		// Distortion: blend toward a hard-driven saturator
+		blk->out_l[i] = tg_safe(xl + (tg_sat(xl * dgain) - xl) * ds);
+		blk->out_r[i] = tg_safe(xr + (tg_sat(xr * dgain) - xr) * ds);
+
+		ig += ig_step;
+		norm += norm_step;
+		fd += fd_step;
+		ds += ds_step;
 	}
 
-	tg_ramp_end(&st->in_gain, tg_db(p[kInLevel]));
-	tg_ramp_end(&st->out_gain, tg_db(p[kOutLevel]));
-	tg_ramp_end(&st->fold, p[kFold]);
-	tg_ramp_end(&st->dist, p[kDist]);
-	for (unsigned c = 0; c < 2; c++)
-	{
-		st->hp[c] = tg_flush(st->hp[c]);
-		tg_svf_flush(&st->a[c]);
-		tg_svf_flush(&st->b[c]);
-	}
+	st->hp[0] = tg_flush(hp_l);
+	st->hp[1] = tg_flush(hp_r);
+	tg_svf_flush(&al); tg_svf_flush(&ar); tg_svf_flush(&bl); tg_svf_flush(&br);
+	st->a[0] = al; st->a[1] = ar; st->b[0] = bl; st->b[1] = br;
 }
 
 const mp_fx_desc mp_creasefilter_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.creasefilter", "Crease Filter", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.creasefilter", "Crease Filter", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	kFold, kFreq,
 	sizeof(creasefilter_state), 0,

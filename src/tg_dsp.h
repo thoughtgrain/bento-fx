@@ -10,6 +10,11 @@
 //  calls (sinf cosf tanf tanhf expf logf log10f sqrtf floorf ceilf powf fmodf
 //  atan2f), and no reads of buffer memory we haven't written.
 //
+//  Speed: the budget is 500 cycles a sample, shared with cache misses when
+//  the rest of the bento is busy. So nothing here calls the math library
+//  per sample: per-sample work uses the fast approximations below, and the
+//  library is for per-block coefficient work only.
+//
 
 #ifndef TG_DSP_H
 #define TG_DSP_H
@@ -28,7 +33,7 @@
 
 static inline float tg_clamp(float x, float lo, float hi)
 {
-	return (x < lo) ? lo : (hi < x) ? hi : x;
+	return fminf(fmaxf(x, lo), hi);			// VMAXNM/VMINNM on the M7: no branches
 }
 
 static inline float tg_flush(float x)
@@ -48,14 +53,56 @@ static inline float tg_exp2(float x)
 	return expf(x * TG_LN2);
 }
 
-// A soft saturator: about x for small x, approaching +-1 smoothly
+// A soft saturator: x - x^3/6.75 up to +-1.5, where it meets +-1 with a
+// flat slope. Unity gain for small x, no division, no branches.
 static inline float tg_sat(float x)
 {
-	if (3.0f < x)
-		return 1.0f;
-	if (x < -3.0f)
-		return -1.0f;
-	return x * (27.0f + x * x) / (27.0f + 9.0f * x * x);
+	x = tg_clamp(x, -1.5f, 1.5f);
+	return x - x * x * x * (1.0f / 6.75f);
+}
+
+// Fast 2^x (relative error under 0.001%), any x in about -126..126: the integer
+// part goes straight into the float's exponent, a polynomial does the rest.
+static inline float tg_pow2(float x)
+{
+	x = tg_clamp(x, -126.0f, 126.0f);
+	float fl = (float)(int)x;
+	if (x < fl)
+		fl -= 1.0f;
+	float f = x - fl;						// 0..1
+	float p = 1.0f + f * (0.69312240f + f * (0.24071399f + f * (0.05336797f + f * 0.01276926f)));
+	union { float f; int i; } u;
+	u.i = ((int)fl + 127) << 23;
+	return p * u.f;
+}
+
+// Fast log2(x) for x > 0 (error under 0.00002 octaves)
+static inline float tg_log2(float x)
+{
+	union { float f; int i; } u = { x };
+	float e = (float)(((u.i >> 23) & 255) - 127);
+	u.i = (u.i & 0x007FFFFF) | 0x3F800000;	// Mantissa as 1..2
+	float m = u.f - 1.0f;
+	return e + m * (1.442668906f + m * (-0.720176102f + m * (0.468028485f + m * (-0.301048798f + m * (0.144685434f - m * 0.034176753f)))));
+}
+
+// floor(x) without a library call: truncate, then step down for negatives
+// that weren't whole (exact for |x| < 2^31)
+static inline float tg_floor(float x)
+{
+	float t = (float)(int)x;
+	return (x < t) ? t - 1.0f : t;
+}
+
+// Fast dB to gain, and gain to dB
+static inline float tg_db_fast(float db)
+{
+	return tg_pow2(db * 0.16609640f);		// dB / 6.0206
+}
+
+static inline float tg_gain_db(float gain)
+{
+	return 6.0205999f * tg_log2(gain);
 }
 
 // A safety limiter for the output: transparent below 0.9, never above 1.5
@@ -64,7 +111,7 @@ static inline float tg_safe(float x)
 	float a = fabsf(x);
 	if (a <= 0.9f)
 		return x;
-	float over = (a - 0.9f) / 0.6f;
+	float over = (a - 0.9f) * 1.6666667f;		// / 0.6, as a multiply
 	float y = 0.9f + 0.6f * tg_sat(over);
 	return (x < 0.0f) ? -y : y;
 }
@@ -252,6 +299,95 @@ static inline float tg_bq_run(const tg_bq* f, tg_bq_state* s, float x)
 	return y;
 }
 
+// Run one biquad over a whole buffer, in place: its coefficients and state
+// stay in registers, which is much cheaper than running every band per sample
+static inline void tg_bq_block(const tg_bq* f, tg_bq_state* s, float* x, unsigned n)
+{
+	float b0 = f->b0, b1 = f->b1, b2 = f->b2, a1 = f->a1, a2 = f->a2;
+	float z1 = s->z1, z2 = s->z2;
+	for (unsigned i = 0; i < n; i++)
+	{
+		float in = x[i];
+		float y = b0 * in + z1;
+		z1 = b1 * in - a1 * y + z2;
+		z2 = b2 * in - a2 * y;
+		x[i] = y;
+	}
+	s->z1 = tg_flush(z1);
+	s->z2 = tg_flush(z2);
+}
+
+// Two biquads in series on both channels of a buffer, in place: one load and
+// one store per sample for four filters. Pass f2 = 0 for just one band.
+static inline void tg_bq_pair_stereo(const tg_bq* f1, tg_bq_state* s1l, tg_bq_state* s1r,
+									 const tg_bq* f2, tg_bq_state* s2l, tg_bq_state* s2r,
+									 float* xl, float* xr, unsigned n)
+{
+	float a0 = f1->b0, a1 = f1->b1, a2 = f1->b2, a3 = f1->a1, a4 = f1->a2;
+	float p1 = s1l->z1, p2 = s1l->z2, q1 = s1r->z1, q2 = s1r->z2;
+	if (!f2)
+	{
+		for (unsigned i = 0; i < n; i++)
+		{
+			float l = xl[i], r = xr[i];
+			float yl = a0 * l + p1;
+			p1 = a1 * l - a3 * yl + p2;
+			p2 = a2 * l - a4 * yl;
+			float yr = a0 * r + q1;
+			q1 = a1 * r - a3 * yr + q2;
+			q2 = a2 * r - a4 * yr;
+			xl[i] = yl;
+			xr[i] = yr;
+		}
+	}
+	else
+	{
+		float c0 = f2->b0, c1 = f2->b1, c2 = f2->b2, c3 = f2->a1, c4 = f2->a2;
+		float u1 = s2l->z1, u2 = s2l->z2, v1 = s2r->z1, v2 = s2r->z2;
+		for (unsigned i = 0; i < n; i++)
+		{
+			float l = xl[i], r = xr[i];
+			float yl = a0 * l + p1;
+			p1 = a1 * l - a3 * yl + p2;
+			p2 = a2 * l - a4 * yl;
+			float yr = a0 * r + q1;
+			q1 = a1 * r - a3 * yr + q2;
+			q2 = a2 * r - a4 * yr;
+			float zl = c0 * yl + u1;
+			u1 = c1 * yl - c3 * zl + u2;
+			u2 = c2 * yl - c4 * zl;
+			float zr = c0 * yr + v1;
+			v1 = c1 * yr - c3 * zr + v2;
+			v2 = c2 * yr - c4 * zr;
+			xl[i] = zl;
+			xr[i] = zr;
+		}
+		s2l->z1 = tg_flush(u1); s2l->z2 = tg_flush(u2); s2r->z1 = tg_flush(v1); s2r->z2 = tg_flush(v2);
+	}
+	s1l->z1 = tg_flush(p1); s1l->z2 = tg_flush(p2); s1r->z1 = tg_flush(q1); s1r->z2 = tg_flush(q2);
+}
+
+// Run every active band of a filter set over both channels, two at a time
+static inline void tg_bq_bands(const tg_bq* f, tg_bq_state (*s)[2], const unsigned* on, unsigned bands,
+							   float* xl, float* xr, unsigned n)
+{
+	int pending = -1;
+	for (unsigned b = 0; b < bands; b++)
+	{
+		if (!on[b])
+			continue;
+		if (pending < 0)
+		{
+			pending = (int)b;
+			continue;
+		}
+		tg_bq_pair_stereo(&f[pending], &s[pending][0], &s[pending][1], &f[b], &s[b][0], &s[b][1], xl, xr, n);
+		pending = -1;
+	}
+	if (0 <= pending)
+		tg_bq_pair_stereo(&f[pending], &s[pending][0], &s[pending][1], 0, 0, 0, xl, xr, n);
+}
+
 static inline void tg_bq_flush(tg_bq_state* s)
 {
 	s->z1 = tg_flush(s->z1);
@@ -290,6 +426,45 @@ static inline tg_svf_out tg_svf_run(tg_svf* s, float x, float g, float k)
 	return o;
 }
 
+// The same filter with its coefficients worked out once (no division per
+// sample): set it per block, or ramp g and recompute every few samples.
+typedef struct { float a1, a2, a3, k; } tg_svf_coef;
+
+static inline tg_svf_coef tg_svf_make(float g, float k)
+{
+	tg_svf_coef c;
+	c.a1 = 1.0f / (1.0f + g * (g + k));
+	c.a2 = g * c.a1;
+	c.a3 = g * c.a2;
+	c.k = k;
+	return c;
+}
+
+static inline tg_svf_out tg_svf_tick(tg_svf* s, float x, const tg_svf_coef* c)
+{
+	tg_svf_out o;
+	float v3 = x - s->ic2;
+	float v1 = c->a1 * s->ic1 + c->a2 * v3;
+	float v2 = s->ic2 + c->a2 * s->ic1 + c->a3 * v3;
+	s->ic1 = 2.0f * v1 - s->ic1;
+	s->ic2 = 2.0f * v2 - s->ic2;
+	o.lp = v2;
+	o.bp = v1;
+	o.hp = x - c->k * v1 - v2;
+	return o;
+}
+
+// Low-pass only, for when that's all a filter needs
+static inline float tg_svf_lp(tg_svf* s, float x, const tg_svf_coef* c)
+{
+	float v3 = x - s->ic2;
+	float v1 = c->a1 * s->ic1 + c->a2 * v3;
+	float v2 = s->ic2 + c->a2 * s->ic1 + c->a3 * v3;
+	s->ic1 = 2.0f * v1 - s->ic1;
+	s->ic2 = 2.0f * v2 - s->ic2;
+	return v2;
+}
+
 static inline void tg_svf_flush(tg_svf* s)
 {
 	s->ic1 = tg_flush(s->ic1);
@@ -309,14 +484,29 @@ typedef struct
 	unsigned	mask;		// size - 1
 } tg_line;
 
+#if defined(__ARM_FEATURE_SAT)
+#include <arm_acle.h>
+#endif
+
 static inline short tg_to_short(float x)
 {
-	x *= 32767.0f;
-	if (32767.0f < x)
-		x = 32767.0f;
-	if (x < -32767.0f)
-		x = -32767.0f;
-	return (short)x;
+#if defined(__ARM_FEATURE_SAT)
+	return (short)__ssat((int)(x * 32767.0f), 16);	// The M7 saturates in one instruction
+#else
+	return (short)(int)(tg_clamp(x, -1.0f, 1.0f) * 32767.0f);
+#endif
+}
+
+// A value already in short units (-32767..32767) to a stored short, saturating.
+// Reverbs keep their networks in these units, so reads and writes skip the
+// scaling multiply.
+static inline short tg_short_raw(float x)
+{
+#if defined(__ARM_FEATURE_SAT)
+	return (short)__ssat((int)x, 16);
+#else
+	return (short)(int)tg_clamp(x, -32767.0f, 32767.0f);
+#endif
 }
 
 // Hand out lines from the buffer; returns the next free short
@@ -338,6 +528,24 @@ static inline float tg_line_tap(const tg_line* line, unsigned pos, unsigned d, u
 	if (filled <= d)
 		return 0.0f;
 	return (float)line->data[(pos - d) & line->mask] * (1.0f / 32767.0f);
+}
+
+// The same, once at least d + 1 frames have been written: no check
+static inline float tg_line_tapu(const tg_line* line, unsigned pos, unsigned d)
+{
+	return (float)line->data[(pos - d) & line->mask] * (1.0f / 32767.0f);
+}
+
+// Fractional delay, unchecked: d must be 0 .. size - 2, with that much written
+static inline float tg_line_readu(const tg_line* line, unsigned pos, float d)
+{
+	unsigned i = (unsigned)d;
+	float frac = d - (float)i;
+	const short* data = line->data;
+	unsigned m = line->mask;
+	float a = (float)data[(pos - i) & m];
+	float b = (float)data[(pos - i - 1u) & m];
+	return (a + (b - a) * frac) * (1.0f / 32767.0f);
 }
 
 // Fractional delay d frames before pos, linear interpolation
@@ -405,6 +613,64 @@ static inline float tg_half_read(const tg_half* h, const tg_half_clock* clk, flo
 {
 	float dh = 0.5f * (d - 1.5f - (clk->odd ? 1.0f : 0.0f));
 	return tg_line_read(&h->line, clk->pos - 1u, dh, clk->filled);
+}
+
+// The same idea for stereo, interleaved: left and right of a pair sit side
+// by side, so both channels share the index math and the cache line. Copy
+// it to a local in process() and back at the end, so it stays in registers.
+typedef struct
+{
+	short*		data;		// Interleaved L/R, (mask + 1) half-rate frames
+	unsigned	mask;
+	unsigned	pos;		// Next half-rate frame to write
+	unsigned	filled;		// Half-rate frames written since reset
+	unsigned	odd;		// 1 on the second frame of a pair
+	float		acc_l, acc_r;
+} tg_hstereo;
+
+static inline void tg_hs_init(tg_hstereo* h, short* data, unsigned frames)
+{
+	h->data = data;
+	h->mask = frames - 1u;
+	h->pos = h->filled = h->odd = 0;
+	h->acc_l = h->acc_r = 0.0f;
+}
+
+// Channel ch (0 left, 1 right), d full-rate frames ago (d >= 4). Read before
+// this frame's write.
+static inline float tg_hs_read(const tg_hstereo* h, float d, unsigned ch)
+{
+	float dh = 0.5f * (d - 1.5f) - (h->odd ? 0.5f : 0.0f);
+	unsigned i = (unsigned)dh;
+	float frac = dh - (float)i;
+	if (h->filled <= i + 1u)
+		return 0.0f;
+	unsigned newest = h->pos - 1u;
+	const short* a = h->data + 2u * ((newest - i) & h->mask) + ch;
+	const short* b = h->data + 2u * ((newest - i - 1u) & h->mask) + ch;
+	float fa = (float)*a;
+	return (fa + ((float)*b - fa) * frac) * (1.0f / 32767.0f);
+}
+
+// Feed this frame's pair of values; every second frame stores their averages
+static inline void tg_hs_write(tg_hstereo* h, float l, float r)
+{
+	if (h->odd)
+	{
+		short* w = h->data + 2u * (h->pos & h->mask);
+		w[0] = tg_to_short(0.5f * (h->acc_l + l));
+		w[1] = tg_to_short(0.5f * (h->acc_r + r));
+		h->pos++;
+		if (h->filled <= h->mask)
+			h->filled++;
+		h->odd = 0;
+	}
+	else
+	{
+		h->acc_l = l;
+		h->acc_r = r;
+		h->odd = 1;
+	}
 }
 
 // Steps for a tempo-synced time, halved until it fits in max_frames
