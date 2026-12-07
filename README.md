@@ -2,7 +2,7 @@
 
 Twenty-four audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download the latest release →](https://github.com/thoughtgrain/bento-fx/releases/latest)**
 
-The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**, and every one fits in an insert's 64 KB memory limit. Version 1.1 makes them all much lighter on the CPU (the heaviest by 60–77%), so they keep running when the rest of the bento is busy.
+The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**, and every one fits in an insert's 64 KB memory limit. Version 1.1 (alpha) makes them all much lighter on the CPU (the heaviest by 60–77%), so they keep running when the rest of the bento is busy.
 
 🎧 **Listen first:** [`audio/kit-glitch-demo.mp3`](audio/kit-glitch-demo.mp3) (Kit Glitch going from dry to wild) and [`audio/audition.mp3`](audio/audition.mp3) (all 23 other effects, five seconds each; the order is in [`audio/audition-timeline.txt`](audio/audition-timeline.txt)).
 
@@ -484,6 +484,8 @@ What the device allows:
 
 ## Performance
 
+*Version 1.1 is an alpha: preliminary tests on a bento have passed, and more are under way.*
+
 The bento turns a plugin off if it uses more than its CPU budget (500 cycles a sample, 64,000 a block) for four blocks in a row. Version 1.0 was too close to that line: once the rest of the bento got busy, the heavier effects dropped out. Version 1.1 cuts the work by 56% across the set, and by 60–77% on the heaviest.
 
 I measured each plugin by building it with the SDK's exact compiler settings, running it on an emulated Cortex-M7 (QEMU's MPS2-AN500 board), and counting the instructions it runs per 128-frame block. Each one ran at its defaults and at busier settings (every EQ band in use, high feedback, and so on); the table shows the heavier of the two, as a share of the 64,000-cycle budget.
@@ -570,7 +572,7 @@ cc -O2 -I <sdk>/include demo.c -lm -o demo
 
 ## How I tested them
 
-Version 1.0 of each plugin was tested on a bento. Version 1.1 (the speed-up) passes everything below; it's the same set of effects, so if one misbehaves on your bento, please open an issue.
+Version 1.0 of each plugin was tested on a bento. Version 1.1 (the speed-up) is an **alpha**: it passes everything below and has passed preliminary tests on a bento, with more device testing still to come. If one misbehaves on your bento, please open an issue.
 
 Every plugin passes the SDK's `test`, which checks finite output with every control swept at odd block sizes, processing in place, `reset()` matching a fresh instance, and Live FX tails that end. Every one also passes `build` with no warnings. Beyond that, I measured each one against what it's supposed to do:
 
@@ -599,7 +601,7 @@ audio/
 
 ## Changelog
 
-**1.1.0:** much lighter on the CPU, 56% less work across the set and 60–77% on the heaviest effects, so they keep running when the rest of the bento is busy. See [Performance](#performance) for the numbers and what changed. The reverbs now run at 16 kHz internally (tails stop at about 7 kHz).
+**1.1.0 (alpha):** much lighter on the CPU, 56% less work across the set and 60–77% on the heaviest effects, so they keep running when the rest of the bento is busy. See [Performance](#performance) for the numbers and what changed. The reverbs now run at 16 kHz internally (tails stop at about 7 kHz).
 
 **1.0.0:** first release: Kit Glitch and 23 effects.
 
