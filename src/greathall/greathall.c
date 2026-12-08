@@ -87,6 +87,7 @@ typedef struct
 	float		lfo;			// Mod LFO phase, 0..1
 	float		md[2];			// The two modulated lines' delays now, ticks
 	float		tail_peak;
+	unsigned	erk;			// This block's tick count so far, for erb
 	unsigned	quiet, hold;	// Silent blocks so far, and how many before sleeping
 	float		decay;			// The decay the gains were set for
 	tg_ramp		mix;
@@ -101,9 +102,10 @@ static inline __attribute__((always_inline)) void hadamard8(float* x)
 	float a4 = x[4] + x[5], a5 = x[4] - x[5], a6 = x[6] + x[7], a7 = x[6] - x[7];
 	float b0 = a0 + a2, b1 = a1 + a3, b2 = a0 - a2, b3 = a1 - a3;
 	float b4 = a4 + a6, b5 = a5 + a7, b6 = a4 - a6, b7 = a5 - a7;
-	const float k = 0.35355339f;
-	x[0] = (b0 + b4) * k; x[1] = (b1 + b5) * k; x[2] = (b2 + b6) * k; x[3] = (b3 + b7) * k;
-	x[4] = (b0 - b4) * k; x[5] = (b1 - b5) * k; x[6] = (b2 - b6) * k; x[7] = (b3 - b7) * k;
+	// (Unscaled: the 1/sqrt(8) that makes it lossless is folded into the
+	// line gains, so it costs nothing here)
+	x[0] = b0 + b4; x[1] = b1 + b5; x[2] = b2 + b6; x[3] = b3 + b7;
+	x[4] = b0 - b4; x[5] = b1 - b5; x[6] = b2 - b6; x[7] = b3 - b7;
 }
 
 static void greathall_reset(void* state)
@@ -156,6 +158,9 @@ typedef struct
 	float		lp;				// Output low-pass (LPF), at the core rate
 	float		md_step[2];		// Per-tick change in the modulated delays
 	unsigned	early;			// Whether the early reflections are on
+	unsigned	batched;		// They're worked out for the whole block up front (erb)
+	const float* erb_l;			// ... one value per tick of the block
+	const float* erb_r;
 } core_set;
 
 // One tick of the reverb at 12 kHz. Inlined twice: with checked reads while
@@ -229,7 +234,12 @@ static inline __attribute__((always_inline)) void core_tick(greathall_state* st,
 	// Early reflections, panned (whole-tick taps; their times needn't be finer)
 	float er_l = 0.0f, er_r = 0.0f;
 	filled++;
-	if (cs->early)
+	if (cs->batched)
+	{
+		er_l = cs->erb_l[st->erk];
+		er_r = cs->erb_r[st->erk];
+	}
+	else if (cs->early)
 	{
 #pragma GCC unroll 6
 		for (unsigned e = 0; e < 6u; e++)
@@ -241,8 +251,8 @@ static inline __attribute__((always_inline)) void core_tick(greathall_state* st,
 	}
 
 	// The output high-pass runs here, at the core rate
-	float wl = (0.5f * y_l + er_l) * (1.0f / 32767.0f);
-	float wr = (0.5f * y_r + er_r) * (1.0f / 32767.0f);
+	float wl = (1.4142136f * y_l + er_l) * (1.0f / 32767.0f);	// 0.5 x sqrt(8): the lines run 1/sqrt(8) low
+	float wr = (1.4142136f * y_r + er_r) * (1.0f / 32767.0f);	// 0.5 x sqrt(8): the lines run 1/sqrt(8) low
 	float ll = st->lp[0], lr = st->lp[1];
 	ll += (wl - ll) * cs->lp;
 	lr += (wr - lr) * cs->lp;
@@ -259,6 +269,7 @@ static inline __attribute__((always_inline)) void core_tick(greathall_state* st,
 	st->cur_r = lr - hr;
 
 	st->pos = pos + 1u;
+	st->erk++;
 	if (filled <= kPreSize)
 		st->filled = filled;
 }
@@ -310,7 +321,7 @@ static void greathall_process(void* state, const mp_fx_block* blk)
 	float damp = freeze ? 1.0f : tg_onepole_coef(fminf(18000.0f * tg_exp2(-3.6f * p[kDamp]), 0.45f * st->core_rate), st->core_rate);	// 18 kHz .. 1.5 kHz
 	cs.keep = 1.0f - damp;
 	for (unsigned i = 0; i < kLines; i++)
-		cs.dg[i] = damp * st->gain[i];
+		cs.dg[i] = damp * st->gain[i] * 0.35355339f;		// With the matrix's 1/sqrt(8)
 	cs.early = (0.0f < early);
 	cs.hp = tg_onepole_coef(p[kHPF], st->core_rate);
 
@@ -347,6 +358,34 @@ static void greathall_process(void* state, const mp_fx_block* blk)
 	unsigned phase = st->odd;				// 0..3: where we are in the four frames of a tick
 	float wl = st->w_l, wr = st->w_r, dwl = st->prev_l, dwr = st->prev_r;
 	unsigned checked = (st->filled < kPreSize);
+
+	// The early reflections for every tick of this block, up front. The
+	// shortest is 7 ms (84 ticks) and a block is at most 32 ticks, so all
+	// they read was written before the block began; worked out here, in a
+	// loop with registers to spare, they cost far less than inside the tick.
+	// (While the ring is still filling, the tick works them out itself.)
+	float erb_l[40], erb_r[40];
+	unsigned n_ticks = (phase + frames) >> 2;
+	cs.batched = cs.early  &&  !checked  &&  n_ticks <= 40u;
+	st->erk = 0;
+	if (cs.batched)
+	{
+		const short* pre = st->buf + kPreOff;
+		const unsigned m = kPreSize - 1u;
+		unsigned i0 = st->pos - cs.er[0], i1 = st->pos - cs.er[1], i2 = st->pos - cs.er[2];
+		unsigned i3 = st->pos - cs.er[3], i4 = st->pos - cs.er[4], i5 = st->pos - cs.er[5];
+		const float l0 = cs.er_l[0], l1 = cs.er_l[1], l2 = cs.er_l[2], l3 = cs.er_l[3], l4 = cs.er_l[4], l5 = cs.er_l[5];
+		const float r0 = cs.er_r[0], r1 = cs.er_r[1], r2 = cs.er_r[2], r3 = cs.er_r[3], r4 = cs.er_r[4], r5 = cs.er_r[5];
+		for (unsigned k = 0; k < n_ticks; k++)
+		{
+			float a = (float)pre[i0++ & m], b = (float)pre[i1++ & m], c = (float)pre[i2++ & m];
+			float d = (float)pre[i3++ & m], e = (float)pre[i4++ & m], f = (float)pre[i5++ & m];
+			erb_l[k] = a * l0 + b * l1 + c * l2 + d * l3 + e * l4 + f * l5;
+			erb_r[k] = a * r0 + b * r1 + c * r2 + d * r3 + e * r4 + f * r5;
+		}
+	}
+	cs.erb_l = erb_l;
+	cs.erb_r = erb_r;
 	const float* in_l = blk->in_l;
 	const float* in_r = blk->in_r;
 	float* out_l = blk->out_l;

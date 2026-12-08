@@ -104,9 +104,10 @@ static inline __attribute__((always_inline)) void hadamard8(float* x)
 	float a4 = x[4] + x[5], a5 = x[4] - x[5], a6 = x[6] + x[7], a7 = x[6] - x[7];
 	float b0 = a0 + a2, b1 = a1 + a3, b2 = a0 - a2, b3 = a1 - a3;
 	float b4 = a4 + a6, b5 = a5 + a7, b6 = a4 - a6, b7 = a5 - a7;
-	const float k = 0.35355339f;
-	x[0] = (b0 + b4) * k; x[1] = (b1 + b5) * k; x[2] = (b2 + b6) * k; x[3] = (b3 + b7) * k;
-	x[4] = (b0 - b4) * k; x[5] = (b1 - b5) * k; x[6] = (b2 - b6) * k; x[7] = (b3 - b7) * k;
+	// (Unscaled: the 1/sqrt(8) that makes it lossless is folded into the
+	// line gains, so it costs nothing here)
+	x[0] = b0 + b4; x[1] = b1 + b5; x[2] = b2 + b6; x[3] = b3 + b7;
+	x[4] = b0 - b4; x[5] = b1 - b5; x[6] = b2 - b6; x[7] = b3 - b7;
 }
 
 static void abyssverb_reset(void* state)
@@ -296,8 +297,8 @@ static void abyssverb_process(void* state, const mp_fx_block* blk)
 	float sg = freeze ? 1.0f : 0.3f + 0.7f * p[kGain];	// Never fully dark: the tail stays a reverb
 	for (unsigned i = 0; i < kLines; i++)
 	{
-		cs.hi[i] = sg * st->gain[i];
-		cs.lo[i] = (1.0f - sg) * st->gain[i];
+		cs.hi[i] = sg * st->gain[i] * 0.35355339f;			// With the matrix's 1/sqrt(8)
+		cs.lo[i] = (1.0f - sg) * st->gain[i] * 0.35355339f;
 	}
 
 	// Mod: one slow LFO (0.4 Hz), the second line a quarter cycle behind;
