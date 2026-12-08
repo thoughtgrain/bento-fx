@@ -55,7 +55,7 @@ You don't have to copy all 24. Each effect is its own folder, so take only the o
 | [Kit Glitch](#kit-glitch) | Multi | Glitch / Chaos | Grid-synced stutters, reverses, pitch jumps, gates and crush, from gentle to intense |
 | [Abyss Verb](#abyss-verb) | Reverb | Decay / Mix | Small rooms to vast halls; Decay sets the space's size too |
 | [Band Stack](#band-stack) | Filter | Shift / Mix | Eight-band level shaper: flat at 100%, telephone or radio when you pull bands down |
-| [Comb Tine](#comb-tine) | Filter | Freq / Fdbk | Deep tuned stereo comb: ringing strings or hollow tubes |
+| [Comb Tine](#comb-tine) | Filter | Freq / Fdbk | Deep, lo-fi tuned stereo comb: ringing strings or hollow tubes |
 | [Crease Filter](#crease-filter) | Filter | Fold / Freq | Wavefolder into a resonant 8-mode filter |
 | [Crumble](#crumble) | Multi | SRR / Bits | Lo-fi box: bits, sample rate, drive, ring mod, drop-outs, stutters |
 | [Dusk LP](#dusk-lp) | Filter | Freq / Reso | 24 dB resonant low-pass with a tempo-synced LFO |
@@ -130,7 +130,11 @@ Eight bands, each with its own level: a low shelf at 60 Hz, six bells (115 Hz to
 
 ### Comb Tine
 
-A deep comb filter tuned to a pitch. It's a feedback comb and a feed-forward comb on the same delay: the feedback makes the peaks at the pitch's harmonics ring, and the feed-forward digs the notches between them, so the whole spectrum is carved into teeth (at the defaults, peaks stand about 27 dB above the notches). **Plus** rings like a plucked string; **Minus** sounds hollow and an octave lower. Left and right can be detuned apart, and an LFO can bend the tuning. The fractional part of the delay is an allpass, which keeps the top harmonics as strong as the low ones and the tuning within a few cents up to 4 kHz.
+A deep, lo-fi comb filter tuned to a pitch. It's a feedback comb and a feed-forward comb on the same delay: the feedback makes the peaks at the pitch's harmonics ring, and the feed-forward digs the notches between them, so the whole spectrum is carved into teeth (at the defaults, peaks stand nearly 40 dB above the notches). **Plus** rings like a plucked string; **Minus** sounds hollow and an octave lower. Left and right can be detuned apart, and an LFO can bend the tuning.
+
+It's lo-fi on purpose, which also keeps it light on the CPU. The comb runs at half the sample rate on whole-sample delays, like an old sampler's: low and middle pitches tune within a cent or two, and high ones land in small steps (2.5 kHz plays about 70 cents flat; 4 kHz is exact). Each comb sample is held for two output frames, which adds a little grit up top. When the pitch moves, the delay slides toward its new length instead of jumping, so sweeps bend rather than click.
+
+A deep comb takes out everything between its teeth, so drums and bass get quieter and thinner; for more body, lower Fdbk or bring in some dry with Mix.
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
@@ -453,7 +457,7 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 | Kit Glitch | 64 KB | 4.7 KB |
 | Abyss Verb | 41 KB | 4.2 KB |
 | Band Stack | none | 2.5 KB |
-| Comb Tine | 32 KB | 2.4 KB |
+| Comb Tine | 16 KB | 2.1 KB |
 | Crease Filter | none | 3.1 KB |
 | Crumble | 64 KB | 2.5 KB |
 | Dusk LP | none | 2.2 KB |
@@ -506,7 +510,7 @@ I measured each plugin by building it with the SDK's exact compiler settings, ru
 | Tape Wow | 54% | 25% | 55% |
 | Hot Echo | 54% | 20% | 63% |
 | Crumble | 49% | 26% | 47% |
-| Comb Tine | 45% | 27% | 39% |
+| Comb Tine | 45% | 15% | 67% |
 | Grit Forge | 39% | 23% | 42% |
 | Strip EQ | 39% | 24% | 39% |
 | Kit Glitch | 36% | 26% | 28% |
@@ -601,7 +605,9 @@ audio/
 
 ## Changelog
 
-**1.1.1 (alpha):** Comb Tine is a much deeper comb: a feed-forward path digs the notches, allpass interpolation keeps the top harmonics and the tuning (within a few cents up to 4 kHz), and it now defaults to 100% wet with the feedback low-pass open. Its level stays about even across the Fdbk range.
+**1.1.2 (alpha):** Comb Tine goes lo-fi: half-rate, whole-sample delays and a held output make it grittier, even deeper (nearly 40 dB peak to notch) and much lighter (15% of the budget, from 27%). High pitches now tune in small steps.
+
+**1.1.1 (alpha):** Comb Tine is a much deeper comb: a feed-forward path digs the notches, and it now defaults to 100% wet with the feedback low-pass open. Its level stays about even across the Fdbk range.
 
 **1.1.0 (alpha):** much lighter on the CPU, 56% less work across the set and 60–77% on the heaviest effects, so they keep running when the rest of the bento is busy. See [Performance](#performance) for the numbers and what changed. The reverbs now run at 16 kHz internally (tails stop at about 7 kHz).
 
