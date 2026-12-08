@@ -11,6 +11,12 @@
 //  for a given bar of the song (a new set each bar, repeating every 8 bars).
 //  Depth 0 is no gating at all, 100% is full silence between pulses.
 //
+//  1.2: Swing lengthens the even steps and shortens the odd ones (50% is
+//  straight, up to 75/25), still locked to the bar. Pattern plays the 16
+//  Step levels (Steps) or one of six built in. Shape sets each pulse's
+//  outline inside Length: Square (as before), Down (a hit that decays: the
+//  pumping, sidechain-style gate), Up (a swell), or Tri.
+//
 
 #include "../tg_dsp.h"
 
@@ -19,7 +25,7 @@
 enum
 {
 	kS1, kS2, kS3, kS4, kS5, kS6, kS7, kS8, kS9, kS10, kS11, kS12, kS13, kS14, kS15, kS16,
-	kDepth, kLength, kAttack, kRelease, kRate, kRotate, kRandom, kParamCount
+	kDepth, kLength, kAttack, kRelease, kRate, kRotate, kRandom, kSwing, kPattern, kShape, kParamCount
 };
 
 #define STEP(key, label, def)	{ key, label, 0.0f, 1.0f, def, mp_unit_percent, mp_curve_linear }
@@ -37,14 +43,29 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "rate",   "Rate",    0.0f, 3.0f,   1.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "rotate", "Rotate",  0.0f, 15.0f,  0.0f,  mp_unit_int,     mp_curve_linear },
 	{ "random", "Random",  0.0f, 1.0f,   0.0f,  mp_unit_percent, mp_curve_linear },
+	{ "swing",  "Swing",   0.5f, 0.75f,  0.5f,  mp_unit_percent, mp_curve_linear },
+	{ "pat",    "Pattern", 0.0f, 6.0f,   0.0f,  mp_unit_choice,  mp_curve_linear },
+	{ "shape",  "Shape",   0.0f, 3.0f,   0.0f,  mp_unit_choice,  mp_curve_linear },
 };
+
+static const char* const k_pattern_names[] = { "Steps", "Trance", "Pulse", "Offbeat", "Gallop", "Dotted", "Build" };
+static const float k_patterns[6][kSteps] =
+{
+	{ 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0 },					// Trance
+	{ 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 },					// Pulse: quarter notes
+	{ 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0 },					// Offbeat 8ths
+	{ 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1 },					// Gallop
+	{ 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0 },					// Dotted 8ths
+	{ 0.2f, 0, 0.3f, 0, 0.4f, 0, 0.5f, 0, 0.6f, 0.3f, 0.7f, 0.4f, 0.8f, 0.6f, 0.9f, 1 },	// Build
+};
+static const char* const k_shape_names[] = { "Square", "Down", "Up", "Tri" };
 
 static const char* const k_rate_names[] = { "1/32", "1/16", "1/8", "1/4" };
 static const float k_rate_steps[] = { 0.5f, 1.0f, 2.0f, 4.0f };		// In 16ths
 static const char* const* const k_choices[kParamCount] =
 {
 	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-	0, 0, 0, 0, k_rate_names, 0, 0
+	0, 0, 0, 0, k_rate_names, 0, 0, 0, k_pattern_names, k_shape_names
 };
 
 typedef struct
@@ -75,7 +96,8 @@ static float step_level(const stepgate_state* st, const float* p, unsigned step)
 {
 	unsigned rot = tg_choice(p[kRotate]) % kSteps;
 	unsigned s = (step + kSteps - rot) % kSteps;
-	float level = p[kS1 + s];
+	unsigned pat = tg_choice(p[kPattern]);
+	float level = (pat == 0u  ||  6u < pat) ? p[kS1 + s] : k_patterns[pat - 1u][s];
 	unsigned h = hash32((st->cycle % 8u) * 977u + s * 131u + 7u);
 	if ((float)(h >> 8) * (1.0f / 16777216.0f) < p[kRandom])
 		level = (float)((h >> 4) & 15u) / 15.0f;
@@ -110,17 +132,25 @@ static void stepgate_process(void* state, const mp_fx_block* blk)
 	float step_frames = k_rate_steps[rate] * tg_step_frames(tr, st->sample_rate);
 	unsigned step_ticks = (unsigned)(k_rate_steps[rate] * (float)(MP_TICKS_PER_BEAT / 4));
 
+	// Swing: in each pair of steps the first is (2 Swing) long and the second
+	// (2 - 2 Swing), in steps
+	float swing = tg_clamp(p[kSwing], 0.5f, 0.75f);
+	float long_frames = 2.0f * swing * step_frames, short_frames = 2.0f * step_frames - long_frames;
+
 	// Locked to the song while it plays
 	if (tr->playing)
 	{
 		unsigned in_pattern = mp_ticks_mod(tr->song_ticks, kSteps * step_ticks);
-		unsigned step = in_pattern / step_ticks;
-		float into = (float)(in_pattern % step_ticks) * step_frames / (float)step_ticks;
+		unsigned pair = in_pattern / (2u * step_ticks);
+		float in_pair = (float)(in_pattern % (2u * step_ticks)) * step_frames / (float)step_ticks;	// Frames
+		unsigned second = (long_frames <= in_pair);
+		unsigned step = 2u * pair + second;
+		float into = second ? in_pair - long_frames : in_pair;
 		unsigned cycle = mp_ticks_mod(tr->song_ticks, 8u * kSteps * step_ticks) / (kSteps * step_ticks);
 		// Compare where we are with where the song is, around the pattern
 		float pattern = (float)kSteps * step_frames;
-		float ours = (float)st->step * step_frames + st->t;
-		float theirs = (float)step * step_frames + into;
+		float ours = (float)(st->step / 2u) * 2.0f * step_frames + ((st->step & 1u) ? long_frames : 0.0f) + st->t;
+		float theirs = (float)pair * 2.0f * step_frames + (second ? long_frames : 0.0f) + into;
 		float diff = fabsf(ours - theirs);
 		if (pattern - diff < diff)
 			diff = pattern - diff;
@@ -129,7 +159,7 @@ static void stepgate_process(void* state, const mp_fx_block* blk)
 			st->step = step;
 			st->cycle = cycle;
 			st->t = into;
-			st->to_next = step_frames - into;
+			st->to_next = (second ? short_frames : long_frames) - into;
 			st->level = step_level(st, p, step);
 		}
 	}
@@ -139,6 +169,8 @@ static void stepgate_process(void* state, const mp_fx_block* blk)
 	float atk = tg_ms_coef(p[kAttack], st->sample_rate);
 	float rel = tg_ms_coef(p[kRelease], st->sample_rate);
 	float open_frames = p[kLength] * step_frames;
+	float inv_open = 1.0f / open_frames;
+	unsigned shape = tg_choice(p[kShape]);
 	float depth = st->primed ? st->depth.value : p[kDepth];
 	float depth_step = (p[kDepth] - depth) / (float)frames;
 	st->depth.value = p[kDepth];
@@ -151,15 +183,21 @@ static void stepgate_process(void* state, const mp_fx_block* blk)
 	{
 		if (to_next <= 0.0f)
 		{
-			to_next += step_frames;
-			t = 0.0f;
 			st->step = (st->step + 1u) % kSteps;
+			to_next += (st->step & 1u) ? short_frames : long_frames;
+			t = 0.0f;
 			if (st->step == 0u)
 				st->cycle++;
 			level = step_level(st, p, st->step);
 		}
 
-		float target = (t < open_frames) ? level : 0.0f;
+		float target = 0.0f;
+		if (t < open_frames)
+		{
+			float u = t * inv_open;			// 0..1 through the pulse
+			target = (shape == 0u) ? level : (shape == 1u) ? level * (1.0f - u) : (shape == 2u) ? level * u
+				: level * (1.0f - fabsf(2.0f * u - 1.0f));
+		}
 		env += (target - env) * ((env < target) ? atk : rel);
 		float g = 1.0f - depth * (1.0f - env);
 
@@ -177,7 +215,7 @@ static void stepgate_process(void* state, const mp_fx_block* blk)
 
 const mp_fx_desc mp_stepgate_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.stepgate", "Step Gate", MP_VERSION(1, 1, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.stepgate", "Step Gate", MP_VERSION(1, 2, 0),
 	kParamCount, k_params,
 	kDepth, kLength,
 	sizeof(stepgate_state), 0,
