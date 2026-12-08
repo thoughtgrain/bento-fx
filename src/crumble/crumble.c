@@ -160,7 +160,12 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 	st->drive.value = p[kDrive];
 	st->ring_depth.value = p[kRing];
 	st->primed = 1;
-	float osc = st->osc;
+	// The ring modulator's oscillator, as a rotating pair (sin, cos), set
+	// exactly from its phase at the start of each block
+	float osc = tg_wrap(st->osc + osc_inc * (float)frames);
+	float osc_s = tg_sin1(st->osc), osc_c = tg_sin1(tg_wrap(st->osc + 0.25f));
+	float ang = TG_TWO_PI * osc_inc;
+	float rot_c = 1.0f - 0.5f * ang * ang, rot_s = ang * (1.0f - ang * ang * (1.0f / 6.0f));
 
 	// The hot state in locals, so it stays in registers (written back below)
 	short* const rl = st->ring[0].data;
@@ -248,10 +253,12 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 		float gain = 1.0f + 20.0f * drv * drv;
 		float mod = 1.0f;
 		if (use_ring)
-			mod += ring * (tg_sin1(osc) - 1.0f);
-		osc += osc_inc;
-		if (1.0f <= osc)
-			osc -= 1.0f;
+		{
+			mod += ring * (osc_s - 1.0f);
+			float t = osc_c * rot_c - osc_s * rot_s;		// Turn the oscillator one frame
+			osc_s = osc_s * rot_c + osc_c * rot_s;
+			osc_c = t;
+		}
 
 		drop_gain += tg_clamp(((0u < drop_left) ? 0.0f : 1.0f) - drop_gain, -fade, fade);
 		if (0u < drop_left)
@@ -273,21 +280,24 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 				}
 				if (mulaw)
 				{
-					yl = mu_decode(tg_floor(mu_encode(yl) * scale + 0.5f + nl) * inv_scale);
-					yr = mu_decode(tg_floor(mu_encode(yr) * scale + 0.5f + nr) * inv_scale);
+					yl = mu_decode((float)tg_round_int(mu_encode(yl) * scale + nl) * inv_scale);
+					yr = mu_decode((float)tg_round_int(mu_encode(yr) * scale + nr) * inv_scale);
 				}
 				else
 				{
-					yl = tg_floor(yl * scale + 0.5f + nl) * inv_scale;
-					yr = tg_floor(yr * scale + 0.5f + nr) * inv_scale;
+					yl = (float)tg_round_int(yl * scale + nl) * inv_scale;
+					yr = (float)tg_round_int(yr * scale + nr) * inv_scale;
 				}
 			}
 			held_l = yl;
 			held_r = yr;
 		}
+		// No safety limiter: the drive saturates, and every gain after it
+		// (ring mod, drop-out) is at most 1, so nothing here rises past the
+		// input's own level or full scale
 		float g = mod * drop_gain;
-		blk->out_l[i] = tg_safe(held_l * g);
-		blk->out_r[i] = tg_safe(held_r * g);
+		blk->out_l[i] = held_l * g;
+		blk->out_r[i] = held_r * g;
 		drv += drv_step;
 		ring += ring_step;
 		dnorm += dnorm_step;

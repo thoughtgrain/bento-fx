@@ -117,48 +117,67 @@ static void gritforge_process(void* state, const mp_fx_block* blk)
 	unsigned seed = st->seed;
 	float nz = st->nz;
 
-	for (unsigned i = 0; i < frames; i++)
+	// In chunks of up to 32 frames, two passes each: first everything up to
+	// the low-pass, into a small scratch buffer, then the low-pass and the
+	// mix. Each loop then fits in the M7's registers; as one loop it didn't,
+	// and spilled to memory every frame.
+	float tl[32], tr[32];
+	for (unsigned c0 = 0; c0 < frames; c0 += 32u)
 	{
-		float in_l = blk->in_l[i], in_r = blk->in_r[i];
-		float ul = in_l, ur = in_r;
-		if (use_pre)
+		unsigned n = (frames - c0 < 32u) ? frames - c0 : 32u;
+		const float* il = blk->in_l + c0;
+		const float* ir = blk->in_r + c0;
+		for (unsigned j = 0; j < n; j++)
 		{
-			pre_l += (in_l - pre_l) * pre_coef;
-			pre_r += (in_r - pre_r) * pre_coef;
-			ul -= pre_l;
-			ur -= pre_r;
+			float ul = il[j], ur = ir[j];
+			if (use_pre)
+			{
+				pre_l += (ul - pre_l) * pre_coef;
+				pre_r += (ur - pre_r) * pre_coef;
+				ul -= pre_l;
+				ur -= pre_r;
+			}
+			float xl = tg_sat_adaa(aa_l, ul * gain + bias) - unbias;
+			float xr = tg_sat_adaa(aa_r, ur * gain + bias) - unbias;
+			if (use_rect)
+			{
+				xl += (fabsf(xl) - xl) * rect;
+				xr += (fabsf(xr) - xr) * rect;
+			}
+			post_l += (xl - post_l) * post_coef;
+			post_r += (xr - post_r) * post_coef;
+			tl[j] = xl - post_l;
+			tr[j] = xr - post_r;
+			gain += gain_step;
+			rect += rect_step;
 		}
-		float xl = tg_sat_adaa(aa_l, ul * gain + bias) - unbias;
-		float xr = tg_sat_adaa(aa_r, ur * gain + bias) - unbias;
-		if (use_rect)
-		{
-			xl += (fabsf(xl) - xl) * rect;
-			xr += (fabsf(xr) - xr) * rect;
-		}
-		post_l += (xl - post_l) * post_coef;
-		post_r += (xr - post_r) * post_coef;
-		xl -= post_l;
-		xr -= post_r;
 		if (use_noise)
 		{
-			/* Noise through its resonant low-pass (at half rate, held: it's */
-			/* noise, and N.Freq tops out at 16 kHz); the right channel's is */
-			/* the left's, inverted */
-			if (i & 1u)
-				nz = 2.0f * nlev * tg_svf_lp(&nf, tg_noise(&seed), &c_n);
-			xl += nz * xl;
-			xr -= nz * xr;
+			// Noise through its resonant low-pass (at half rate, held: it's
+			// noise, and N.Freq tops out at 16 kHz); the right channel's is
+			// the left's, inverted
+			for (unsigned j = 0; j < n; j++)
+			{
+				if ((c0 + j) & 1u)
+					nz = 2.0f * nlev * tg_svf_lp(&nf, tg_noise(&seed), &c_n);
+				tl[j] += nz * tl[j];
+				tr[j] -= nz * tr[j];
+				nlev += nlev_step;
+			}
 		}
-		xl = tg_svf_lp(&lp_l, xl, &c_lp);
-		xr = tg_svf_lp(&lp_r, xr, &c_lp);
-
-		blk->out_l[i] = tg_safe(in_l * dry + xl * wet);
-		blk->out_r[i] = tg_safe(in_r * dry + xr * wet);
-		gain += gain_step;
-		rect += rect_step;
-		nlev += nlev_step;
-		dry += dry_step;
-		wet += wet_step;
+		else
+			nlev += nlev_step * (float)n;
+		float* ol = blk->out_l + c0;
+		float* orr = blk->out_r + c0;
+		for (unsigned j = 0; j < n; j++)
+		{
+			float xl = tg_svf_lp(&lp_l, tl[j], &c_lp);
+			float xr = tg_svf_lp(&lp_r, tr[j], &c_lp);
+			ol[j] = tg_safe(il[j] * dry + xl * wet);
+			orr[j] = tg_safe(ir[j] * dry + xr * wet);
+			dry += dry_step;
+			wet += wet_step;
+		}
 	}
 
 	st->seed = seed;

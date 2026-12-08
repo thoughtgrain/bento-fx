@@ -826,7 +826,11 @@ static inline float tg_sat_adaa(float prev[2], float x)
 {
 	float f = tg_sat_int(x);
 	float dx = x - prev[0];
-	float y = (fabsf(dx) < 1e-3f) ? tg_sat(0.5f * (x + prev[0])) : (f - prev[1]) / dx;
+	float y;
+	if (__builtin_expect(1e-3f <= fabsf(dx), 1))		// A real branch: the fallback is rare
+		y = (f - prev[1]) / dx;
+	else
+		y = tg_sat(0.5f * (x + prev[0]));
 	prev[0] = x;
 	prev[1] = f;
 	return y;
