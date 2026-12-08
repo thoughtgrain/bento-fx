@@ -6,7 +6,8 @@
 //   in.raw, out.raw   interleaved stereo float32 at 48 kHz
 //   key=value         a control by its key, in its own units (Hz, ms, dB, 0..1 for %)
 //   key@s=value       the same, changed s seconds in (up to 16 of these)
-//   notes=a,b,c       note-ons, one every half second from the start (inserts get notes)
+//   notes=a,b,c       note-ons, one every half second from the start (inserts get notes);
+//                     or a@s,b@s for notes at given seconds
 //   release=s         the Live FX pad is let go at s seconds (tails ring out after it)
 //
 // The transport plays at 120 BPM from bar 1.
@@ -35,6 +36,7 @@ int main(int argc, char** argv)
 		pr[i] = d->params[i].def;
 	float release = -1.0f;
 	int notes[64], note_count = 0;
+	long note_at[64];
 	struct { unsigned param; long frame; float value; } later[16];
 	int later_count = 0;
 	for (int a = 3; a < argc; a++)
@@ -51,7 +53,11 @@ int main(int argc, char** argv)
 		else if (!strcmp(argv[a], "notes"))
 		{
 			for (char* t = strtok(eq + 1, ","); t && note_count < 64; t = strtok(NULL, ","))
+			{
+				char* at = strchr(t, '@');
+				note_at[note_count] = at ? (long)(atof(at + 1) * 48000.0) : (long)note_count * 24000;
 				notes[note_count++] = atoi(t);
+			}
 		}
 		else
 		{
@@ -118,7 +124,7 @@ int main(int argc, char** argv)
 		tr.song_ticks = (unsigned long long)(beats * MP_TICKS_PER_BEAT);
 		mp_note_evt ev[2];
 		unsigned evn = 0;
-		long at = next_note * 24000;
+		long at = (next_note < note_count) ? note_at[next_note] : 0;
 		if (next_note < note_count  &&  at < p + frames)
 		{
 			if (0 <= playing)

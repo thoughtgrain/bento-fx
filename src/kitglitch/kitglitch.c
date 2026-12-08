@@ -27,12 +27,21 @@
 //  Pattern A to H makes the dice repeat every two bars, so a glitch pattern
 //  is musical and plays the same way each time; Free never repeats.
 //
+//  Trigger picks what starts the steps. Grid: the song's grid. Hits: each
+//  note on the track starts a fresh step, so glitches land on the drums
+//  themselves (inserts get notes; as a Live FX it falls back to Grid).
+//  Touch: the pattern starts the moment you press the pad.
+//
 //  Memory: a 64 KB ring of 16-bit stereo audio (16,384 frames, 341 ms at
 //  48 kHz), so it works as a Live FX and as a track insert.
 //
+//  1.2: each stutter repeat crossfades from the last one over 1.5 ms (the
+//  old repeat plays on underneath while the new one comes in), so ratchets
+//  sound like cuts rather than clicks smoothed over. Steps with no slice to
+//  read run a shorter loop. With nothing coming in, it sleeps.
+//
 
-#include "1010music_plugin.h"
-#include <string.h>
+#include "../tg_dsp.h"
 
 #define kRingFrames		16384u				// Power of two, so the ring index is a mask
 #define kRingMask		(kRingFrames - 1u)
@@ -40,6 +49,7 @@
 #define kMinSlice		96u					// 2 ms: the shortest stutter slice
 #define kDeclick		0.94f				// How fast a jump's offset fades (about 0.3 ms)
 #define kGateSmooth		0.03f				// Gate on/off ramp (about 0.7 ms)
+#define kXfade			72u					// Stutter repeat crossfade, frames (1.5 ms)
 
 
 //-----------------------------------------------------------------------------
@@ -53,6 +63,7 @@ enum
 	kParamGrid,		// Step size
 	kParamPattern,	// Free, or a repeating pattern A..H
 	kParamMix,		// Dry/wet
+	kParamTrigger,	// Grid, Hits or Touch
 	kParamCount
 };
 
@@ -64,11 +75,14 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "grid",    "Grid",    0.0f, 2.0f, 1.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "pattern", "Pattern", 0.0f, 8.0f, 1.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "mix",     "Mix",     0.0f, 1.0f, 1.0f,   mp_unit_percent, mp_curve_linear },
+	{ "trig",    "Trigger", 0.0f, 2.0f, 0.0f,   mp_unit_choice,  mp_curve_linear },
 };
 
 static const char* const k_grid_names[] = { "1/8", "1/16", "1/32" };
 static const char* const k_pattern_names[] = { "Free", "A", "B", "C", "D", "E", "F", "G", "H" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, k_grid_names, k_pattern_names, 0 };
+static const char* const k_trigger_names[] = { "Grid", "Hits", "Touch" };
+static const char* const* const k_choices[kParamCount] = { 0, 0, k_grid_names, k_pattern_names, 0, k_trigger_names };
+enum { trig_grid, trig_hits, trig_touch };
 
 static const unsigned k_grid_ticks[] = { MP_TICKS_PER_BEAT / 2, MP_TICKS_PER_BEAT / 4, MP_TICKS_PER_BEAT / 8 };
 
@@ -138,6 +152,14 @@ typedef struct
 	float		last_l, last_r;
 
 	float		mix;			// Smoothed mix
+
+	// Crossfade between stutter repeats: the old repeat's read position
+	unsigned	xf_left;
+	float		xpos;
+
+	unsigned	engaged;		// Last block's engaged, for Touch
+	unsigned	heard_note;		// A note has arrived, so Hits can run (it's an insert)
+	unsigned	quiet, hold;	// Sleeping through silence
 } kitglitch_state;
 
 
@@ -159,13 +181,6 @@ static unsigned hash32(unsigned x)
 static float roll(unsigned base, unsigned k)
 {
 	return (float)(hash32(base + k * 0x9E3779B9u) >> 8) * (1.0f / 16777216.0f);
-}
-
-// floor(x) without a library call: truncate, then step down for negatives that weren't whole
-static inline float tg_floor(float x)
-{
-	float t = (float)(int)x;
-	return (x < t) ? t - 1.0f : t;
 }
 
 static float clamp01(float x)
@@ -193,12 +208,14 @@ static void kitglitch_reset(void* state)
 	short* ring = st->ring;
 	const mp_host_api* host = st->host;
 	float sample_rate = st->sample_rate;
+	unsigned hold = st->hold;
 
 	memset(st, 0, sizeof(*st));		// Everything else starts at zero, as in a fresh plugin
 
 	st->ring = ring;
 	st->host = host;
 	st->sample_rate = sample_rate;
+	st->hold = hold;
 	st->rng = 0x2545F491u;
 	st->speed = 1.0f;
 	st->speed_mul = 1.0f;
@@ -214,6 +231,7 @@ static void kitglitch_init(void* state, const mp_init_info* info)
 	st->ring = (short*)info->buffer;
 	st->host = info->host;
 	st->sample_rate = info->sample_rate;
+	st->hold = (unsigned)(0.36f * info->sample_rate / 128.0f) + 2u;	// A slice still playing out
 	kitglitch_reset(state);
 }
 
@@ -255,6 +273,7 @@ static void start_step(kitglitch_state* st, const float* params, unsigned step_f
 	st->crush_scale = 0.0f;
 	st->crush_hold = 1;
 	st->hold_left = 0;
+	st->xf_left = 0;
 
 	// How likely this step is to glitch: none at 0, almost every step at 1
 	float chance = (glitch < 0.005f) ? 0.0f : 0.1f + 0.85f * glitch;
@@ -403,6 +422,190 @@ static void start_step(kitglitch_state* st, const float* params, unsigned step_f
 
 
 //-----------------------------------------------------------------------------
+// One segment: frames i .. i + n - 1, all in one step. Inlined twice: with
+// slice reading (stutter, reverse, pitch, tape) and without (none, gate,
+// crush), so the plain steps run a shorter loop.
+//-----------------------------------------------------------------------------
+
+static inline __attribute__((always_inline)) void run_segment(kitglitch_state* st, const mp_fx_block* blk,
+	unsigned i, unsigned n, float slot_scale, float mix_step, const unsigned slicing)
+{
+	const float s16 = 1.0f / 32768.0f;
+		// The event, fixed for this segment
+	const unsigned ev = st->ev, reverse = st->reverse, forward = st->forward, src = st->src;
+	const float accel = st->accel, speed_mul = st->speed_mul, crush_scale = st->crush_scale;
+	const float crush_inv = (0.0f < crush_scale) ? 1.0f / crush_scale : 0.0f;
+	const unsigned crush_hold = st->crush_hold, gate_mask = st->gate_mask, gate_slots = st->gate_slots;
+	short* const ring = st->ring;
+	// And what changes as it plays
+	unsigned wpos = st->wpos, valid = st->valid, t = st->t, len = st->len, jump = st->jump, hold_left = st->hold_left;
+	float pos = st->pos, speed = st->speed, mix = st->mix;
+	float off_l = st->off_l, off_r = st->off_r, last_l = st->last_l, last_r = st->last_r;
+	float gate_gain = st->gate_gain, held_l = st->held_l, held_r = st->held_r;
+	unsigned was_dry = st->was_dry;
+
+	unsigned xf_left = st->xf_left;
+	float xpos = st->xpos;
+
+		for (unsigned end = i + n; i < end; i++)
+	{
+		float in_l = blk->in_l[i];
+		float in_r = blk->in_r[i];
+
+		// Record first, so a slice can start at this very frame
+		short* w = ring + 2u * (wpos & kRingMask);
+		w[0] = to_short(in_l);
+		w[1] = to_short(in_r);
+
+		float y_l = in_l;
+		float y_r = in_r;
+		unsigned dry = (crush_scale == 0.0f);
+		float gate_target = 1.0f;
+
+		if (ev == ev_gate)
+		{
+			unsigned slot = (unsigned)((float)t * slot_scale);
+			if (gate_slots <= slot)
+				slot = gate_slots - 1u;
+			gate_target = (float)((gate_mask >> slot) & 1u);
+		}
+		else if (slicing)
+		{
+			if (reverse  ||  !forward  ||  pos != (float)t)
+				dry = 0;		// Not simply the live input any more
+			unsigned i0 = (unsigned)pos;
+			if (reverse)
+			{
+				const short* r = ring + 2u * ((src + (len - 1u - i0)) & kRingMask);
+				y_l = (float)r[0] * s16;
+				y_r = (float)r[1] * s16;
+			}
+			else
+			{
+				float frac = pos - (float)i0;
+				unsigned i1 = i0 + 1u;
+				if (len <= i1)
+					i1 = 0;
+				if (forward  &&  t < i1)
+					i1 = i0;			// Not recorded yet
+				const short* a = ring + 2u * ((src + i0) & kRingMask);
+				const short* b = ring + 2u * ((src + i1) & kRingMask);
+				float a_l = (float)a[0], a_r = (float)a[1];
+				y_l = (a_l + ((float)b[0] - a_l) * frac) * s16;
+				y_r = (a_r + ((float)b[1] - a_r) * frac) * s16;
+
+				// Crossfade: the last repeat plays on past its end, fading out
+				if (xf_left)
+				{
+					unsigned x0 = (unsigned)xpos;
+					if (forward  &&  t < x0)
+						x0 = t;				// Not past what's recorded
+					const short* c = ring + 2u * ((src + x0) & kRingMask);
+					float g = (float)xf_left * (1.0f / (float)kXfade);
+					y_l += ((float)c[0] * s16 - y_l) * g;
+					y_r += ((float)c[1] * s16 - y_r) * g;
+					xpos += speed;
+					xf_left--;
+				}
+			}
+
+			if (ev == ev_tape)
+			{
+				float g = fminf(4.0f * speed, 1.0f);		// Fade out as it stops
+				y_l *= g;
+				y_r *= g;
+				speed *= speed_mul;
+			}
+
+			pos += speed;
+			if ((float)len <= pos)
+			{
+				// Next repeat: forward slices crossfade from the old one
+				// (which reads on past its end); reverse ones declick
+				if (!reverse)
+				{
+					xpos = pos;
+					xf_left = kXfade;
+				}
+				pos -= (float)len;
+				if (accel < 1.0f)
+				{
+					len = (unsigned)((float)len * accel);
+					if (len < kMinSlice)
+						len = kMinSlice;
+					pos = 0.0f;
+				}
+				if ((float)len <= pos)
+					pos = 0.0f;
+				if (reverse)
+					jump = 1;
+			}
+		}
+
+		// The gate level always moves smoothly, so a gate fades back in after its step
+		gate_gain += (gate_target - gate_gain) * kGateSmooth;
+		if (0.9999f < gate_gain)
+			gate_gain = 1.0f;
+		y_l *= gate_gain;
+		y_r *= gate_gain;
+
+		// Crush: hold each sample for a while, on fewer levels
+		if (0.0f < crush_scale)
+		{
+			if (hold_left == 0)
+			{
+				held_l = tg_floor(y_l * crush_scale + 0.5f) * crush_inv;
+				held_r = tg_floor(y_r * crush_scale + 0.5f) * crush_inv;
+				hold_left = crush_hold;
+			}
+			hold_left--;
+			y_l = held_l;
+			y_r = held_r;
+		}
+
+		// Declick: start from where the last frame ended, then let it go
+		if (jump)
+		{
+			off_l = last_l - y_l;
+			off_r = last_r - y_r;
+			jump = 0;
+		}
+		if (off_l != 0.0f  ||  off_r != 0.0f)
+		{
+			y_l += off_l;
+			y_r += off_r;
+			off_l *= kDeclick;
+			off_r *= kDeclick;
+			if (fabsf(off_l) < 1e-6f)
+				off_l = 0.0f;
+			if (fabsf(off_r) < 1e-6f)
+				off_r = 0.0f;
+		}
+		last_l = y_l;
+		last_r = y_r;
+		was_dry = dry  &&  gate_gain == 1.0f  &&  off_l == 0.0f  &&  off_r == 0.0f;
+
+		blk->out_l[i] = in_l + (y_l - in_l) * mix;
+		blk->out_r[i] = in_r + (y_r - in_r) * mix;
+
+		mix += mix_step;
+		t++;
+		wpos++;
+		valid += (valid < kRingFrames);
+	}
+
+
+	st->wpos = wpos; st->valid = valid; st->t = t; st->len = len; st->jump = jump; st->hold_left = hold_left;
+	st->pos = pos; st->speed = speed; st->mix = mix;
+	st->off_l = off_l; st->off_r = off_r; st->last_l = last_l; st->last_r = last_r;
+	st->gate_gain = gate_gain; st->held_l = held_l; st->held_r = held_r;
+	st->was_dry = was_dry;
+	st->xf_left = xf_left;
+	st->xpos = xpos;
+}
+
+
+//-----------------------------------------------------------------------------
 // process
 //-----------------------------------------------------------------------------
 
@@ -426,8 +629,24 @@ static void kitglitch_process(void* state, const mp_fx_block* blk)
 	float step_frames = (float)ticks * frames_per_tick;
 	unsigned steps = kPatternTicks / ticks;
 
+	// Trigger: Grid follows the song; Hits and Touch run their own clock
+	// from a note or a press (Hits follows the grid until a note arrives,
+	// so as a Live FX, which gets none, it stays Grid)
+	unsigned trig = (unsigned)(params[kParamTrigger] + 0.5f);
+	if (trig_touch < trig)
+		trig = trig_touch;
+	if (tg_note_on(blk))
+		st->heard_note = 1;
+	unsigned own_clock = (trig == trig_touch)  ||  (trig == trig_hits  &&  st->heard_note);
+	if (trig == trig_touch  &&  blk->engaged  &&  !st->engaged)
+	{
+		st->step = steps - 1u;		// Pressed: the pattern starts now, at step 0
+		st->to_next = 0.0f;
+	}
+	st->engaged = blk->engaged;
+
 	// Follow the song: when it's playing, keep the steps on its grid
-	if (tr->playing)
+	if (tr->playing  &&  !own_clock)
 	{
 		unsigned in_pattern = mp_ticks_mod(tr->song_ticks, kPatternTicks);
 		unsigned ours = st->step * ticks + (unsigned)((float)st->t / frames_per_tick);
@@ -468,14 +687,55 @@ static void kitglitch_process(void* state, const mp_fx_block* blk)
 	float mix_step = (mix_target - st->mix) / (float)blk->frames;
 	st->primed = 1;
 
-	// Work in segments between step boundaries. Inside one, the event can't
-	// change, so its state lives in locals (registers) and goes back to the
-	// struct only when the segment ends.
-	const float s16 = 1.0f / 32768.0f;
+	// Asleep: nothing coming in, and nothing of ours still playing, for
+	// longer than a slice can last. The grid keeps time; the ring rests.
+	if (tg_idle(&st->quiet, st->hold, st->was_dry ? 0.0f : 1.0f, blk))
+	{
+		memcpy(blk->out_l, blk->in_l, blk->frames * sizeof(float));
+		memcpy(blk->out_r, blk->in_r, blk->frames * sizeof(float));
+		st->to_next -= (float)blk->frames;
+		while (st->to_next <= 0.0f)
+		{
+			st->step = (st->step + 1u) % steps;
+			st->to_next += step_frames;
+		}
+		st->ev = ev_none;
+		st->crush_scale = 0.0f;
+		st->gate_mask = ~0u;
+		st->valid = 0;
+		st->mix = mix_target;
+		return;
+	}
+
+	// Work in segments between step boundaries (and, with Hits, notes).
+	// Inside one, the event can't change, so its state lives in locals
+	// (registers) and goes back to the struct only when the segment ends.
 	float slot_scale = 0.0f;
 	unsigned i = 0;
+	unsigned note = 0;
 	while (i < blk->frames)
 	{
+		// Hits: a note-on here starts a step now
+		unsigned next_hit = blk->frames;
+		if (trig == trig_hits)
+		{
+			while (note < blk->note_count  &&  (blk->notes[note].type != MP_NOTE_ON  ||  blk->notes[note].offset < i))
+				note++;
+			if (note < blk->note_count)
+			{
+				next_hit = blk->notes[note].offset;
+				if (next_hit == i)
+				{
+					st->to_next = 0.0f;
+					note++;
+					next_hit = blk->frames;
+					while (note < blk->note_count  &&  (blk->notes[note].type != MP_NOTE_ON  ||  blk->notes[note].offset <= i))
+						note++;
+					if (note < blk->note_count)
+						next_hit = blk->notes[note].offset;
+				}
+			}
+		}
 		if (st->to_next <= 0.0f)
 		{
 			st->step = (st->step + 1u) % steps;
@@ -487,153 +747,16 @@ static void kitglitch_process(void* state, const mp_fx_block* blk)
 			n++;
 		if (blk->frames - i < n)
 			n = blk->frames - i;
+		if (next_hit - i < n)
+			n = next_hit - i;
 		slot_scale = (float)st->gate_slots / step_frames;
 
-		// The event, fixed for this segment
-		const unsigned ev = st->ev, reverse = st->reverse, forward = st->forward, src = st->src;
-		const float accel = st->accel, speed_mul = st->speed_mul, crush_scale = st->crush_scale;
-		const float crush_inv = (0.0f < crush_scale) ? 1.0f / crush_scale : 0.0f;
-		const unsigned crush_hold = st->crush_hold, gate_mask = st->gate_mask, gate_slots = st->gate_slots;
-		short* const ring = st->ring;
-		// And what changes as it plays
-		unsigned wpos = st->wpos, valid = st->valid, t = st->t, len = st->len, jump = st->jump, hold_left = st->hold_left;
-		float pos = st->pos, speed = st->speed, mix = st->mix;
-		float off_l = st->off_l, off_r = st->off_r, last_l = st->last_l, last_r = st->last_r;
-		float gate_gain = st->gate_gain, held_l = st->held_l, held_r = st->held_r;
-		unsigned was_dry = st->was_dry;
-
-		for (unsigned end = i + n; i < end; i++)
-		{
-			float in_l = blk->in_l[i];
-			float in_r = blk->in_r[i];
-
-			// Record first, so a slice can start at this very frame
-			short* w = ring + 2u * (wpos & kRingMask);
-			w[0] = to_short(in_l);
-			w[1] = to_short(in_r);
-
-			float y_l = in_l;
-			float y_r = in_r;
-			unsigned dry = (crush_scale == 0.0f);
-			float gate_target = 1.0f;
-
-			if (ev == ev_gate)
-			{
-				unsigned slot = (unsigned)((float)t * slot_scale);
-				if (gate_slots <= slot)
-					slot = gate_slots - 1u;
-				gate_target = (float)((gate_mask >> slot) & 1u);
-			}
-			else if (ev != ev_none  &&  ev != ev_crush)
-			{
-				if (reverse  ||  !forward  ||  pos != (float)t)
-					dry = 0;		// Not simply the live input any more
-				unsigned i0 = (unsigned)pos;
-				if (reverse)
-				{
-					const short* r = ring + 2u * ((src + (len - 1u - i0)) & kRingMask);
-					y_l = (float)r[0] * s16;
-					y_r = (float)r[1] * s16;
-				}
-				else
-				{
-					float frac = pos - (float)i0;
-					unsigned i1 = i0 + 1u;
-					if (len <= i1)
-						i1 = 0;
-					if (forward  &&  t < i1)
-						i1 = i0;			// Not recorded yet
-					const short* a = ring + 2u * ((src + i0) & kRingMask);
-					const short* b = ring + 2u * ((src + i1) & kRingMask);
-					float a_l = (float)a[0], a_r = (float)a[1];
-					y_l = (a_l + ((float)b[0] - a_l) * frac) * s16;
-					y_r = (a_r + ((float)b[1] - a_r) * frac) * s16;
-				}
-
-				if (ev == ev_tape)
-				{
-					float g = fminf(4.0f * speed, 1.0f);		// Fade out as it stops
-					y_l *= g;
-					y_r *= g;
-					speed *= speed_mul;
-				}
-
-				pos += speed;
-				if ((float)len <= pos)
-				{
-					// Next repeat
-					pos -= (float)len;
-					if (accel < 1.0f)
-					{
-						len = (unsigned)((float)len * accel);
-						if (len < kMinSlice)
-							len = kMinSlice;
-						pos = 0.0f;
-					}
-					if ((float)len <= pos)
-						pos = 0.0f;
-					jump = 1;
-				}
-			}
-
-			// The gate level always moves smoothly, so a gate fades back in after its step
-			gate_gain += (gate_target - gate_gain) * kGateSmooth;
-			if (0.9999f < gate_gain)
-				gate_gain = 1.0f;
-			y_l *= gate_gain;
-			y_r *= gate_gain;
-
-			// Crush: hold each sample for a while, on fewer levels
-			if (0.0f < crush_scale)
-			{
-				if (hold_left == 0)
-				{
-					held_l = tg_floor(y_l * crush_scale + 0.5f) * crush_inv;
-					held_r = tg_floor(y_r * crush_scale + 0.5f) * crush_inv;
-					hold_left = crush_hold;
-				}
-				hold_left--;
-				y_l = held_l;
-				y_r = held_r;
-			}
-
-			// Declick: start from where the last frame ended, then let it go
-			if (jump)
-			{
-				off_l = last_l - y_l;
-				off_r = last_r - y_r;
-				jump = 0;
-			}
-			if (off_l != 0.0f  ||  off_r != 0.0f)
-			{
-				y_l += off_l;
-				y_r += off_r;
-				off_l *= kDeclick;
-				off_r *= kDeclick;
-				if (fabsf(off_l) < 1e-6f)
-					off_l = 0.0f;
-				if (fabsf(off_r) < 1e-6f)
-					off_r = 0.0f;
-			}
-			last_l = y_l;
-			last_r = y_r;
-			was_dry = dry  &&  gate_gain == 1.0f  &&  off_l == 0.0f  &&  off_r == 0.0f;
-
-			blk->out_l[i] = in_l + (y_l - in_l) * mix;
-			blk->out_r[i] = in_r + (y_r - in_r) * mix;
-
-			mix += mix_step;
-			t++;
-			wpos++;
-			valid += (valid < kRingFrames);
-		}
-
+		if (st->ev == ev_none  ||  st->ev == ev_crush  ||  st->ev == ev_gate)
+			run_segment(st, blk, i, n, slot_scale, mix_step, 0u);
+		else
+			run_segment(st, blk, i, n, slot_scale, mix_step, 1u);
+		i += n;
 		st->to_next -= (float)n;
-		st->wpos = wpos; st->valid = valid; st->t = t; st->len = len; st->jump = jump; st->hold_left = hold_left;
-		st->pos = pos; st->speed = speed; st->mix = mix;
-		st->off_l = off_l; st->off_r = off_r; st->last_l = last_l; st->last_r = last_r;
-		st->gate_gain = gate_gain; st->held_l = held_l; st->held_r = held_r;
-		st->was_dry = was_dry;
 	}
 	st->mix = mix_target;
 }
@@ -648,7 +771,7 @@ const mp_fx_desc mp_kitglitch_desc =
 	MP_ABI_VERSION,
 	"com.thoughtgrain.kitglitch",
 	"Kit Glitch",
-	MP_VERSION(1, 1, 0),
+	MP_VERSION(1, 2, 0),
 	kParamCount,
 	k_params,
 	kParamGlitch,			// X-Y pad X: gentle .. intense
