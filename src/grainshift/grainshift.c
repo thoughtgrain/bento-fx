@@ -25,19 +25,10 @@
 
 #define kLineFrames		16384u		// 341 ms: room for a 200 ms grain at up to two octaves up
 
-// The heads read both channels of a frame with one 32-bit load (the ring
-// is interleaved L, R as 16-bit), and the M7's 16 x 16 multiply-accumulates
-// take a channel from the bottom (L) or top (R) half: so the window and the
-// interpolation become four 16-bit weights a frame, and each tap costs one
-// load and two multiply-accumulates. A plain C version for other machines.
-#if defined(__ARM_FEATURE_DSP)
-#include <arm_acle.h>
-#define MAC_L(acc, word, w)	__smlabb((int)(word), (w), (acc))
-#define MAC_R(acc, word, w)	__smlatb((int)(word), (w), (acc))
-#else
-#define MAC_L(acc, word, w)	((acc) + (int)(short)((word) & 0xFFFFu) * (int)(short)(w))
-#define MAC_R(acc, word, w)	((acc) + (int)(short)((word) >> 16) * (int)(short)(w))
-#endif
+// The heads read both channels of a frame with one 32-bit load and the
+// M7's 16-bit multiply-accumulates (TG_MAC_L/R, in tg_dsp.h)
+#define MAC_L	TG_MAC_L
+#define MAC_R	TG_MAC_R
 
 enum { kTune, kWindow, kFeedback, kModDepth, kHPF, kLPF, kModSpeed, kMix, kSpray, kScale, kReverse, kParamCount };
 

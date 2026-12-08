@@ -927,4 +927,17 @@ static inline unsigned tg_hold_blocks(float seconds, float sample_rate)
 	return (unsigned)(seconds * sample_rate * (1.0f / 128.0f)) + 2u;
 }
 
+// Interleaved 16-bit stereo, both channels of a frame read with one 32-bit
+// load: TG_MAC_L/R multiply the left (bottom) or right (top) half by a
+// 16-bit weight and add, in one instruction on the M7 (DSP extension).
+// Weights in Q15 that sum to at most 1 can't overflow the 32-bit sum.
+#if defined(__ARM_FEATURE_DSP)
+#include <arm_acle.h>
+#define TG_MAC_L(acc, word, w)	__smlabb((int)(word), (w), (acc))
+#define TG_MAC_R(acc, word, w)	__smlatb((int)(word), (w), (acc))
+#else
+#define TG_MAC_L(acc, word, w)	((acc) + (int)(short)((word) & 0xFFFFu) * (int)(short)(w))
+#define TG_MAC_R(acc, word, w)	((acc) + (int)(short)((word) >> 16) * (int)(short)(w))
+#endif
+
 #endif // TG_DSP_H

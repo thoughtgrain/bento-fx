@@ -152,7 +152,6 @@ static void spiralflange_process(void* state, const mp_fx_block* blk)
 	const float* in_r = blk->in_r;
 	float* out_l = blk->out_l;
 	float* out_r = blk->out_r;
-	const float scale = 1.0f / 32767.0f;
 
 	// The taps move so slowly (at most half an octave a second) that their
 	// delays and fades are worked out once every 16 frames. Thru-0 uses two
@@ -161,52 +160,69 @@ static void spiralflange_process(void* state, const mp_fx_block* blk)
 	unsigned taps = thru ? 2u : kTaps;
 	float sdepth = wet_sign * depth, sdepth_step = wet_sign * depth_step;	// Depth, with Thru-0's inversion in
 	float spacing = 1.0f / (float)taps;
-	float wscale = (2.0f / (float)taps) * scale;
+	float wnorm = (2.0f / (float)taps) * 32767.0f;		// Window weights in Q15
+	const float q30 = 1.0f / (32767.0f * 32767.0f);		// Q15 samples times Q15 weights, back to float
 	for (unsigned i0 = 0; i0 < frames; i0 += kSub)
 	{
 		unsigned n = (frames - i0 < kSub) ? frames - i0 : kSub;
-		float d[kTaps] = { 2.0f, 2.0f, 2.0f }, w[kTaps] = { 0.0f, 0.0f, 0.0f };
+		// Each tap, fixed for the span: whole delay di and two Q15 weights
+		// (window times 1 - frac, and times frac) for the frames either side
+		unsigned di[kTaps] = { 2u, 2u, 2u };
+		int wa[kTaps] = { 0, 0, 0 }, wb[kTaps] = { 0, 0, 0 };
 		for (unsigned t = 0; t < taps; t++)
 		{
 			float ph = tg_wrap(st->phase + (float)t * spacing);
-			d[t] = base * tg_pow2(ph);						// base .. 2 x base
-			float sw = tg_sin1(0.5f * ph);					// sin(pi ph): 0 at both ends
-			w[t] = sw * sw * wscale;						// Hann (they sum to 1), and short to float
+			float d = base * tg_pow2(ph);						// base .. 2 x base
+			float sw = tg_sin1(0.5f * ph);						// sin(pi ph): 0 at both ends
+			float w = sw * sw * wnorm;							// Hann (they sum to 1), in Q15
+			di[t] = (unsigned)d;
 			// Until the ring has filled once, a tap reaching past what's written is silent
-			if (st->filled < (unsigned)d[t] + 2u)
-				w[t] = 0.0f;
+			if (st->filled < di[t] + 2u)
+				w = 0.0f;
+			float fr = d - (float)di[t];
+			wb[t] = (int)(w * fr + 0.5f);
+			wa[t] = (int)(w + 0.5f) - wb[t];
 		}
-		float dry_gain = ((unsigned)dry_d + 2u <= st->filled) ? scale : 0.0f;
+		unsigned ddi = (unsigned)dry_d;
+		float dfr = dry_d - (float)ddi;
+		int dwb = 0, dwa = 0;
+		if (ddi + 2u <= st->filled)
+		{
+			dwb = (int)(32767.0f * dfr + 0.5f);
+			dwa = 32767 - dwb;
+		}
 		st->phase = tg_wrap(st->phase + inc * (float)n);
 		st->filled = (st->filled + n < kLineFrames) ? st->filled + n : kLineFrames;
+		const unsigned* fr32 = (const unsigned*)ring;
+		const unsigned M = kLineFrames - 1u;
 
+#define TAP(acc_l, acc_r, d, a, b) \
+		{ \
+			unsigned u0 = fr32[(pos - (d)) & M], u1 = fr32[(pos - (d) - 1u) & M]; \
+			acc_l = TG_MAC_L(TG_MAC_L(acc_l, u0, a), u1, b); \
+			acc_r = TG_MAC_R(TG_MAC_R(acc_r, u0, a), u1, b); \
+		}
 #define SPAN(THRU) \
 		for (unsigned i = i0; i < i0 + n; i++) \
 		{ \
-			float wl, wr, a, b; \
 			float xl = in_l[i], xr = in_r[i]; \
 			float dl = xl, dr = xr; \
 			if (THRU) \
 			{ \
-				read2(ring, pos, dry_d, &dl, &dr); /* The dry, delayed to the middle of the sweep */ \
-				dl *= dry_gain; \
-				dr *= dry_gain; \
+				int ql = 0, qr = 0; \
+				TAP(ql, qr, ddi, dwa, dwb) /* The dry, delayed to the middle of the sweep */ \
+				dl = (float)ql * q30; \
+				dr = (float)qr * q30; \
 			} \
-			read2(ring, pos, d[0], &a, &b); \
-			wl = w[0] * a; \
-			wr = w[0] * b; \
-			read2(ring, pos, d[1], &a, &b); \
-			wl += w[1] * a; \
-			wr += w[1] * b; \
+			int al = 0, ar = 0; \
+			TAP(al, ar, di[0], wa[0], wb[0]) \
+			TAP(al, ar, di[1], wa[1], wb[1]) \
 			if (!(THRU)) \
-			{ \
-				read2(ring, pos, d[2], &a, &b); \
-				wl += w[2] * a; \
-				wr += w[2] * b; \
-			} \
+				TAP(al, ar, di[2], wa[2], wb[2]) \
+			float wl = (float)al * q30, wr = (float)ar * q30; \
 			lp_l += (wl - lp_l) * lp_coef; \
 			lp_r += (wr - lp_r) * lp_coef; \
-			short* wpt = ring + 2u * (pos & (kLineFrames - 1u)); \
+			short* wpt = ring + 2u * (pos & M); \
 			wpt[0] = tg_to_short(tg_sat(xl + fbk * lp_l)); \
 			wpt[1] = tg_to_short(tg_sat(xr + fbk * lp_r)); \
 			out_l[i] = tg_safe((dl + sdepth * wl) * norm); \
@@ -223,6 +239,7 @@ static void spiralflange_process(void* state, const mp_fx_block* blk)
 		{
 			SPAN(0)
 		}
+#undef TAP
 #undef SPAN
 	}
 	st->pos = pos;
