@@ -488,12 +488,26 @@ typedef struct
 #include <arm_acle.h>
 #endif
 
+// Float to int, rounded to nearest. Truncating (a plain cast) rounds toward
+// zero, which in a feedback loop shaves a little off every pass: tails died
+// early at low levels until 1.2. vcvtr rounds in the same one instruction.
+static inline int tg_round_int(float x)
+{
+#if defined(__ARM_FP)  &&  defined(__thumb2__)
+	__asm__ ("vcvtr.s32.f32 %0, %0" : "+t" (x));
+	union { float f; int i; } u = { x };
+	return u.i;
+#else
+	return (int)lrintf(x);
+#endif
+}
+
 static inline short tg_to_short(float x)
 {
 #if defined(__ARM_FEATURE_SAT)
-	return (short)__ssat((int)(x * 32767.0f), 16);	// The M7 saturates in one instruction
+	return (short)__ssat(tg_round_int(x * 32767.0f), 16);	// The M7 saturates in one instruction
 #else
-	return (short)(int)(tg_clamp(x, -1.0f, 1.0f) * 32767.0f);
+	return (short)tg_round_int(tg_clamp(x, -1.0f, 1.0f) * 32767.0f);
 #endif
 }
 
@@ -503,9 +517,9 @@ static inline short tg_to_short(float x)
 static inline short tg_short_raw(float x)
 {
 #if defined(__ARM_FEATURE_SAT)
-	return (short)__ssat((int)x, 16);
+	return (short)__ssat(tg_round_int(x), 16);
 #else
-	return (short)(int)tg_clamp(x, -32767.0f, 32767.0f);
+	return (short)tg_round_int(tg_clamp(x, -32767.0f, 32767.0f));
 #endif
 }
 
@@ -868,5 +882,37 @@ static inline float tg_sync_phase(const mp_transport* tr, float steps)
 __attribute__((unused)) static const char* const k_tg_sync_names[] = { "Off", "4 bar", "2 bar", "1 bar", "1/2", "1/4", "1/8", "1/16" };
 __attribute__((unused)) static const float k_tg_sync_steps[] = { 0.0f, 64.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f };
 #define TG_SYNC_COUNT	8
+
+// Sleeping through silence. An effect calls this once per block with its
+// last output peak; it returns 1 when the effect may skip its work and pass
+// the dry signal: the input has been below -80 dB, and the output too, for
+// `hold` blocks in a row (long enough for anything still inside the effect,
+// in a pre-delay or a delay line, to have come out). The input is scanned
+// only once the output is quiet, so a busy effect pays nothing for this.
+#define TG_QUIET	1e-4f			// -80 dB
+
+static inline unsigned tg_idle(unsigned* quiet, unsigned hold, float out_peak, const mp_fx_block* blk)
+{
+	unsigned q = (out_peak < TG_QUIET);
+	for (unsigned i = 0; q  &&  i < blk->frames; i++)
+		q = (fmaxf(fabsf(blk->in_l[i]), fabsf(blk->in_r[i])) < TG_QUIET);
+	if (!q)
+	{
+		*quiet = 0;
+		return 0u;
+	}
+	if (*quiet < hold)
+	{
+		++*quiet;
+		return 0u;
+	}
+	return 1u;
+}
+
+// Blocks (of up to 128 frames) in a stretch of seconds, for tg_idle's hold
+static inline unsigned tg_hold_blocks(float seconds, float sample_rate)
+{
+	return (unsigned)(seconds * sample_rate * (1.0f / 128.0f)) + 2u;
+}
 
 #endif // TG_DSP_H

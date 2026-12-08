@@ -8,7 +8,7 @@ crumble br=8.0 srr=4.0 drop=0.5 dep=0.5 frez=0.5 over=0.5
 dusklp depth=0.5 spread=0.3
 freqdrift depth=0.5 alt=0.5 spread=0.3
 grainshift fdbk=0.5 dep=0.5 hpf=200.0 lpf=8000.0
-greathall size=12.0 early=0.8
+greathall size=12.0 early=0.8 mod=1
 gritforge nois=0.5 rect=0.5 hpf=-0.5
 hotecho fdbk=1.1
 ironverb fdbk=0.95 size=1.0
