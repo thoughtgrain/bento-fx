@@ -465,6 +465,17 @@ static inline float tg_svf_lp(tg_svf* s, float x, const tg_svf_coef* c)
 	return v2;
 }
 
+// Notch only: x - k * band (low + high, without building them)
+static inline float tg_svf_notch(tg_svf* s, float x, const tg_svf_coef* c)
+{
+	float v3 = x - s->ic2;
+	float v1 = c->a1 * s->ic1 + c->a2 * v3;
+	float v2 = s->ic2 + c->a2 * s->ic1 + c->a3 * v3;
+	s->ic1 = 2.0f * v1 - s->ic1;
+	s->ic2 = 2.0f * v2 - s->ic2;
+	return x - c->k * v1;
+}
+
 static inline void tg_svf_flush(tg_svf* s)
 {
 	s->ic1 = tg_flush(s->ic1);
