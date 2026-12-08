@@ -17,7 +17,7 @@ morphfilter env=0.5 type=0.4 poles=1 drive=1 src=1 key=1 env=0.5
 petalecho fdbk=0.9 drv=0.6 mod=0.6 skew=0.4 age=0.6 duck=0.5
 phaseblend depth=1.0 stages=0.5 fdbk=0.7 sync=3 fbtap=1
 precisioneq type1=1.0 gain1=3.0 gain2=3.0 gain3=-3.0 type4=2.0 gain4=2.0
-punchshaper band=2.0 sus=6.0
+punchshaper band=2.0 sus=6.0 atime=4 stime=4 clip=1
 spiralflange speed=0.8 tune=0.5 thru=1
 squeeze thr=-30.0 schp=120.0 knee=12 auto=1 glue=1
 stepgate random=0.5
