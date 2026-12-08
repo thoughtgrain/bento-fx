@@ -25,7 +25,7 @@
 enum
 {
 	kS1, kS2, kS3, kS4, kS5, kS6, kS7, kS8, kS9, kS10, kS11, kS12, kS13, kS14, kS15, kS16,
-	kDepth, kLength, kAttack, kRelease, kRate, kRotate, kRandom, kSwing, kPattern, kShape, kParamCount
+	kDepth, kLength, kAttack, kRelease, kRate, kRotate, kRandom, kSwing, kPattern, kShape, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount
 };
 
 #define STEP(key, label, def)	{ key, label, 0.0f, 1.0f, def, mp_unit_percent, mp_curve_linear }
@@ -46,7 +46,12 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "swing",  "Swing",   0.5f, 0.75f,  0.5f,  mp_unit_percent, mp_curve_linear },
 	{ "pat",    "Pattern", 0.0f, 6.0f,   0.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "shape",  "Shape",   0.0f, 3.0f,   0.0f,  mp_unit_choice,  mp_curve_linear },
+	TG_MOD_PARAMS(6),
 };
+
+// The mod LFO's destinations (Dest 1, 2, ...): Depth, Length, Attack, Release, Random, Swing
+static const unsigned char k_mod_to[] = { 16, 17, 18, 19, 22, 23 };
+static const char* const k_mod_names[] = { "Off", "Depth", "Length", "Attack", "Release", "Random", "Swing" };
 
 static const char* const k_pattern_names[] = { "Steps", "Trance", "Pulse", "Offbeat", "Gallop", "Dotted", "Build" };
 static const float k_patterns[6][kSteps] =
@@ -65,8 +70,7 @@ static const float k_rate_steps[] = { 0.5f, 1.0f, 2.0f, 4.0f };		// In 16ths
 static const char* const* const k_choices[kParamCount] =
 {
 	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-	0, 0, 0, 0, k_rate_names, 0, 0, 0, k_pattern_names, k_shape_names
-};
+	0, 0, 0, 0, k_rate_names, 0, 0, 0, k_pattern_names, k_shape_names, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -79,6 +83,7 @@ typedef struct
 	float		env;
 	tg_ramp		depth;
 	unsigned	primed;
+	tg_mod		mod;			// The mod LFO
 } stepgate_state;
 
 
@@ -122,7 +127,8 @@ static void stepgate_init(void* state, const mp_init_info* info)
 static void stepgate_process(void* state, const mp_fx_block* blk)
 {
 	stepgate_state* st = (stepgate_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	const mp_transport* tr = blk->transport;
 	unsigned frames = blk->frames;
 

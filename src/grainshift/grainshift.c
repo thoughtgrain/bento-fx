@@ -30,7 +30,7 @@
 #define MAC_L	TG_MAC_L
 #define MAC_R	TG_MAC_R
 
-enum { kTune, kWindow, kFeedback, kModDepth, kHPF, kLPF, kModSpeed, kMix, kSpray, kScale, kReverse, kParamCount };
+enum { kTune, kWindow, kFeedback, kModDepth, kHPF, kLPF, kModSpeed, kMix, kSpray, kScale, kReverse, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -45,11 +45,16 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "spray", "Spray", 0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 	{ "scale", "Scale", 0.0f,   3.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
 	{ "rev",   "Reverse", 0.0f, 1.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
+	TG_MOD_PARAMS(7),
 };
+
+// The mod LFO's destinations (Dest 1, 2, ...): Fdbk, Mod, Speed, Spray, HPF, LPF, Mix
+static const unsigned char k_mod_to[] = { 2, 3, 6, 8, 4, 5, 7 };
+static const char* const k_mod_names[] = { "Off", "Fdbk", "Mod", "Speed", "Spray", "HPF", "LPF", "Mix" };
 
 static const char* const k_scale_names[] = { "Chrom", "Major", "Minor", "Penta" };
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, k_scale_names, k_off_on };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, k_scale_names, k_off_on, TG_MOD_CHOICES(k_mod_names) };
 
 // Scales as semitone sets (bit n: n semitones above the root, the original pitch)
 static const unsigned k_scales[] = { 0xFFFu, 0xAB5u, 0x5ADu, 0x295u };
@@ -69,6 +74,7 @@ typedef struct
 	float		off1, off2;		// Spray: each head's extra delay for its current grain
 	unsigned	seed;
 	unsigned	quiet, hold;
+	tg_mod		mod;			// The mod LFO
 } grainshift_state;
 
 
@@ -118,7 +124,8 @@ static float quantize(float semis, unsigned set)
 static void grainshift_process(void* state, const mp_fx_block* blk)
 {
 	grainshift_state* st = (grainshift_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	// Asleep: no input, nothing still in the ring or the feedback

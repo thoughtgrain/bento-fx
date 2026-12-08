@@ -944,4 +944,90 @@ static inline unsigned tg_hold_blocks(float seconds, float sample_rate)
 #define TG_MAC_R(acc, word, w)	((acc) + (int)(short)((word) >> 16) * (int)(short)(w))
 #endif
 
+//-----------------------------------------------------------------------------
+// The mod LFO (1.2): one LFO per effect that moves a control of your choice.
+//
+// Five controls go at the end of each effect's list (TG_MOD_PARAMS): Rate,
+// Sync (Off, or 4 bars to a 16th on the song), Shape, Depth (-100..100%) and
+// Dest (Off, or one of the effect's own controls). Each block, tg_mod_run
+// copies the controls, moves the Dest one by the LFO, and hands the copy to
+// the effect, which runs as if you'd turned that knob. At 100% the LFO sweeps
+// half the control's range either way (on an octave scale for Hz and the
+// other exponential controls), clamped to the range.
+//
+// It runs once a block: about 100 instructions, 0.2% of the budget. The
+// control moves in steps of a block (2.7 ms); effects that smooth or
+// recalculate within a block (most of them) glide between them.
+//-----------------------------------------------------------------------------
+
+typedef struct
+{
+	float		phase;			// 0..1
+	float		held;			// S&H's value
+	unsigned	seed;
+} tg_mod;
+
+#define TG_MOD_COUNT	5		// Controls it adds
+#define TG_MOD_PARAMS(dests) \
+	{ "mrate",  "LFO Rate",  0.02f, 10.0f, 1.0f, mp_unit_hz,      mp_curve_exp }, \
+	{ "msync",  "LFO Sync",  0.0f,  (float)(TG_SYNC_COUNT - 1), 0.0f, mp_unit_choice, mp_curve_linear }, \
+	{ "mshape", "LFO Shape", 0.0f,  5.0f,  0.0f, mp_unit_choice,  mp_curve_linear }, \
+	{ "mdepth", "LFO Depth", -1.0f, 1.0f,  0.0f, mp_unit_percent, mp_curve_linear }, \
+	{ "mdest",  "LFO Dest",  0.0f,  (float)(dests), 0.0f, mp_unit_choice, mp_curve_linear }
+#define TG_MOD_CHOICES(dest_names)	0, k_tg_sync_names, k_tg_lfo_names, 0, dest_names
+
+// Advances the LFO over the block and returns the controls to use: p itself
+// when the LFO is off (Depth 0 or Dest Off), else `copy` with one moved.
+// `first` is the index of the Rate control; `to` maps Dest 1, 2, ... to
+// control indices.
+// Compiled for size, and kept as one function: it runs once a block, so its
+// speed doesn't matter, but its code is loaded with every effect.
+static __attribute__((noinline, unused, optimize("Os"))) const float* tg_mod_run(tg_mod* m, const mp_fx_block* blk, float sample_rate,
+	const mp_param_desc* descs, unsigned count, unsigned first, const unsigned char* to, unsigned dests, float* copy)
+{
+	const float* p = blk->params;
+
+	// The LFO keeps running whether or not it's routed, so it stays in phase
+	float inc = p[first] / sample_rate;
+	unsigned sync = tg_choice(p[first + 1u]);
+	if (TG_SYNC_COUNT <= sync)
+		sync = TG_SYNC_COUNT - 1u;
+	if (sync)
+	{
+		float steps = k_tg_sync_steps[sync];
+		inc = 1.0f / (steps * tg_step_frames(blk->transport, sample_rate));
+		if (blk->transport->playing)
+			m->phase = tg_sync_phase(blk->transport, steps);
+	}
+	float now = m->phase;
+	float next = now + inc * (float)blk->frames;
+	if (1.0f <= next)
+	{
+		next -= tg_floor(next);
+		m->held = tg_noise(&m->seed);			// S&H: a new value each cycle
+	}
+	m->phase = next;
+
+	unsigned dest = tg_choice(p[first + 4u]);
+	float depth = p[first + 3u];
+	if (dest == 0u  ||  dests < dest  ||  depth == 0.0f)
+		return p;
+	unsigned shape = tg_choice(p[first + 2u]);
+	if (TG_LFO_SH < shape)
+		shape = TG_LFO_SH;
+	float v = depth * tg_lfo(now, shape, m->held);
+
+	for (unsigned i = 0; i < count; i++)
+		copy[i] = p[i];
+	unsigned t = to[dest - 1u];
+	const mp_param_desc* d = &descs[t];
+	float x;
+	if (d->curve == mp_curve_exp  &&  0.0f < d->min)
+		x = p[t] * tg_pow2(0.5f * v * tg_log2(d->max / d->min));
+	else
+		x = p[t] + 0.5f * v * (d->max - d->min);
+	copy[t] = tg_clamp(x, d->min, d->max);
+	return copy;
+}
+
 #endif // TG_DSP_H

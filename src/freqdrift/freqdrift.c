@@ -28,7 +28,7 @@
 #define kMaxShift	2500.0f		// Hz at full Shift
 #define kChunk		32u
 
-enum { kSpeed, kDepth, kPhase, kLag, kShift, kSpread, kAlt, kMix, kFeedback, kParamCount };
+enum { kSpeed, kDepth, kPhase, kLag, kShift, kSpread, kAlt, kMix, kFeedback, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -41,9 +41,14 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "alt",    "Alt",    0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "mix",    "Mix",    0.0f,  1.0f,  1.0f,  mp_unit_percent, mp_curve_linear },
 	{ "fdbk",   "Fdbk",   0.0f,  0.95f, 0.0f,  mp_unit_percent, mp_curve_linear },
+	TG_MOD_PARAMS(8),
 };
 
-static const char* const* const k_choices[kParamCount] = { 0, 0, k_tg_phase_names, 0, 0, 0, 0, 0, 0 };
+// The mod LFO's destinations (Dest 1, 2, ...): Shift, Fdbk, Spread, Alt, Depth, Speed, Lag, Mix
+static const unsigned char k_mod_to[] = { 4, 8, 5, 6, 1, 0, 3, 7 };
+static const char* const k_mod_names[] = { "Off", "Shift", "Fdbk", "Spread", "Alt", "Depth", "Speed", "Lag", "Mix" };
+
+static const char* const* const k_choices[kParamCount] = { 0, 0, k_tg_phase_names, 0, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 // Hilbert allpass pair (Olli Niemitalo's design), as squared coefficients
 static const float k_ap_a[4] = { 0.47940086558884f, 0.87621849353931f, 0.976597589508199f, 0.997499255935139f };
@@ -67,6 +72,7 @@ typedef struct
 	float		fb_peak;
 	float		fb_gain;		// Eases back when the feedback peaks past 1
 	unsigned	quiet, hold;
+	tg_mod		mod;			// The mod LFO
 } freqdrift_state;
 
 
@@ -163,7 +169,8 @@ static void freqdrift_init(void* state, const mp_init_info* info)
 static void freqdrift_process(void* state, const mp_fx_block* blk)
 {
 	freqdrift_state* st = (freqdrift_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	// Asleep: no input, the feedback died away

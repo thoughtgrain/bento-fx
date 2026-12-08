@@ -23,7 +23,7 @@
 #define kHalfFrames		16384u						// Per channel: 341 ms of half-rate samples
 #define kMaxDelay		(2.0f * (float)kHalfFrames - 64.0f)
 
-enum { kDrive, kTime, kFeedback, kWidth, kMod, kSkew, kFilter, kMix, kAge, kDuck, kFreeze, kParamCount };
+enum { kDrive, kTime, kFeedback, kWidth, kMod, kSkew, kFilter, kMix, kAge, kDuck, kFreeze, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -38,10 +38,15 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "age",   "Age",    0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "duck",  "Duck",   0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "freeze", "Freeze", 0.0f, 1.0f,  0.0f,  mp_unit_choice,  mp_curve_linear },
+	TG_MOD_PARAMS(9),
 };
 
+// The mod LFO's destinations (Dest 1, 2, ...): Fdbk, Filter, Drive, Mod, Skew, Width, Age, Duck, Mix
+static const unsigned char k_mod_to[] = { 2, 6, 0, 4, 5, 3, 8, 9, 7 };
+static const char* const k_mod_names[] = { "Off", "Fdbk", "Filter", "Drive", "Mod", "Skew", "Width", "Age", "Duck", "Mix" };
+
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, k_tg_div_names, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on };
+static const char* const* const k_choices[kParamCount] = { 0, k_tg_div_names, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -60,6 +65,7 @@ typedef struct
 	float			held_l, held_r;	// Age's sample hold
 	unsigned		hold_count;
 	unsigned		quiet, hold;
+	tg_mod		mod;			// The mod LFO
 } petalecho_state;
 
 
@@ -100,7 +106,8 @@ static inline float read_half(const short* data, unsigned pos, unsigned filled, 
 static void petalecho_process(void* state, const mp_fx_block* blk)
 {
 	petalecho_state* st = (petalecho_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	unsigned div = tg_choice(p[kTime]);

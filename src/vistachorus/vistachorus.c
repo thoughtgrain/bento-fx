@@ -26,7 +26,7 @@
 #define kVoices		3
 #define kSub		8u			// Ticks between LFO updates (16 frames)
 
-enum { kDepth, kSpeed, kHPF, kWidth, kMix, kAge, kShape, kParamCount };
+enum { kDepth, kSpeed, kHPF, kWidth, kMix, kAge, kShape, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -37,10 +37,15 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "mix",   "Mix",   0.0f,  1.0f,    0.5f,  mp_unit_percent, mp_curve_linear },
 	{ "age",   "Age",   0.0f,  1.0f,    0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "shape", "Shape", 0.0f,  1.0f,    0.0f,  mp_unit_choice,  mp_curve_linear },
+	TG_MOD_PARAMS(6),
 };
 
+// The mod LFO's destinations (Dest 1, 2, ...): Depth, Speed, Width, HPF, Age, Mix
+static const unsigned char k_mod_to[] = { 0, 1, 3, 2, 5, 4 };
+static const char* const k_mod_names[] = { "Off", "Depth", "Speed", "Width", "HPF", "Age", "Mix" };
+
 static const char* const k_shape_names[] = { "Sine", "Tri" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_shape_names };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_shape_names, TG_MOD_CHOICES(k_mod_names) };
 
 static const float k_centers[kVoices] = { 9.0f, 13.0f, 17.5f };		// ms
 static const float k_rates[kVoices] = { 1.0f, 0.83f, 1.21f };		// Relative LFO speeds
@@ -62,6 +67,7 @@ typedef struct
 	tg_ramp		depth, width, mix;
 	unsigned	primed;
 	unsigned	quiet, hold;
+	tg_mod		mod;			// The mod LFO
 } vistachorus_state;
 
 
@@ -97,7 +103,8 @@ static inline float lfo_of(float phase, unsigned tri)
 static void vistachorus_process(void* state, const mp_fx_block* blk)
 {
 	vistachorus_state* st = (vistachorus_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	const float* in_l = blk->in_l;
 	const float* in_r = blk->in_r;

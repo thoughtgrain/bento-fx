@@ -24,7 +24,7 @@
 
 #define kMaxHold	8.0f		// Seconds an envelope may sustain without a note-off
 
-enum { kAttack, kDecay, kSustain, kRelease, kFreq, kReso, kType, kEnv, kSource, kKeytrk, kPoles, kDrive, kParamCount };
+enum { kAttack, kDecay, kSustain, kRelease, kFreq, kReso, kType, kEnv, kSource, kKeytrk, kPoles, kDrive, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -40,11 +40,16 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "key",     "Keytrk",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "poles",   "Poles",   0.0f,   1.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "drive",   "Drive",   0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
+	TG_MOD_PARAMS(9),
 };
+
+// The mod LFO's destinations (Dest 1, 2, ...): Freq, Reso, Type, Env, Drive, Attack, Decay, Sustain, Release
+static const unsigned char k_mod_to[] = { 4, 5, 6, 7, 11, 0, 1, 2, 3 };
+static const char* const k_mod_names[] = { "Off", "Freq", "Reso", "Type", "Env", "Drive", "Attack", "Decay", "Sustain", "Release" };
 
 static const char* const k_source_names[] = { "Notes", "Input" };
 static const char* const k_poles_names[] = { "2", "4" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, k_source_names, 0, k_poles_names, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, k_source_names, 0, k_poles_names, 0, TG_MOD_CHOICES(k_mod_names) };
 
 enum { env_idle, env_attack, env_decay, env_sustain, env_release };
 
@@ -63,6 +68,7 @@ typedef struct
 	float		note_ratio;		// The last note, relative to C4
 	float		peak;			// How much is still in the filter
 	unsigned	quiet, hold;
+	tg_mod		mod;			// The mod LFO
 } morphfilter_state;
 
 
@@ -132,7 +138,8 @@ static void run_env(morphfilter_state* st, const float* p, unsigned n)
 static void morphfilter_process(void* state, const mp_fx_block* blk)
 {
 	morphfilter_state* st = (morphfilter_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	int last = tg_last_note(blk);

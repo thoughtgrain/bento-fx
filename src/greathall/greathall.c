@@ -31,7 +31,7 @@
 #define kLines		8
 #define kPreSize	4096u		// 341 ms at 12 kHz
 
-enum { kPre, kEarly, kDamp, kSize, kLPF, kHPF, kMix, kMod, kFreeze, kParamCount };
+enum { kPre, kEarly, kDamp, kSize, kLPF, kHPF, kMix, kMod, kFreeze, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -44,10 +44,15 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "mix",   "Mix",   0.0f,   1.0f,     0.3f,     mp_unit_percent, mp_curve_linear },
 	{ "mod",   "Mod",   0.0f,   1.0f,     0.3f,     mp_unit_percent, mp_curve_linear },
 	{ "freeze", "Freeze", 0.0f, 1.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
+	TG_MOD_PARAMS(7),
 };
 
+// The mod LFO's destinations (Dest 1, 2, ...): Size, Damp, LPF, HPF, Early, Mod, Mix
+static const unsigned char k_mod_to[] = { 3, 2, 4, 5, 1, 7, 6 };
+static const char* const k_mod_names[] = { "Off", "Size", "Damp", "LPF", "HPF", "Early", "Mod", "Mix" };
+
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, k_off_on };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, TG_MOD_CHOICES(k_mod_names) };
 
 // Line lengths at 12 kHz, and the power-of-two rings that hold them. All the
 // rings sit in the buffer at fixed offsets, so every read and write below
@@ -92,6 +97,7 @@ typedef struct
 	float		decay;			// The decay the gains were set for
 	tg_ramp		mix;
 	unsigned	primed;
+	tg_mod		mod;			// The mod LFO
 } greathall_state;
 
 
@@ -292,7 +298,8 @@ static __attribute__((noinline)) void tick_fast(greathall_state* st, float x, fl
 static void greathall_process(void* state, const mp_fx_block* blk)
 {
 	greathall_state* st = (greathall_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	// Line gains for the decay time; shortened while ringing out as a Live FX.
@@ -304,7 +311,7 @@ static void greathall_process(void* state, const mp_fx_block* blk)
 	if (decay != st->decay)
 	{
 		for (unsigned i = 0; i < kLines; i++)
-			st->gain[i] = expf(-6.9077553f * (float)k_len[i] / (decay * st->core_rate));
+			st->gain[i] = tg_pow2(-9.9657843f * (float)k_len[i] / (decay * st->core_rate));	// 10^(-3 len / (decay rate)), fast: Size can be moved by the LFO
 		st->decay = decay;
 	}
 

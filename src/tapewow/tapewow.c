@@ -23,7 +23,7 @@
 
 #define kLineFrames	2048u		// 42 ms
 
-enum { kSpeed, kDepth, kBase, kWidth, kNoise, kNoiseHPF, kStereo, kMix, kAge, kParamCount };
+enum { kSpeed, kDepth, kBase, kWidth, kNoise, kNoiseHPF, kStereo, kMix, kAge, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -36,7 +36,13 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "stereo", "Stereo", 0.0f,  1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "mix",    "Mix",    0.0f,  1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
 	{ "age",    "Age",    0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
+	TG_MOD_PARAMS(7),
 };
+
+// The mod LFO's destinations (Dest 1, 2, ...): Depth, Speed, Base, Width, Noise, Age, Mix
+static const unsigned char k_mod_to[] = { 1, 0, 2, 3, 4, 8, 7 };
+static const char* const k_mod_names[] = { "Off", "Depth", "Speed", "Base", "Width", "Noise", "Age", "Mix" };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -58,6 +64,7 @@ typedef struct
 	float		drop_left;		// Frames left in a dropout
 	float		g_now;			// Age's whole gain now
 	unsigned	quiet, hold;
+	tg_mod		mod;			// The mod LFO
 } tapewow_state;
 
 
@@ -91,7 +98,8 @@ static void tapewow_init(void* state, const mp_init_info* info)
 static void tapewow_process(void* state, const mp_fx_block* blk)
 {
 	tapewow_state* st = (tapewow_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	float ms = 0.001f * st->sample_rate;
 
@@ -276,7 +284,7 @@ const mp_fx_desc mp_tapewow_desc =
 	sizeof(tapewow_state), 2u * kLineFrames * sizeof(short),
 	tapewow_init, tapewow_reset, tapewow_process, 0,
 	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
-	0, "Thoughtgrain", MP_CATEGORY_MULTI,
+	k_choices, "Thoughtgrain", MP_CATEGORY_MULTI,
 };
 
 MP_FX_ENTRY(mp_tapewow_desc);

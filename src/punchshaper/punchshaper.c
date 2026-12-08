@@ -29,7 +29,7 @@
 
 #define kLook	64u			// Look-ahead frames (a power of two)
 
-enum { kAttack, kSustain, kSense, kGate, kBand, kOutput, kMix, kATime, kSTime, kClip, kParamCount };
+enum { kAttack, kSustain, kSense, kGate, kBand, kOutput, kMix, kATime, kSTime, kClip, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -43,10 +43,15 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "atime", "A.Time",  0.25f,  4.0f,  1.0f,   mp_unit_none,    mp_curve_exp },	// Times what Sense sets
 	{ "stime", "S.Time",  0.25f,  4.0f,  1.0f,   mp_unit_none,    mp_curve_exp },
 	{ "clip",  "Clip",    0.0f,   1.0f,  0.0f,   mp_unit_percent, mp_curve_linear },
+	TG_MOD_PARAMS(9),
 };
 
+// The mod LFO's destinations (Dest 1, 2, ...): Attack, Sustain, Sense, Gate, A.Time, S.Time, Clip, Output, Mix
+static const unsigned char k_mod_to[] = { 0, 1, 2, 3, 7, 8, 9, 5, 6 };
+static const char* const k_mod_names[] = { "Off", "Attack", "Sustain", "Sense", "Gate", "A.Time", "S.Time", "Clip", "Output", "Mix" };
+
 static const char* const k_band_names[] = { "Full", "Low", "Mid", "High" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_band_names, 0, 0, 0, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_band_names, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -61,6 +66,7 @@ typedef struct
 	unsigned	look_pos;
 	tg_ramp		out, mix;
 	unsigned	primed;
+	tg_mod		mod;			// The mod LFO
 } punchshaper_state;
 
 
@@ -94,7 +100,8 @@ static void punchshaper_init(void* state, const mp_init_info* info)
 static void punchshaper_process(void* state, const mp_fx_block* blk)
 {
 	punchshaper_state* st = (punchshaper_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	unsigned band = tg_choice(p[kBand]);

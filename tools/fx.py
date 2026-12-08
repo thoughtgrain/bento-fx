@@ -3,6 +3,7 @@
 
     python tools/fx.py test    [names]          SDK test + build, no warnings allowed
     python tools/fx.py bench   [names]          instructions per block on an emulated Cortex-M7
+    python tools/fx.py bench --lfo [names]    the same, with the mod LFO on each destination in turn
     python tools/fx.py compare REF [names]      how the sound changed since git ref REF (SNR, level)
 
 Names default to every plugin in src/. Set BENTO_SDK to the SDK folder (the
@@ -79,18 +80,34 @@ def qemu_count(src_dir, n, sets):
     return int(out[-1].split()[-1])
 
 
-def cmd_bench(names, cap):
+def mod_dests(n):
+    m = re.search(r"k_mod_names\[\] = \{([^}]*)\}", open(os.path.join(ROOT, "src", n, n + ".c")).read())
+    return [x.strip().strip('"') for x in m.group(1).split(",")][1:] if m else []
+
+
+def cmd_bench(names, cap, lfo=False):
     need_sdk()
     sets = busy_sets()
     over = 0
-    print(f"{'effect':14s} {'default':>8s} {'busy':>8s}   worst  (cap {cap:.0f}%)")
+    print(f"{'effect':14s} {'default':>8s} {'busy':>8s}" + ("  busy+LFO (worst dest)" if lfo else "") + f"   worst  (cap {cap:.0f}%)")
     for n in names:
         d = qemu_count(os.path.join(ROOT, "src"), n, None)
         b = qemu_count(os.path.join(ROOT, "src"), n, sets.get(n))
-        worst = 100.0 * max(d, b) / BUDGET
+        extra = ""
+        worst_count = max(d, b)
+        if lfo and mod_dests(n):
+            # The LFO at full depth and 10 Hz on each destination, over the busy settings
+            runs = []
+            for k, name in enumerate(mod_dests(n), 1):
+                base = [(key, v) for key, v in sets.get(n, []) if key not in ("mdest", "mdepth", "mrate")]
+                runs.append((qemu_count(os.path.join(ROOT, "src"), n, base + [("mdest", str(k)), ("mdepth", "1"), ("mrate", "10")]), name))
+            c, name = max(runs)
+            extra = f"  {c:8d} ({name})"
+            worst_count = max(worst_count, c)
+        worst = 100.0 * worst_count / BUDGET
         flag = "  OVER" if cap < worst else ""
         over += bool(flag)
-        print(f"{n:14s} {d:8d} {b:8d}   {worst:4.1f}%{flag}")
+        print(f"{n:14s} {d:8d} {b:8d}{extra:24s}   {worst:4.1f}%{flag}")
     return over
 
 
@@ -166,7 +183,10 @@ if __name__ == "__main__":
     if a[0] == "test":
         sys.exit(cmd_test(names_from(a[1:])))
     if a[0] == "bench":
-        sys.exit(cmd_bench(names_from(a[1:]), cap))
+        lfo = "--lfo" in a
+        if lfo:
+            a.remove("--lfo")
+        sys.exit(cmd_bench(names_from(a[1:]), cap, lfo))
     if len(a) < 2:
         sys.exit("compare needs a git ref, such as main")
     cmd_compare(a[1], names_from(a[2:]))

@@ -34,7 +34,7 @@
 #define kPreSize	2048u		// 170 ms at 12 kHz
 #define kModMax		8.0f		// Mod depth at 100%, ticks (0.67 ms)
 
-enum { kSize, kFeedback, kBright, kPre, kWidth, kDiffuse, kLowCut, kMix, kAir, kMod, kFreeze, kParamCount };
+enum { kSize, kFeedback, kBright, kPre, kWidth, kDiffuse, kLowCut, kMix, kAir, kMod, kFreeze, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -49,10 +49,15 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "air",   "Air",     0.0f,  1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "mod",   "Mod",     0.0f,  1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "freeze", "Freeze", 0.0f,  1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
+	TG_MOD_PARAMS(8),
 };
 
+// The mod LFO's destinations (Dest 1, 2, ...): Fdbk, Bright, Air, Low Cut, Width, Diffuse, Mod, Mix
+static const unsigned char k_mod_to[] = { 1, 2, 8, 6, 4, 5, 9, 7 };
+static const char* const k_mod_names[] = { "Off", "Fdbk", "Bright", "Air", "Low Cut", "Width", "Diffuse", "Mod", "Mix" };
+
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, TG_MOD_CHOICES(k_mod_names) };
 
 // Tank pieces at 12 kHz and full Size, their rings, and where the rings sit
 enum { ap_a1, dl_a1, ap_a2, dl_a2, ap_b1, dl_b1, ap_b2, dl_b2, kTank };
@@ -95,6 +100,7 @@ typedef struct
 	unsigned	quiet, hold;
 	float		mix;
 	unsigned	primed;
+	tg_mod		mod;			// The mod LFO
 } ironverb_state;
 
 // Per-block settings for the tank
@@ -235,7 +241,8 @@ static __attribute__((noinline)) void tick_fast(ironverb_state* st, float x, con
 static void ironverb_process(void* state, const mp_fx_block* blk)
 {
 	ironverb_state* st = (ironverb_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	const float* in_l = blk->in_l;

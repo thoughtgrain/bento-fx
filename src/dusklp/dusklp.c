@@ -21,7 +21,7 @@
 
 #include "../tg_dsp.h"
 
-enum { kSpeed, kDepth, kPhase, kLag, kFreq, kReso, kSpread, kDrive, kKeytrk, kShape, kParamCount };
+enum { kSpeed, kDepth, kPhase, kLag, kFreq, kReso, kSpread, kDrive, kKeytrk, kShape, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -35,9 +35,14 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "drive",  "Drive",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "key",    "Keytrk", 0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "shape",  "Shape",  0.0f,   5.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
+	TG_MOD_PARAMS(7),
 };
 
-static const char* const* const k_choices[kParamCount] = { 0, 0, k_tg_phase_names, 0, 0, 0, 0, 0, 0, k_tg_lfo_names };
+// The mod LFO's destinations (Dest 1, 2, ...): Freq, Reso, Drive, Spread, Depth, Speed, Lag
+static const unsigned char k_mod_to[] = { 4, 5, 7, 6, 1, 0, 3 };
+static const char* const k_mod_names[] = { "Off", "Freq", "Reso", "Drive", "Spread", "Depth", "Speed", "Lag" };
+
+static const char* const* const k_choices[kParamCount] = { 0, 0, k_tg_phase_names, 0, 0, 0, 0, 0, 0, k_tg_lfo_names, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -52,6 +57,7 @@ typedef struct
 	unsigned	seed;
 	float		peak;			// How much is still in the filter
 	unsigned	quiet, hold;
+	tg_mod		mod;			// The mod LFO
 } dusklp_state;
 
 
@@ -77,7 +83,8 @@ static void dusklp_init(void* state, const mp_init_info* info)
 static void dusklp_process(void* state, const mp_fx_block* blk)
 {
 	dusklp_state* st = (dusklp_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	// Asleep: no input, nothing left ringing

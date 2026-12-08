@@ -28,7 +28,7 @@ static inline float sine_fold(float u)
 	return tg_sin1(ph - tg_floor(ph));
 }
 
-enum { kInLevel, kHPF, kFold, kOutLevel, kFreq, kReso, kType, kDist, kParamCount };
+enum { kInLevel, kHPF, kFold, kOutLevel, kFreq, kReso, kType, kDist, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -40,10 +40,15 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "reso",   "Reso",    0.0f,   1.0f,     0.2f,    mp_unit_percent, mp_curve_linear },
 	{ "type",   "Type",    0.0f,   7.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "dist",   "Dist",    0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
+	TG_MOD_PARAMS(7),
 };
 
+// The mod LFO's destinations (Dest 1, 2, ...): Freq, Reso, Fold, Dist, HP, In Lvl, Out Lvl
+static const unsigned char k_mod_to[] = { 4, 5, 2, 7, 1, 0, 3 };
+static const char* const k_mod_names[] = { "Off", "Freq", "Reso", "Fold", "Dist", "HP", "In Lvl", "Out Lvl" };
+
 static const char* const k_type_names[] = { "LP 4", "LP 2", "BP 2", "HP 2", "LP Notch", "Notch", "Two Notch", "Off" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_type_names, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_type_names, 0, TG_MOD_CHOICES(k_mod_names) };
 
 enum { type_lp4, type_lp2, type_bp2, type_hp2, type_lpnotch, type_notch, type_twonotch, type_off };
 
@@ -56,6 +61,7 @@ typedef struct
 	unsigned	primed;
 	float		peak;			// How much is still in the filters
 	unsigned	quiet, hold;
+	tg_mod		mod;			// The mod LFO
 } creasefilter_state;
 
 
@@ -104,7 +110,8 @@ static inline __attribute__((always_inline)) float filter(unsigned t, tg_svf* a,
 static void creasefilter_process(void* state, const mp_fx_block* blk)
 {
 	creasefilter_state* st = (creasefilter_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	const float* in_l = blk->in_l;
 	const float* in_r = blk->in_r;
