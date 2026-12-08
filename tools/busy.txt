@@ -6,7 +6,7 @@ combtine depth=0.5 fdbk=0.95 key=1 low=200 bits=8
 creasefilter fold=0.8 dist=0.5 type=6.0
 crumble br=8.0 srr=4.0 drop=0.5 dep=0.5 frez=0.5 over=0.5 curve=1 dith=0.5
 dusklp depth=0.5 spread=0.3 reso=0.9 drive=1 key=1 shape=5
-freqdrift depth=0.5 alt=0.5 spread=0.3
+freqdrift depth=0.5 alt=0.5 spread=0.3 fdbk=0.7
 grainshift fdbk=0.5 dep=0.5 hpf=200.0 lpf=8000.0 spray=0.5 scale=1 rev=1
 greathall size=12.0 early=0.8 mod=1
 gritforge nois=0.5 rect=0.5 hpf=-0.5
