@@ -11,12 +11,19 @@
 //  differently. The tone is a band from Base up by Width octaves. Noise is
 //  added after Mix, so hiss stays even with Mix down.
 //
+//  1.2: Age wears the tape. It saturates softly (more with Age), squeezes
+//  the level (a slow compressor, worked out once a block: up to 4 dB of
+//  gain riding), and drops out: now and then (about every 2 s at full Age)
+//  the level dips for 30 to 150 ms, the way worn oxide does.
+//  With Noise at zero and no input, it sleeps; with Noise up it never does,
+//  since the hiss of a running machine is part of the sound.
+//
 
 #include "../tg_dsp.h"
 
 #define kLineFrames	2048u		// 42 ms
 
-enum { kSpeed, kDepth, kBase, kWidth, kNoise, kNoiseHPF, kStereo, kMix, kParamCount };
+enum { kSpeed, kDepth, kBase, kWidth, kNoise, kNoiseHPF, kStereo, kMix, kAge, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -28,6 +35,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "nhpf",   "N.HPF",  50.0f, 8000.0f, 2000.0f, mp_unit_hz,     mp_curve_exp },
 	{ "stereo", "Stereo", 0.0f,  1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "mix",    "Mix",    0.0f,  1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
+	{ "age",    "Age",    0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 };
 
 typedef struct
@@ -43,6 +51,13 @@ typedef struct
 	float		hp[2], lp[2], nhp[2];
 	tg_ramp		mix, noise;
 	unsigned	primed;
+	float		level;			// Age's compressor: the wet level, followed
+	float		gain;			// Its gain now (ramped per block)
+	float		drop;			// Dropout gain now
+	float		drop_target;
+	float		drop_left;		// Frames left in a dropout
+	float		g_now;			// Age's whole gain now
+	unsigned	quiet, hold;
 } tapewow_state;
 
 
@@ -51,12 +66,16 @@ static void tapewow_reset(void* state)
 	tapewow_state* st = (tapewow_state*)state;
 	tg_line l0 = st->line[0], l1 = st->line[1];
 	float sr = st->sample_rate;
+	unsigned hold = st->hold;
 	memset(st, 0, sizeof(*st));
 	st->line[0] = l0;
 	st->line[1] = l1;
 	st->sample_rate = sr;
+	st->hold = hold;
 	st->seed = 0x13579BDFu;
 	st->phase[1] = 0.25f;
+	st->gain = st->drop = st->drop_target = 1.0f;
+	st->g_now = 1.0f;
 }
 
 static void tapewow_init(void* state, const mp_init_info* info)
@@ -65,6 +84,7 @@ static void tapewow_init(void* state, const mp_init_info* info)
 	short* at = tg_line_init(&st->line[0], (short*)info->buffer, kLineFrames);
 	tg_line_init(&st->line[1], at, kLineFrames);
 	st->sample_rate = info->sample_rate;
+	st->hold = tg_hold_blocks(0.05f, info->sample_rate);
 	tapewow_reset(state);
 }
 
@@ -74,6 +94,47 @@ static void tapewow_process(void* state, const mp_fx_block* blk)
 	const float* p = blk->params;
 	unsigned frames = blk->frames;
 	float ms = 0.001f * st->sample_rate;
+
+	// Asleep: no hiss to make, no input, the line played out
+	if (p[kNoise] <= 0.0f  &&  st->noise.value <= 0.0f
+		&&  tg_idle(&st->quiet, st->hold, fabsf(st->lp[0]) + fabsf(st->lp[1]), blk))
+	{
+		memcpy(blk->out_l, blk->in_l, frames * sizeof(float));
+		memcpy(blk->out_r, blk->in_r, frames * sizeof(float));
+		st->mix.value = p[kMix];
+		st->filled = 0;
+		return;
+	}
+
+	// Age: drive into the saturator; the compressor's gain toward the
+	// level last block (a slow ride, 0 dB at -18 dBFS and quieter, up to
+	// -6 dB at full scale, scaled by Age); dropouts started by dice
+	float age = p[kAge];
+	unsigned aged = (0.0f < age);
+	float drive = 1.0f + 1.5f * age, drive_norm = 1.0f / drive;
+	float gain0 = st->gain, gain1 = 1.0f;
+	if (aged)
+	{
+		float over = tg_gain_db(st->level + 1e-6f) + 18.0f;		// dB above -18
+		gain1 = tg_db_fast(-age * tg_clamp(over * 0.25f, 0.0f, 4.0f));
+		if (st->drop_left <= 0.0f)
+		{
+			st->drop_target = 1.0f;
+			if (0.5f * (tg_noise(&st->seed) + 1.0f) < 0.0016f * age * (float)frames / 128.0f)	// About one in 1.7 s at full Age
+			{
+				st->drop_left = (0.03f + 0.12f * 0.5f * (tg_noise(&st->seed) + 1.0f)) * st->sample_rate;
+				st->drop_target = 1.0f - age * (0.4f + 0.5f * 0.5f * (tg_noise(&st->seed) + 1.0f));
+			}
+		}
+		st->drop_left -= (float)frames;
+	}
+	else
+		st->drop_target = 1.0f;
+	float gain_step = (gain1 - gain0) / (float)frames;
+	float drop = st->drop;
+	float drop_keep = 0.89f;			// Per 16 frames: about 3 ms in and out
+	float drop_target = st->drop_target;
+	float lvl = 0.0f;
 
 	// Random drift: new targets every so often; faster when Speed is 0
 	unsigned random = (p[kSpeed] < 0.05f);
@@ -135,40 +196,69 @@ static void tapewow_process(void* state, const mp_fx_block* blk)
 		}
 		unsigned checked = (filled < kLineFrames);
 
-		for (unsigned i = i0; i < i0 + n; i++)
-		{
-			float in_l = blk->in_l[i], in_r = blk->in_r[i];
-			tg_line_write(&st->line[0], pos, in_l);
-			tg_line_write(&st->line[1], pos, in_r);
-			filled += checked;
-
-			float yl = checked ? tg_line_read(line_l, pos, d[0], filled) : tg_line_readu(line_l, pos, d[0]);
-			float yr = checked ? tg_line_read(line_r, pos, d[1], filled) : tg_line_readu(line_r, pos, d[1]);
-			d[0] += step[0];
-			d[1] += step[1];
-
-			// The band: high-pass at Base, low-pass at the top
-			hp_l += (yl - hp_l) * hp_coef;
-			hp_r += (yr - hp_r) * hp_coef;
-			lp_l += ((yl - hp_l) - lp_l) * lp_coef;
-			lp_r += ((yr - hp_r) - lp_r) * lp_coef;
-
-			// Hiss: one high-passed noise, inverted on the right
-			float nz = tg_noise(&seed);
-			nhp += (nz - nhp) * nhp_coef;
-			float hiss = (nz - nhp) * nlev * 0.05f;
-
-			blk->out_l[i] = in_l + (lp_l - in_l) * mix + hiss;
-			blk->out_r[i] = in_r + (lp_r - in_r) * mix - hiss;
-			mix += mix_step;
-			nlev += nlev_step;
-			pos++;
+#define SPAN(AGED) \
+		for (unsigned i = i0; i < i0 + n; i++) \
+		{ \
+			float in_l = blk->in_l[i], in_r = blk->in_r[i]; \
+			tg_line_write(&st->line[0], pos, in_l); \
+			tg_line_write(&st->line[1], pos, in_r); \
+			filled += checked; \
+ \
+			float yl = checked ? tg_line_read(line_l, pos, d[0], filled) : tg_line_readu(line_l, pos, d[0]); \
+			float yr = checked ? tg_line_read(line_r, pos, d[1], filled) : tg_line_readu(line_r, pos, d[1]); \
+			d[0] += step[0]; \
+			d[1] += step[1]; \
+ \
+			/* The band: high-pass at Base, low-pass at the top */ \
+			hp_l += (yl - hp_l) * hp_coef; \
+			hp_r += (yr - hp_r) * hp_coef; \
+			lp_l += ((yl - hp_l) - lp_l) * lp_coef; \
+			lp_r += ((yr - hp_r) - lp_r) * lp_coef; \
+ \
+			/* Hiss: one high-passed noise, inverted on the right */ \
+			float nz = tg_noise(&seed); \
+			nhp += (nz - nhp) * nhp_coef; \
+			float hiss = (nz - nhp) * nlev * 0.05f; \
+ \
+			float wl = lp_l, wr = lp_r; \
+			if (AGED) \
+			{ \
+				wl = tg_sat(wl * drive) * g; \
+				wr = tg_sat(wr * drive) * g; \
+				g += g_step; \
+			} \
+			blk->out_l[i] = in_l + (wl - in_l) * mix + hiss; \
+			blk->out_r[i] = in_r + (wr - in_r) * mix - hiss; \
+			mix += mix_step; \
+			nlev += nlev_step; \
+			pos++; \
 		}
+		if (aged)
+		{
+			// Age's gain (compressor times dropout) moves once every 16
+			// frames, stepping evenly in between; the level is sampled here too
+			gain0 += gain_step * (float)n;
+			drop = drop_target + (drop - drop_target) * drop_keep;
+			float g = st->g_now, g_step = (gain0 * drop * drive_norm - g) / (float)n;
+			SPAN(1)
+			st->g_now = g;
+			lvl = fmaxf(lvl, fmaxf(fabsf(lp_l), fabsf(lp_r)));
+		}
+		else
+		{
+			float g = 1.0f, g_step = 0.0f;	// (Unused without Age)
+			SPAN(0)
+			(void)g;
+		}
+#undef SPAN
 	}
 
 	st->pos = pos;
 	st->filled = filled;
 	st->seed = seed;
+	st->gain = gain1;
+	st->drop = drop;
+	st->level += (lvl - st->level) * ((st->level < lvl) ? 0.3f : 0.02f);	// Per block: quick up, about 150 ms down
 	tg_ramp_end(&st->mix, p[kMix]);
 	tg_ramp_end(&st->noise, p[kNoise]);
 	st->hp[0] = tg_flush(hp_l);
@@ -180,7 +270,7 @@ static void tapewow_process(void* state, const mp_fx_block* blk)
 
 const mp_fx_desc mp_tapewow_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.tapewow", "Tape Wow", MP_VERSION(1, 1, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.tapewow", "Tape Wow", MP_VERSION(1, 2, 0),
 	kParamCount, k_params,
 	kDepth, kSpeed,
 	sizeof(tapewow_state), 2u * kLineFrames * sizeof(short),

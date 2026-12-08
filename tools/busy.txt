@@ -22,5 +22,5 @@ spiralflange speed=0.8 tune=0.5 thru=1
 squeeze thr=-30.0 schp=120.0
 stepgate random=0.5
 stripeq lowg=3.0 midg=-3.0 highg=2.0 hpf=80.0 lpf=15000.0
-tapewow speed=0.0 noise=0.5
+tapewow speed=0.0 noise=0.5 age=1
 vistachorus depth=1.0 speed=3.0 age=0.5
