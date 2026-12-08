@@ -1,0 +1,26 @@
+# Busy settings for fx.py bench and compare: name key=value ...
+# (heavier than the defaults: every EQ band in use, high feedback, and so on)
+abyssverb dec=8.0 gain=0.3
+bandstack b1=0.5 b2=0.5 b3=0.5 b4=0.5 b5=0.5 b6=0.5 b7=0.5 b8=0.5 shift=0.2
+combtine depth=0.5 fdbk=0.95
+creasefilter fold=0.8 dist=0.5 type=6.0
+crumble br=8.0 srr=4.0 drop=0.5 dep=0.5 frez=0.5 over=0.5
+dusklp depth=0.5 spread=0.3
+freqdrift depth=0.5 alt=0.5 spread=0.3
+grainshift fdbk=0.5 dep=0.5 hpf=200.0 lpf=8000.0
+greathall size=12.0 early=0.8
+gritforge nois=0.5 rect=0.5 hpf=-0.5
+hotecho fdbk=1.1
+ironverb fdbk=0.95 size=1.0
+kitglitch glitch=1.0 chaos=0.8
+morphfilter env=0.5 type=0.4
+petalecho fdbk=0.9 drv=0.6 mod=0.6 skew=0.4
+phaseblend depth=1.0 stages=0.5 fdbk=0.7
+precisioneq type1=1.0 gain1=3.0 gain2=3.0 gain3=-3.0 type4=2.0 gain4=2.0
+punchshaper band=2.0 sus=6.0
+spiralflange speed=0.8 tune=0.5
+squeeze thr=-30.0 schp=120.0
+stepgate random=0.5
+stripeq lowg=3.0 midg=-3.0 highg=2.0 hpf=80.0 lpf=15000.0
+tapewow speed=0.0 noise=0.5
+vistachorus depth=1.0 speed=3.0

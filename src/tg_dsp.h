@@ -735,4 +735,138 @@ static inline unsigned tg_note_on(const mp_fx_block* blk)
 	return 0u;
 }
 
+//-----------------------------------------------------------------------------
+// Added in 1.2: key tracking, followers, alias-free shapers, LFO shapes, sync
+//-----------------------------------------------------------------------------
+
+// Pitch ratio for a MIDI note, relative to middle C (note 60 = 1.0)
+static inline float tg_note_ratio(unsigned note)
+{
+	return tg_pow2(((float)note - 60.0f) * (1.0f / 12.0f));
+}
+
+// The last note-on in a block, or -1 if there was none
+static inline int tg_last_note(const mp_fx_block* blk)
+{
+	int last = -1;
+	for (unsigned n = 0; n < blk->note_count; n++)
+		if (blk->notes[n].type == MP_NOTE_ON)
+			last = blk->notes[n].note;
+	return last;
+}
+
+// The frame of the first note-on in a block, or -1
+static inline int tg_first_note_frame(const mp_fx_block* blk)
+{
+	for (unsigned n = 0; n < blk->note_count; n++)
+		if (blk->notes[n].type == MP_NOTE_ON)
+			return (int)blk->notes[n].offset;
+	return -1;
+}
+
+// Envelope follower: fast attack, slow release, on |x|. Coefs from tg_onepole_coef.
+static inline float tg_follow(float* env, float x, float attack, float release)
+{
+	float a = fabsf(x);
+	float e = *env;
+	e += ((e < a) ? attack : release) * (a - e);
+	*env = e;
+	return e;
+}
+
+// A softer saturator, closer to 1.0's rational curve: x - a x^3 + b x^5, which
+// meets +-1 with a flat slope at +-1.87. No division, no branches.
+static inline float tg_sat_soft(float x)
+{
+	x = tg_clamp(x, -1.87f, 1.87f);
+	float x2 = x * x;
+	return x * (1.0f + x2 * (-0.189626f + x2 * 0.016181f));
+}
+
+// Antiderivative of tg_sat, for ADAA
+static inline float tg_sat_int(float x)
+{
+	float a = fabsf(x);
+	if (1.5f <= a)
+		return a - 0.5625f;
+	float x2 = x * x;
+	return x2 * (0.5f - x2 * (1.0f / 27.0f));
+}
+
+// tg_sat with first-order antiderivative anti-aliasing: the average of the
+// curve between the last input and this one, so hard drive aliases far less.
+// *prev holds the last input and its antiderivative ({x, F(x)}).
+static inline float tg_sat_adaa(float prev[2], float x)
+{
+	float f = tg_sat_int(x);
+	float dx = x - prev[0];
+	float y = (fabsf(dx) < 1e-3f) ? tg_sat(0.5f * (x + prev[0])) : (f - prev[1]) / dx;
+	prev[0] = x;
+	prev[1] = f;
+	return y;
+}
+
+// A triangle wavefolder, -1..1, period 4: x for |x| <= 1, folding back past it
+static inline float tg_fold(float x)
+{
+	float p = x + 1.0f;
+	p -= 4.0f * tg_floor(p * 0.25f);				// 0..4
+	return (p <= 2.0f) ? p - 1.0f : 3.0f - p;
+}
+
+static inline float tg_fold_int(float x)
+{
+	float p = x + 1.0f;
+	p -= 4.0f * tg_floor(p * 0.25f);
+	return (p <= 2.0f) ? p * (0.5f * p - 1.0f) : p * (3.0f - 0.5f * p) - 4.0f;
+}
+
+// tg_fold with antiderivative anti-aliasing; prev as for tg_sat_adaa
+static inline float tg_fold_adaa(float prev[2], float x)
+{
+	float f = tg_fold_int(x);
+	float dx = x - prev[0];
+	float y = (fabsf(dx) < 1e-3f) ? tg_fold(0.5f * (x + prev[0])) : (f - prev[1]) / dx;
+	prev[0] = x;
+	prev[1] = f;
+	return y;
+}
+
+// LFO shapes, -1..1 over phase 0..1. Sine and triangle start at 0 going up.
+__attribute__((unused)) static const char* const k_tg_lfo_names[] = { "Sine", "Tri", "Saw", "Ramp", "Square", "S&H" };
+#define TG_LFO_SINE		0u
+#define TG_LFO_TRI		1u
+#define TG_LFO_SAW		2u		// Falling
+#define TG_LFO_RAMP		3u		// Rising
+#define TG_LFO_SQUARE	4u
+#define TG_LFO_SH		5u		// Sample and hold: the caller supplies the held value
+
+static inline float tg_lfo(float p, unsigned shape, float held)
+{
+	switch (shape)
+	{
+	case TG_LFO_TRI:	return (p < 0.25f) ? 4.0f * p : (p < 0.75f) ? 2.0f - 4.0f * p : 4.0f * p - 4.0f;
+	case TG_LFO_SAW:	return 1.0f - 2.0f * p;
+	case TG_LFO_RAMP:	return 2.0f * p - 1.0f;
+	case TG_LFO_SQUARE:	return (p < 0.5f) ? 1.0f : -1.0f;
+	case TG_LFO_SH:		return held;
+	default:			return tg_sin1(p);
+	}
+}
+
+// Tempo sync: where the song is (0..1) in a cycle of `steps` 16th notes,
+// from the transport, so a synced LFO lines up with the bars.
+static inline float tg_sync_phase(const mp_transport* tr, float steps)
+{
+	unsigned cycle = (unsigned)(steps * (MP_TICKS_PER_BEAT / 4) + 0.5f);
+	if (cycle < 1u)
+		cycle = 1u;
+	return (float)mp_ticks_mod(tr->song_ticks, cycle) / (float)cycle;
+}
+
+// Sync choices for LFO rates: Off, then bars and note values
+__attribute__((unused)) static const char* const k_tg_sync_names[] = { "Off", "4 bar", "2 bar", "1 bar", "1/2", "1/4", "1/8", "1/16" };
+__attribute__((unused)) static const float k_tg_sync_steps[] = { 0.0f, 64.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f };
+#define TG_SYNC_COUNT	8
+
 #endif // TG_DSP_H

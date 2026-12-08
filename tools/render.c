@@ -1,0 +1,125 @@
+// render.c: run a plugin over raw audio on the desktop, as the bento would.
+//
+// Build (fx.py does this): cc -O2 -I <sdk>/include -DPLUGIN='"src/x/x.c"' -DDESC=mp_x_desc render.c -lm
+// Run:   render in.raw out.raw [key=value ...] [notes=60,64,67] [release=2.5]
+//
+//   in.raw, out.raw   interleaved stereo float32 at 48 kHz
+//   key=value         a control by its key, in its own units (Hz, ms, dB, 0..1 for %)
+//   notes=a,b,c       note-ons, one every half second from the start (inserts get notes)
+//   release=s         the Live FX pad is let go at s seconds (tails ring out after it)
+//
+// The transport plays at 120 BPM from bar 1.
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include PLUGIN
+
+int main(int argc, char** argv)
+{
+	if (argc < 3)
+	{
+		fprintf(stderr, "usage: render in.raw out.raw [key=value ...] [notes=a,b] [release=s]\n");
+		return 2;
+	}
+	const mp_fx_desc* d = &DESC;
+	static unsigned char state[MP_MAX_STATE_BYTES] __attribute__((aligned(8)));
+	void* buf = malloc(d->buffer_bytes ? d->buffer_bytes : 4);
+	memset(buf, 0xFF, d->buffer_bytes);					// Garbage, like the device
+	mp_init_info info = { 48000.0f, buf, d->buffer_bytes, NULL };
+	d->init(state, &info);
+
+	float pr[32];
+	for (unsigned i = 0; i < d->param_count; i++)
+		pr[i] = d->params[i].def;
+	float release = -1.0f;
+	int notes[64], note_count = 0;
+	for (int a = 3; a < argc; a++)
+	{
+		char* eq = strchr(argv[a], '=');
+		if (!eq)
+		{
+			fprintf(stderr, "bad argument %s\n", argv[a]);
+			return 2;
+		}
+		*eq = 0;
+		if (!strcmp(argv[a], "release"))
+			release = (float)atof(eq + 1);
+		else if (!strcmp(argv[a], "notes"))
+		{
+			for (char* t = strtok(eq + 1, ","); t && note_count < 64; t = strtok(NULL, ","))
+				notes[note_count++] = atoi(t);
+		}
+		else
+		{
+			int found = 0;
+			for (unsigned i = 0; i < d->param_count; i++)
+				if (!strcmp(d->params[i].key, argv[a]))
+				{
+					pr[i] = (float)atof(eq + 1);
+					found = 1;
+				}
+			if (!found)
+			{
+				fprintf(stderr, "no control with key %s\n", argv[a]);
+				return 2;
+			}
+		}
+	}
+
+	FILE* f = fopen(argv[1], "rb");
+	if (!f)
+	{
+		fprintf(stderr, "can't open %s\n", argv[1]);
+		return 1;
+	}
+	fseek(f, 0, SEEK_END);
+	long n = ftell(f) / 8;
+	fseek(f, 0, SEEK_SET);
+	float* x = malloc((size_t)n * 8);
+	if (fread(x, 8, (size_t)n, f) != (size_t)n)
+		return 1;
+	fclose(f);
+	float* l = malloc((size_t)n * 4);
+	float* r = malloc((size_t)n * 4);
+	for (long i = 0; i < n; i++)
+	{
+		l[i] = x[2 * i];
+		r[i] = x[2 * i + 1];
+	}
+
+	mp_transport tr = { 48000.0f, 120.0f, 0, 1 };
+	double beats = 0.0;
+	long next_note = 0;
+	int playing = -1;
+	for (long p = 0; p < n; p += 128)
+	{
+		unsigned frames = (unsigned)((n - p) < 128 ? (n - p) : 128);
+		tr.song_ticks = (unsigned long long)(beats * MP_TICKS_PER_BEAT);
+		mp_note_evt ev[2];
+		unsigned evn = 0;
+		long at = next_note * 24000;
+		if (next_note < note_count  &&  at < p + frames)
+		{
+			if (0 <= playing)
+				ev[evn++] = (mp_note_evt){ (unsigned short)(at - p), MP_NOTE_OFF, 0, (unsigned char)playing, 0, 0, 0 };
+			ev[evn++] = (mp_note_evt){ (unsigned short)(at - p), MP_NOTE_ON, 0, (unsigned char)notes[next_note], 100, 0, 0 };
+			playing = notes[next_note];
+			next_note++;
+		}
+		unsigned engaged = (release < 0.0f  ||  (float)p < release * 48000.0f);
+		mp_fx_block blk = { l + p, r + p, l + p, r + p, frames, pr, 0xFFFFFFFFu, &tr, engaged, evn ? ev : NULL, evn };
+		d->process(state, &blk);
+		beats += (double)frames * 2.0 / 48000.0;
+	}
+
+	for (long i = 0; i < n; i++)
+	{
+		x[2 * i] = l[i];
+		x[2 * i + 1] = r[i];
+	}
+	f = fopen(argv[2], "wb");
+	fwrite(x, 8, (size_t)n, f);
+	fclose(f);
+	return 0;
+}
