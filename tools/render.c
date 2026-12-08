@@ -5,6 +5,7 @@
 //
 //   in.raw, out.raw   interleaved stereo float32 at 48 kHz
 //   key=value         a control by its key, in its own units (Hz, ms, dB, 0..1 for %)
+//   key@s=value       the same, changed s seconds in (up to 16 of these)
 //   notes=a,b,c       note-ons, one every half second from the start (inserts get notes)
 //   release=s         the Live FX pad is let go at s seconds (tails ring out after it)
 //
@@ -34,6 +35,8 @@ int main(int argc, char** argv)
 		pr[i] = d->params[i].def;
 	float release = -1.0f;
 	int notes[64], note_count = 0;
+	struct { unsigned param; long frame; float value; } later[16];
+	int later_count = 0;
 	for (int a = 3; a < argc; a++)
 	{
 		char* eq = strchr(argv[a], '=');
@@ -52,11 +55,25 @@ int main(int argc, char** argv)
 		}
 		else
 		{
+			char* at = strchr(argv[a], '@');
+			long frame = -1;
+			if (at)
+			{
+				*at = 0;
+				frame = (long)(atof(at + 1) * 48000.0);
+			}
 			int found = 0;
 			for (unsigned i = 0; i < d->param_count; i++)
 				if (!strcmp(d->params[i].key, argv[a]))
 				{
-					pr[i] = (float)atof(eq + 1);
+					if (frame < 0)
+						pr[i] = (float)atof(eq + 1);
+					else if (later_count < 16)
+					{
+						later[later_count].param = i;
+						later[later_count].frame = frame;
+						later[later_count++].value = (float)atof(eq + 1);
+					}
 					found = 1;
 				}
 			if (!found)
@@ -95,6 +112,9 @@ int main(int argc, char** argv)
 	for (long p = 0; p < n; p += 128)
 	{
 		unsigned frames = (unsigned)((n - p) < 128 ? (n - p) : 128);
+		for (int k = 0; k < later_count; k++)
+			if (later[k].frame <= p  &&  p < later[k].frame + 128)
+				pr[later[k].param] = later[k].value;
 		tr.song_ticks = (unsigned long long)(beats * MP_TICKS_PER_BEAT);
 		mp_note_evt ev[2];
 		unsigned evn = 0;

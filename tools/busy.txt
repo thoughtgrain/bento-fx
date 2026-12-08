@@ -1,6 +1,6 @@
 # Busy settings for fx.py bench and compare: name key=value ...
 # (heavier than the defaults: every EQ band in use, high feedback, and so on)
-abyssverb dec=8.0 gain=0.3
+abyssverb dec=8.0 gain=0.3 mod=1
 bandstack b1=0.5 b2=0.5 b3=0.5 b4=0.5 b5=0.5 b6=0.5 b7=0.5 b8=0.5 shift=0.2
 combtine depth=0.5 fdbk=0.95
 creasefilter fold=0.8 dist=0.5 type=6.0
@@ -11,7 +11,7 @@ grainshift fdbk=0.5 dep=0.5 hpf=200.0 lpf=8000.0
 greathall size=12.0 early=0.8 mod=1
 gritforge nois=0.5 rect=0.5 hpf=-0.5
 hotecho fdbk=1.1
-ironverb fdbk=0.95 size=1.0
+ironverb fdbk=0.95 size=1.0 air=1 mod=1
 kitglitch glitch=1.0 chaos=0.8
 morphfilter env=0.5 type=0.4
 petalecho fdbk=0.9 drv=0.6 mod=0.6 skew=0.4
