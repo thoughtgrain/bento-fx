@@ -19,7 +19,7 @@ phaseblend depth=1.0 stages=0.5 fdbk=0.7 sync=3 fbtap=1
 precisioneq type1=1.0 gain1=3.0 gain2=3.0 gain3=-3.0 type4=2.0 gain4=2.0
 punchshaper band=2.0 sus=6.0
 spiralflange speed=0.8 tune=0.5 thru=1
-squeeze thr=-30.0 schp=120.0
+squeeze thr=-30.0 schp=120.0 knee=12 auto=1 glue=1
 stepgate random=0.5
 stripeq lowg=3.0 midg=-3.0 highg=2.0 hpf=80.0 lpf=15000.0
 tapewow speed=0.0 noise=0.5 age=1
