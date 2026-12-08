@@ -11,8 +11,8 @@
 //  glides the delay like a tape machine. As a Live FX the echoes ring out
 //  after you let go of the pad (with feedback capped so they always fade).
 //
-//  1.2: Age wears the loop: each pass is cut to fewer bits (16 down to 6)
-//  and held for up to 4 ticks (24 kHz down to 6 kHz), so later repeats
+//  1.2: Age wears the loop: each pass is cut to fewer bits (16 down to 5)
+//  and held for up to 6 ticks (24 kHz down to 4 kHz), so later repeats
 //  crumble more than early ones. Duck dips the echoes while you play and
 //  brings them up in the gaps. Freeze loops what's there (no new input, no
 //  loss) while engaged. With no input and no echoes, the loop sleeps.
@@ -154,11 +154,11 @@ static void petalecho_process(void* state, const mp_fx_block* blk)
 		st->hp[0] = st->hp[1] = 0.0f;
 	}
 
-	// Age: bits (a step of 2^-(15 - 9 age)) and a hold of 1..4 ticks
+	// Age: bits (a step of 2^-(15 - 10 age)) and a hold of 1..6 ticks
 	float age = p[kAge];
 	unsigned aged = (0.0f < age);
-	float q_up = tg_pow2(15.0f - 9.0f * age), q_down = 1.0f / q_up;
-	unsigned hold_ticks = 1u + (unsigned)(3.0f * age + 0.5f);
+	float q_up = tg_pow2(15.0f - 10.0f * age), q_down = 1.0f / q_up;
+	unsigned hold_ticks = 1u + (unsigned)(5.0f * age + 0.5f);
 	float held_l = st->held_l, held_r = st->held_r;
 	unsigned hold_count = st->hold_count;
 
@@ -185,7 +185,7 @@ static void petalecho_process(void* state, const mp_fx_block* blk)
 	st->primed = 1;
 
 	// The wow is slow (0.6 Hz): once a block is plenty
-	float wob = wob_depth * tg_sin1(st->lfo);
+	float wob = freeze ? 0.0f : wob_depth * tg_sin1(st->lfo);		// A frozen loop doesn't keep warping
 	st->lfo = tg_wrap(st->lfo + lfo_inc * (float)frames);
 
 	// Locals, so they stay in registers
