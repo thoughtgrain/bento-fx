@@ -4,7 +4,7 @@ abyssverb dec=8.0 gain=0.3 mod=1
 bandstack b1=0.5 b2=0.5 b3=0.5 b4=0.5 b5=0.5 b6=0.5 b7=0.5 b8=0.5 shift=0.2
 combtine depth=0.5 fdbk=0.95
 creasefilter fold=0.8 dist=0.5 type=6.0
-crumble br=8.0 srr=4.0 drop=0.5 dep=0.5 frez=0.5 over=0.5
+crumble br=8.0 srr=4.0 drop=0.5 dep=0.5 frez=0.5 over=0.5 curve=1 dith=0.5
 dusklp depth=0.5 spread=0.3
 freqdrift depth=0.5 alt=0.5 spread=0.3
 grainshift fdbk=0.5 dep=0.5 hpf=200.0 lpf=8000.0

@@ -11,6 +11,13 @@
 //  Drop mutes for one to four 32nds. Both fade in and out over 1.5 ms so
 //  they cut cleanly without clicks.
 //
+//  1.2: Bits is continuous, so it sweeps smoothly. Curve picks the
+//  quantizer: Linear steps, or mu-law, which spends its steps on quiet
+//  sounds the way 8-bit samplers and phone lines did (quiet tails stay,
+//  loud parts grit). Dither adds noise before the quantizer, trading the
+//  buzzy edge of low bit depths for hiss. With Freeze at zero the stutter
+//  memory isn't written at all; with no input the box sleeps.
+//
 
 #include "../tg_dsp.h"
 
@@ -18,11 +25,11 @@
 #define kMaxSlice		8100u			// 169 ms: a slice and one repeat must fit in the ring
 #define kFade			72u				// 1.5 ms
 
-enum { kBits, kDrive, kSRR, kDrop, kRate, kRing, kFreeze, kFTime, kParamCount };
+enum { kBits, kDrive, kSRR, kDrop, kRate, kRing, kFreeze, kFTime, kCurve, kDither, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "br",   "Bits",   1.0f,   16.0f,   16.0f,  mp_unit_int,     mp_curve_linear },
+	{ "br",   "Bits",   1.0f,   16.0f,   16.0f,  mp_unit_none,    mp_curve_linear },
 	{ "over", "Drive",  0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "srr",  "SRR",    1.0f,   64.0f,   1.0f,   mp_unit_none,    mp_curve_exp },	// Hold each sample this many frames
 	{ "drop", "Drop",   0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
@@ -30,11 +37,32 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "dep",  "Ring",   0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "frez", "Freeze", 0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "ftim", "F.Time", 0.0f,   3.0f,    1.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "curve", "Curve", 0.0f,   1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "dith", "Dither", 0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 };
 
 static const char* const k_ftime_names[] = { "1/32", "1/16", "1/8", "Rand" };
 static const float k_ftime_steps[] = { 0.5f, 1.0f, 2.0f };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, k_ftime_names };
+static const char* const k_curve_names[] = { "Linear", "mu-law" };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, k_ftime_names, k_curve_names, 0 };
+
+// mu-law, mu = 255, the way the G.711 phone codec does it: log2(1 + 255 |x|)
+// in straight segments between powers of two. A float's exponent and
+// mantissa bits are exactly that, so it's a few integer steps each way.
+static inline float mu_encode(float x)
+{
+	union { float f; int i; } u = { 1.0f + 255.0f * fminf(fabsf(x), 1.0f) };
+	float y = (float)(u.i - 0x3F800000) * (1.0f / (8.0f * 8388608.0f));	// 0..1
+	return (x < 0.0f) ? -y : y;
+}
+
+static inline float mu_decode(float y)
+{
+	union { float f; int i; } u;
+	u.i = (int)(fminf(fabsf(y), 1.0f) * (8.0f * 8388608.0f)) + 0x3F800000;
+	float x = (u.f - 1.0f) * (1.0f / 255.0f);
+	return (y < 0.0f) ? -x : x;
+}
 
 typedef struct
 {
@@ -55,6 +83,7 @@ typedef struct
 	float		osc;
 	tg_ramp		drive, ring_depth;
 	unsigned	primed;
+	unsigned	quiet, hold_blocks;
 } crumble_state;
 
 
@@ -63,10 +92,12 @@ static void crumble_reset(void* state)
 	crumble_state* st = (crumble_state*)state;
 	tg_line r0 = st->ring[0], r1 = st->ring[1];
 	float sr = st->sample_rate;
+	unsigned hb = st->hold_blocks;
 	memset(st, 0, sizeof(*st));
 	st->ring[0] = r0;
 	st->ring[1] = r1;
 	st->sample_rate = sr;
+	st->hold_blocks = hb;
 	st->seed = 0x5EED1234u;
 	st->drop_gain = 1.0f;
 }
@@ -77,6 +108,7 @@ static void crumble_init(void* state, const mp_init_info* info)
 	short* at = tg_line_init(&st->ring[0], (short*)info->buffer, kRingFrames);
 	tg_line_init(&st->ring[1], at, kRingFrames);
 	st->sample_rate = info->sample_rate;
+	st->hold_blocks = tg_hold_blocks(0.36f, info->sample_rate);	// A stutter still playing out
 	crumble_reset(state);
 }
 
@@ -93,14 +125,28 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 	float step = tg_step_frames(blk->transport, st->sample_rate);
 	float grid = 0.5f * step;									// A 32nd
 
-	float bits = (float)(int)(p[kBits] + 0.5f);
-	float scale = tg_exp2(bits - 1.0f);							// Quantizer steps per unit
+	// Asleep: no input for longer than a stutter can last; silence out
+	if (tg_idle(&st->quiet, st->hold_blocks, st->frz_left ? 1.0f : 0.0f, blk))
+	{
+		memset(blk->out_l, 0, frames * sizeof(float));
+		memset(blk->out_r, 0, frames * sizeof(float));
+		st->held[0] = st->held[1] = 0.0f;
+		return;
+	}
+
+	float bits = tg_clamp(p[kBits], 1.0f, 16.0f);
+	float scale = tg_pow2(bits - 1.0f);							// Quantizer steps per unit
+	unsigned mulaw = tg_choice(p[kCurve]);
+	float dither = p[kDither];
 	float hold = p[kSRR];
 	float osc_inc = p[kRate] / st->sample_rate;
 	float fade = 1.0f / (float)kFade;
 
 	float inv_scale = 1.0f / scale;
-	unsigned crush = (bits < 15.5f);
+	unsigned crush = (bits < 15.95f)  ||  mulaw;
+	unsigned record = (0.0f < p[kFreeze]  ||  0.0f < st->frz_gain);	// Write the stutter memory?
+	if (!record)
+		st->filled = 0;
 
 	// Ramps in locals; the drive's level compensation 1 / (1 + 0.8 Drive) ramps too
 	float drv = st->primed ? st->drive.value : p[kDrive];
@@ -164,8 +210,11 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 				drop_left = (unsigned)(grid * (1.0f + (float)(int)(roll(st) * 4.0f * p[kDrop])));
 		}
 
-		rl[pos & (kRingFrames - 1u)] = tg_to_short(in_l);
-		rr[pos & (kRingFrames - 1u)] = tg_to_short(in_r);
+		if (record)
+		{
+			rl[pos & (kRingFrames - 1u)] = tg_to_short(in_l);
+			rr[pos & (kRingFrames - 1u)] = tg_to_short(in_r);
+		}
 
 		// Stutter, faded in and out
 		float xl = in_l, xr = in_r;
@@ -214,9 +263,24 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 			float yr = use_drive ? tg_sat(xr * gain) * dnorm : xr;
 			if (crush)
 			{
-				// Round to the nearest step
-				yl = tg_floor(yl * scale + 0.5f) * inv_scale;
-				yr = tg_floor(yr * scale + 0.5f) * inv_scale;
+				// Round to the nearest step, after dither (up to a step's width of
+				// noise), on a mu-law curve or straight
+				float nl = 0.0f, nr = 0.0f;
+				if (0.0f < dither)
+				{
+					nl = 0.5f * dither * tg_noise(&st->seed);
+					nr = 0.5f * dither * tg_noise(&st->seed);
+				}
+				if (mulaw)
+				{
+					yl = mu_decode(tg_floor(mu_encode(yl) * scale + 0.5f + nl) * inv_scale);
+					yr = mu_decode(tg_floor(mu_encode(yr) * scale + 0.5f + nr) * inv_scale);
+				}
+				else
+				{
+					yl = tg_floor(yl * scale + 0.5f + nl) * inv_scale;
+					yr = tg_floor(yr * scale + 0.5f + nr) * inv_scale;
+				}
 			}
 			held_l = yl;
 			held_r = yr;
@@ -247,7 +311,7 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 
 const mp_fx_desc mp_crumble_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.crumble", "Crumble", MP_VERSION(1, 1, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.crumble", "Crumble", MP_VERSION(1, 2, 0),
 	kParamCount, k_params,
 	kSRR, kBits,
 	sizeof(crumble_state), 2u * kRingFrames * sizeof(short),
