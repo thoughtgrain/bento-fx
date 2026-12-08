@@ -11,10 +11,18 @@
 //  low-pass, is multiplied by the distorted signal, so the hiss and crackle
 //  only sound while the input does.
 //
+//  1.2: the overdrive's saturator is anti-aliased: each output is the
+//  curve's average between the last input and this one (from its
+//  antiderivative), so heavy drive on high notes stays clean instead of
+//  folding into inharmonic grit. Bias pushes the wave off center into the
+//  saturator (and takes the offset back out): even harmonics, and at the
+//  top a sputtering, gated edge like a dying fuzz. The high-pass after the
+//  saturator (5 Hz when HPF isn't using it) blocks the DC this leaves.
+//
 
 #include "../tg_dsp.h"
 
-enum { kDrive, kRect, kHPF, kLPF, kNoise, kNoiseFreq, kNoiseRes, kMix, kParamCount };
+enum { kDrive, kRect, kHPF, kLPF, kNoise, kNoiseFreq, kNoiseRes, kMix, kBias, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -26,6 +34,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "nfrq", "N.Freq", 100.0f, 16000.0f, 4000.0f,  mp_unit_hz,      mp_curve_exp },
 	{ "nres", "N.Res",  0.0f,   1.0f,     0.3f,     mp_unit_percent, mp_curve_linear },
 	{ "mix",  "Mix",    0.0f,   1.0f,     1.0f,     mp_unit_percent, mp_curve_linear },
+	{ "bias", "Bias",   0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 };
 
 typedef struct
@@ -34,6 +43,8 @@ typedef struct
 	unsigned	seed;
 	float		hp_pre[2], hp_post[2];
 	tg_svf		lp[2], nf[2];
+	float		aa_l[2], aa_r[2];	// The saturator's last input and antiderivative
+	float		nz;				// The noise now (made every other frame)
 	tg_ramp		drive, rect, noise, mix;
 	unsigned	primed;
 } gritforge_state;
@@ -65,14 +76,13 @@ static void gritforge_process(void* state, const mp_fx_block* blk)
 	float pre_coef = tg_onepole_coef((hpf < 0.0f) ? hp_hz : 5.0f, st->sample_rate);
 	float post_coef = tg_onepole_coef((0.0f < hpf) ? hp_hz : 5.0f, st->sample_rate);
 	tg_svf_coef c_lp = tg_svf_make(tg_svf_g(p[kLPF], st->sample_rate), 1.414f);
-	tg_svf_coef c_n = tg_svf_make(tg_svf_g(p[kNoiseFreq], st->sample_rate), 2.0f - 1.9f * p[kNoiseRes]);
+	tg_svf_coef c_n = tg_svf_make(tg_svf_g(fminf(p[kNoiseFreq], 0.45f * 0.5f * st->sample_rate), 0.5f * st->sample_rate), 2.0f - 1.9f * p[kNoiseRes]);
 
 	// Ramps, in locals
 	float drv = st->primed ? st->drive.value : p[kDrive];
 	float rect = st->primed ? st->rect.value : p[kRect];
 	float nlev = st->primed ? st->noise.value : p[kNoise];
 	float mix = st->primed ? st->mix.value : p[kMix];
-	float drv_step = (p[kDrive] - drv) / (float)frames;
 	float rect_step = (p[kRect] - rect) / (float)frames;
 	float nlev_step = (p[kNoise] - nlev) / (float)frames;
 	float mix_step = (p[kMix] - mix) / (float)frames;
@@ -82,47 +92,79 @@ static void gritforge_process(void* state, const mp_fx_block* blk)
 	st->mix.value = p[kMix];
 	st->primed = 1;
 
-	// The output level compensation 1 / (1 + 1.5 Drive), ramped rather than divided per frame
-	float level = 1.0f / (1.0f + 1.5f * drv);
-	float level_step = (1.0f / (1.0f + 1.5f * p[kDrive]) - level) / (float)frames;
+	// The output: dry (1 - Mix) plus wet (Mix times the drive's level
+	// compensation, 1 / (1 + 1.5 Drive)), both ramped
+	float dry = 1.0f - mix, dry_step = -mix_step;
+	float wet = mix / (1.0f + 1.5f * drv);
+	float wet_step = (p[kMix] / (1.0f + 1.5f * p[kDrive]) - wet) / (float)frames;
+
+	// Bias: up to 0.8 into the saturator; its own output there is taken back off
+	float bias = 0.8f * p[kBias];
+	float unbias = tg_sat(bias);
+	float aa_l[2] = { st->aa_l[0], st->aa_l[1] }, aa_r[2] = { st->aa_r[0], st->aa_r[1] };
+
+	// Stages that are off are skipped: the input high-pass when HPF is on the
+	// output side (the output's high-pass blocks DC either way), the rectifier
+	// and the noise at zero. Drive's gain (1 + 40 Drive^2) ramps directly.
+	unsigned use_pre = (hpf < 0.0f);
+	unsigned use_rect = (0.0f < rect  ||  0.0f < p[kRect]);
+	unsigned use_noise = (0.0f < nlev  ||  0.0f < p[kNoise]);
+	float gain = 1.0f + 40.0f * drv * drv;
+	float gain_step = (1.0f + 40.0f * p[kDrive] * p[kDrive] - gain) / (float)frames;
 
 	float pre_l = st->hp_pre[0], pre_r = st->hp_pre[1], post_l = st->hp_post[0], post_r = st->hp_post[1];
 	tg_svf lp_l = st->lp[0], lp_r = st->lp[1], nf = st->nf[0];
 	unsigned seed = st->seed;
+	float nz = st->nz;
 
 	for (unsigned i = 0; i < frames; i++)
 	{
 		float in_l = blk->in_l[i], in_r = blk->in_r[i];
-		float gain = 1.0f + 40.0f * drv * drv;
-
-		// Noise through its resonant low-pass; the right channel's is the left's, inverted
-		float nz = 2.0f * nlev * tg_svf_lp(&nf, tg_noise(&seed), &c_n);
-
-		pre_l += (in_l - pre_l) * pre_coef;
-		pre_r += (in_r - pre_r) * pre_coef;
-		float xl = tg_sat((in_l - pre_l) * gain);
-		float xr = tg_sat((in_r - pre_r) * gain);
-		xl += (fabsf(xl) - xl) * rect;
-		xr += (fabsf(xr) - xr) * rect;
+		float ul = in_l, ur = in_r;
+		if (use_pre)
+		{
+			pre_l += (in_l - pre_l) * pre_coef;
+			pre_r += (in_r - pre_r) * pre_coef;
+			ul -= pre_l;
+			ur -= pre_r;
+		}
+		float xl = tg_sat_adaa(aa_l, ul * gain + bias) - unbias;
+		float xr = tg_sat_adaa(aa_r, ur * gain + bias) - unbias;
+		if (use_rect)
+		{
+			xl += (fabsf(xl) - xl) * rect;
+			xr += (fabsf(xr) - xr) * rect;
+		}
 		post_l += (xl - post_l) * post_coef;
 		post_r += (xr - post_r) * post_coef;
 		xl -= post_l;
 		xr -= post_r;
-		xl += nz * xl;
-		xr -= nz * xr;
-		xl = tg_svf_lp(&lp_l, xl, &c_lp) * level;
-		xr = tg_svf_lp(&lp_r, xr, &c_lp) * level;
+		if (use_noise)
+		{
+			/* Noise through its resonant low-pass (at half rate, held: it's */
+			/* noise, and N.Freq tops out at 16 kHz); the right channel's is */
+			/* the left's, inverted */
+			if (i & 1u)
+				nz = 2.0f * nlev * tg_svf_lp(&nf, tg_noise(&seed), &c_n);
+			xl += nz * xl;
+			xr -= nz * xr;
+		}
+		xl = tg_svf_lp(&lp_l, xl, &c_lp);
+		xr = tg_svf_lp(&lp_r, xr, &c_lp);
 
-		blk->out_l[i] = tg_safe(in_l + (xl - in_l) * mix);
-		blk->out_r[i] = tg_safe(in_r + (xr - in_r) * mix);
-		drv += drv_step;
+		blk->out_l[i] = tg_safe(in_l * dry + xl * wet);
+		blk->out_r[i] = tg_safe(in_r * dry + xr * wet);
+		gain += gain_step;
 		rect += rect_step;
 		nlev += nlev_step;
-		mix += mix_step;
-		level += level_step;
+		dry += dry_step;
+		wet += wet_step;
 	}
 
 	st->seed = seed;
+	st->nz = nz;
+	st->aa_l[0] = aa_l[0]; st->aa_l[1] = aa_l[1];
+	st->aa_r[0] = aa_r[0]; st->aa_r[1] = aa_r[1];
 	st->hp_pre[0] = tg_flush(pre_l);
 	st->hp_pre[1] = tg_flush(pre_r);
 	st->hp_post[0] = tg_flush(post_l);
@@ -133,7 +175,7 @@ static void gritforge_process(void* state, const mp_fx_block* blk)
 
 const mp_fx_desc mp_gritforge_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.gritforge", "Grit Forge", MP_VERSION(1, 1, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.gritforge", "Grit Forge", MP_VERSION(1, 2, 0),
 	kParamCount, k_params,
 	kDrive, kRect,
 	sizeof(gritforge_state), 0,

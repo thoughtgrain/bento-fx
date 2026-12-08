@@ -9,7 +9,7 @@ dusklp depth=0.5 spread=0.3 reso=0.9 drive=1 key=1 shape=5
 freqdrift depth=0.5 alt=0.5 spread=0.3 fdbk=0.7
 grainshift fdbk=0.5 dep=0.5 hpf=200.0 lpf=8000.0 spray=0.5 scale=1 rev=1
 greathall size=12.0 early=0.8 mod=1
-gritforge nois=0.5 rect=0.5 hpf=-0.5
+gritforge nois=0.5 rect=0.5 hpf=-0.5 drv=1 bias=0.5
 hotecho fdbk=1.1 warm=1 duck=0.5
 ironverb fdbk=0.95 size=1.0 air=1 mod=1
 kitglitch glitch=1.0 chaos=0.8

@@ -808,14 +808,15 @@ static inline float tg_sat_soft(float x)
 	return x * (1.0f + x2 * (-0.189626f + x2 * 0.016181f));
 }
 
-// Antiderivative of tg_sat, for ADAA
+// Antiderivative of tg_sat, for ADAA. Without branches: the polynomial up
+// to 1.5, where it reaches 0.9375, then a straight line of slope 1 (the
+// saturator's flat top): F(|x|) = P(min(|x|, 1.5)) + (|x| - min(|x|, 1.5)).
 static inline float tg_sat_int(float x)
 {
 	float a = fabsf(x);
-	if (1.5f <= a)
-		return a - 0.5625f;
-	float x2 = x * x;
-	return x2 * (0.5f - x2 * (1.0f / 27.0f));
+	float m = fminf(a, 1.5f);
+	float m2 = m * m;
+	return m2 * (0.5f - m2 * (1.0f / 27.0f)) + (a - m);
 }
 
 // tg_sat with first-order antiderivative anti-aliasing: the average of the
