@@ -12,13 +12,14 @@
 0:54  Hot Echo
 0:59  Iron Verb
 1:04  Morph Filter
-1:09  Petal Echo
-1:14  Phase Blend
-1:19  Precision EQ
-1:24  Punch Shaper
-1:29  Spiral Flange
-1:34  Squeeze
-1:39  Step Gate
-1:44  Strip EQ
-1:49  Tape Wow
-1:54  Vista Chorus
+1:09  Needle Drop
+1:14  Petal Echo
+1:19  Phase Blend
+1:24  Precision EQ
+1:29  Punch Shaper
+1:34  Spiral Flange
+1:39  Squeeze
+1:44  Step Gate
+1:49  Strip EQ
+1:54  Tape Wow
+1:59  Vista Chorus
