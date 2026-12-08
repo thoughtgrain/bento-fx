@@ -6,10 +6,17 @@
 //
 //  Copyright (c) 2026 Thoughtgrain
 //
-//  y = x + fb * lowpass(y delayed by 1/freq). The LFO bends the tuning by up
-//  to an octave; its period is in sequencer steps. Phase "Off" runs it free;
-//  other values restart it on each note (as a track insert). The comb output
-//  goes through a soft saturator, so high feedback stays loud but bounded.
+//  A feedback comb with a feed-forward tap on the same delay:
+//      y = x + fb * d,   out = y + fb * d,   d = lowpass(y, 1/freq ago)
+//  which is H = (1 + fb z^-N) / (1 - fb z^-N): the feedback makes the peaks
+//  ring, and the feed-forward digs the notches between them, so the comb
+//  is deep across the whole spectrum. The fractional part of the delay is
+//  an allpass, which keeps every harmonic at full strength (a linear
+//  interpolation would dull the top a little more on every pass). The LFO
+//  bends the tuning by up to an octave; its period is in sequencer steps.
+//  Phase "Off" runs it free; other values restart it on each note (as a
+//  track insert). The loop has a soft saturator, so high feedback stays
+//  loud but bounded.
 //
 
 #include "../tg_dsp.h"
@@ -26,9 +33,9 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "detune", "Detune", 0.0f,   1.0f,     0.1f,    mp_unit_percent, mp_curve_linear },	// Up to a semitone apart
 	{ "freq",   "Freq",   20.0f,  4000.0f,  220.0f,  mp_unit_hz,      mp_curve_exp },
 	{ "sign",   "Sign",   0.0f,   1.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
-	{ "fdbk",   "Fdbk",   0.0f,   0.99f,    0.8f,    mp_unit_percent, mp_curve_linear },
-	{ "lpf",    "LPF",    200.0f, 20000.0f, 8000.0f, mp_unit_hz,      mp_curve_exp },
-	{ "mix",    "Mix",    0.0f,   1.0f,     0.5f,    mp_unit_percent, mp_curve_linear },
+	{ "fdbk",   "Fdbk",   0.0f,   0.99f,    0.85f,    mp_unit_percent, mp_curve_linear },
+	{ "lpf",    "LPF",    200.0f, 20000.0f, 20000.0f, mp_unit_hz,      mp_curve_exp },	// 20 kHz = open
+	{ "mix",    "Mix",    0.0f,   1.0f,     1.0f,     mp_unit_percent, mp_curve_linear },
 };
 
 static const char* const k_sign_names[] = { "Plus", "Minus" };
@@ -42,6 +49,7 @@ typedef struct
 	float		phase;
 	float		delay[2];		// Smoothed delay, frames
 	float		lp[2];			// Feedback low-pass
+	float		ap[2];			// Allpass interpolator outputs
 	tg_ramp		mix;
 	unsigned	primed;
 } combtine_state;
@@ -55,6 +63,7 @@ static void combtine_reset(void* state)
 	st->phase = 0.0f;
 	st->delay[0] = st->delay[1] = 0.0f;
 	st->lp[0] = st->lp[1] = 0.0f;
+	st->ap[0] = st->ap[1] = 0.0f;
 	st->mix.value = st->mix.step = 0.0f;
 	st->primed = 0;
 }
@@ -101,13 +110,32 @@ static void combtine_process(void* state, const mp_fx_block* blk)
 	st->mix.value = p[kMix];
 	st->primed = 1;
 	float glide = 1.0f - expf(-1.0f / (0.005f * st->sample_rate));		// 5 ms
-	float out_gain = 1.0f - 0.5f * p[kFeedback];
+	// Keep the overall level about where it was: (1 + g z^-N) / (1 - g z^-N)
+	// gains (1 + 3 g^2) / (1 - g^2) in power, averaged over all frequencies
+	// (above 90% the saturator caps the ringing, so the gain stops falling there)
+	float g2 = fb * fb;
+	float out_gain = fmaxf(sqrtf((1.0f - g2) / (1.0f + 3.0f * g2)), 0.25f);
+
+	// The allpass's coefficient, worked out exactly for each channel's tuned
+	// pitch (a simple (1 - frac) / (1 + frac) runs flat near 4 kHz). Used
+	// whenever the gliding delay sits on the target's whole-frame part.
+	unsigned it[2];
+	float a_exact[2];
+	for (unsigned c = 0; c < 2; c++)
+	{
+		it[c] = (unsigned)(target[c] - 0.5f);
+		float tau = target[c] - (float)it[c];					// 0.5 .. 1.5
+		float w = TG_TWO_PI / target[c];						// The tuned pitch, radians per frame
+		a_exact[c] = sinf(0.5f * w * (1.0f - tau)) / sinf(0.5f * w * (1.0f + tau));
+	}
+	unsigned open = (19900.0f <= p[kLPF]);		// LPF at the top: no filtering at all
 
 	// Locals, so they stay in registers
 	short* const ring = st->ring;
 	unsigned pos = st->pos, filled = st->filled;
 	float dl = st->delay[0], dr = st->delay[1];
 	float lp_l = st->lp[0], lp_r = st->lp[1];
+	float ap_l = st->ap[0], ap_r = st->ap[1];
 	float tl = target[0], tr = target[1];
 	const float scale = 1.0f / 32767.0f;
 
@@ -117,36 +145,54 @@ static void combtine_process(void* state, const mp_fx_block* blk)
 		dl += (tl - dl) * glide;
 		dr += (tr - dr) * glide;
 
-		// Each channel's sample one period back (silent where nothing's written yet)
-		unsigned il = (unsigned)dl, ir = (unsigned)dr;
+		// Each channel's sample one period back: a whole number of frames,
+		// then the rest (0.5 .. 1.5 frames) through a first-order allpass,
+		// which delays without dulling: y = a (x0 - y_prev) + x1
+		unsigned il = (unsigned)(dl - 0.5f), ir = (unsigned)(dr - 0.5f);
 		float fl = dl - (float)il, fr = dr - (float)ir;
-		const short* al = ring + 2u * ((pos - il) & (kLineFrames - 1u));
-		const short* bl = ring + 2u * ((pos - il - 1u) & (kLineFrames - 1u));
-		const short* ar = ring + 2u * ((pos - ir) & (kLineFrames - 1u));
-		const short* br = ring + 2u * ((pos - ir - 1u) & (kLineFrames - 1u));
-		float back_l = ((float)al[0] + ((float)bl[0] - (float)al[0]) * fl) * scale;
-		float back_r = ((float)ar[1] + ((float)br[1] - (float)ar[1]) * fr) * scale;
+		float al = (il == it[0]) ? a_exact[0] : (1.0f - fl) / (1.0f + fl);
+		float ar = (ir == it[1]) ? a_exact[1] : (1.0f - fr) / (1.0f + fr);
+		const short* x0l = ring + 2u * ((pos - il) & (kLineFrames - 1u));
+		const short* x1l = ring + 2u * ((pos - il - 1u) & (kLineFrames - 1u));
+		const short* x0r = ring + 2u * ((pos - ir) & (kLineFrames - 1u));
+		const short* x1r = ring + 2u * ((pos - ir - 1u) & (kLineFrames - 1u));
+		float s0l = (float)x0l[0] * scale, s1l = (float)x1l[0] * scale;
+		float s0r = (float)x0r[1] * scale, s1r = (float)x1r[1] * scale;
 		if (filled < kLineFrames)
 		{
-			if (filled <= il + 1u) back_l = 0.0f;
-			if (filled <= ir + 1u) back_r = 0.0f;
+			if (filled <= il + 1u) s0l = s1l = 0.0f;
+			if (filled <= ir + 1u) s0r = s1r = 0.0f;
 			filled++;
 		}
+		ap_l = al * (s0l - ap_l) + s1l;
+		ap_r = ar * (s0r - ap_r) + s1r;
 
-		lp_l += (back_l - lp_l) * lp_coef;
-		lp_r += (back_r - lp_r) * lp_coef;
-		float yl = tg_sat(in_l + fb * lp_l);
-		float yr = tg_sat(in_r + fb * lp_r);
+		float back_l = ap_l, back_r = ap_r;
+		if (!open)
+		{
+			lp_l += (ap_l - lp_l) * lp_coef;
+			lp_r += (ap_r - lp_r) * lp_coef;
+			back_l = lp_l;
+			back_r = lp_r;
+		}
+
+		// Feedback into the line; the same delayed sample, fed forward, deepens the notches
+		float yl = tg_sat(in_l + fb * back_l);
+		float yr = tg_sat(in_r + fb * back_r);
 		short* w = ring + 2u * (pos & (kLineFrames - 1u));
 		w[0] = tg_to_short(yl);
 		w[1] = tg_to_short(yr);
+		float wl = (yl + fb * back_l) * out_gain;
+		float wr = (yr + fb * back_r) * out_gain;
 
-		blk->out_l[i] = tg_safe(in_l + (yl * out_gain - in_l) * mix);
-		blk->out_r[i] = tg_safe(in_r + (yr * out_gain - in_r) * mix);
+		blk->out_l[i] = tg_safe(in_l + (wl - in_l) * mix);
+		blk->out_r[i] = tg_safe(in_r + (wr - in_r) * mix);
 		mix += mix_step;
 		pos++;
 	}
 
+	st->ap[0] = tg_flush(ap_l);
+	st->ap[1] = tg_flush(ap_r);
 	st->pos = pos;
 	st->filled = filled;
 	st->delay[0] = dl;
@@ -157,7 +203,7 @@ static void combtine_process(void* state, const mp_fx_block* blk)
 
 const mp_fx_desc mp_combtine_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.combtine", "Comb Tine", MP_VERSION(1, 1, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.combtine", "Comb Tine", MP_VERSION(1, 1, 1),
 	kParamCount, k_params,
 	kFreq, kFeedback,
 	sizeof(combtine_state), 2u * kLineFrames * sizeof(short),

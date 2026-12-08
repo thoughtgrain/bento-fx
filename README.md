@@ -55,7 +55,7 @@ You don't have to copy all 24. Each effect is its own folder, so take only the o
 | [Kit Glitch](#kit-glitch) | Multi | Glitch / Chaos | Grid-synced stutters, reverses, pitch jumps, gates and crush, from gentle to intense |
 | [Abyss Verb](#abyss-verb) | Reverb | Decay / Mix | Small rooms to vast halls; Decay sets the space's size too |
 | [Band Stack](#band-stack) | Filter | Shift / Mix | Eight-band level shaper: flat at 100%, telephone or radio when you pull bands down |
-| [Comb Tine](#comb-tine) | Filter | Freq / Fdbk | Tuned stereo comb filter: ringing strings or hollow tubes |
+| [Comb Tine](#comb-tine) | Filter | Freq / Fdbk | Deep tuned stereo comb: ringing strings or hollow tubes |
 | [Crease Filter](#crease-filter) | Filter | Fold / Freq | Wavefolder into a resonant 8-mode filter |
 | [Crumble](#crumble) | Multi | SRR / Bits | Lo-fi box: bits, sample rate, drive, ring mod, drop-outs, stutters |
 | [Dusk LP](#dusk-lp) | Filter | Freq / Reso | 24 dB resonant low-pass with a tempo-synced LFO |
@@ -130,7 +130,7 @@ Eight bands, each with its own level: a low shelf at 60 Hz, six bells (115 Hz to
 
 ### Comb Tine
 
-A comb filter tuned to a pitch: the input plus a delayed copy, fed back. **Plus** rings like a plucked string; **Minus** sounds hollow and an octave lower. Left and right can be detuned apart, and an LFO can bend the tuning.
+A deep comb filter tuned to a pitch. It's a feedback comb and a feed-forward comb on the same delay: the feedback makes the peaks at the pitch's harmonics ring, and the feed-forward digs the notches between them, so the whole spectrum is carved into teeth (at the defaults, peaks stand about 27 dB above the notches). **Plus** rings like a plucked string; **Minus** sounds hollow and an octave lower. Left and right can be detuned apart, and an LFO can bend the tuning. The fractional part of the delay is an allpass, which keeps the top harmonics as strong as the low ones and the tuning within a few cents up to 4 kHz.
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
@@ -139,10 +139,10 @@ A comb filter tuned to a pitch: the input plus a delayed copy, fed back. **Plus*
 | Phase | Off, 0, 90, 180, 270 | Off | LFO restart point on each note (insert) |
 | Detune | 0–100% | 10% | Left and right pulled apart, up to a semitone |
 | Freq | 20 Hz–4 kHz | 220 Hz | **X.** The tuned pitch |
-| Sign | Plus, Minus | Plus | Feedback polarity: string-like or hollow |
-| Fdbk | 0–99% | 80% | **Y.** How long it rings. High values get loud; a soft saturator keeps it in check |
-| LPF | 200 Hz–20 kHz | 8 kHz | Low-pass inside the feedback: lower is a duller, woodier ring |
-| Mix | 0–100% | 50% | Dry/wet |
+| Sign | Plus, Minus | Plus | Polarity: string-like (peaks at the pitch's harmonics) or hollow (peaks between them, an octave lower) |
+| Fdbk | 0–99% | 85% | **Y.** How deep the comb is and how long it rings. Level stays about even as you turn it up; a soft saturator keeps the highest settings in check |
+| LPF | 200 Hz–20 kHz | 20 kHz | Low-pass inside the feedback: lower is a duller, woodier ring. At 20 kHz it's off |
+| Mix | 0–100% | 100% | Dry/wet. Any dry signal fills the notches, so less than 100% softens the comb |
 
 ### Crease Filter
 
@@ -453,7 +453,7 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 | Kit Glitch | 64 KB | 4.7 KB |
 | Abyss Verb | 41 KB | 4.2 KB |
 | Band Stack | none | 2.5 KB |
-| Comb Tine | 32 KB | 2.0 KB |
+| Comb Tine | 32 KB | 2.4 KB |
 | Crease Filter | none | 3.1 KB |
 | Crumble | 64 KB | 2.5 KB |
 | Dusk LP | none | 2.2 KB |
@@ -506,7 +506,7 @@ I measured each plugin by building it with the SDK's exact compiler settings, ru
 | Tape Wow | 54% | 25% | 55% |
 | Hot Echo | 54% | 20% | 63% |
 | Crumble | 49% | 26% | 47% |
-| Comb Tine | 45% | 21% | 53% |
+| Comb Tine | 45% | 27% | 39% |
 | Grit Forge | 39% | 23% | 42% |
 | Strip EQ | 39% | 24% | 39% |
 | Kit Glitch | 36% | 26% | 28% |
@@ -600,6 +600,8 @@ audio/
 ```
 
 ## Changelog
+
+**1.1.1 (alpha):** Comb Tine is a much deeper comb: a feed-forward path digs the notches, allpass interpolation keeps the top harmonics and the tuning (within a few cents up to 4 kHz), and it now defaults to 100% wet with the feedback low-pass open. Its level stays about even across the Fdbk range.
 
 **1.1.0 (alpha):** much lighter on the CPU, 56% less work across the set and 60–77% on the heaviest effects, so they keep running when the rest of the bento is busy. See [Performance](#performance) for the numbers and what changed. The reverbs now run at 16 kHz internally (tails stop at about 7 kHz).
 
