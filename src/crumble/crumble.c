@@ -159,6 +159,11 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 	unsigned mulaw = tg_choice(p[kCurve]);
 	float dither = p[kDither];
 	float hold = p[kSRR];
+	// mu-law below SRR 2 runs at half rate (a new value every other frame):
+	// it's the costliest quantizer, and running it every frame took Crumble
+	// past its CPU target. The difference is a little less top above 12 kHz.
+	if (tg_choice(p[kCurve])  &&  hold < 2.0f)
+		hold = 2.0f;
 	float osc_inc = p[kRate] / st->sample_rate;
 	float fade = 1.0f / (float)kFade;
 

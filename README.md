@@ -216,7 +216,7 @@ The lo-fi box. In order: stutter (Freeze) → overdrive → sample-rate and bit 
 | Ring | 0–100% | 0% | Ring-mod depth |
 | Freeze | 0–100% | 0% | Chance of a stutter on each slice: the last slice repeats once or twice (once for slices over about 110 ms, which is all the memory allows) |
 | F.Time | 1/32, 1/16, 1/8, Rand | 1/16 | Stutter slice length. Slices are capped at about 170 ms, so 1/16 shortens below about 89 BPM and 1/8 below about 178 BPM |
-| Curve | Linear, mu-law | Linear | The quantizer. mu-law spends its steps on quiet sounds, like 8-bit samplers and phone lines: quiet tails stay, loud parts grit |
+| Curve | Linear, mu-law | Linear | The quantizer. mu-law spends its steps on quiet sounds, like 8-bit samplers and phone lines: quiet tails stay, loud parts grit. Below SRR 2 it runs at half rate, to keep the CPU down |
 | Dither | 0–100% | 0% | Noise before the quantizer: trades the buzzy edge of low bit depths for hiss |
 | LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Bits, SRR, Drive, Ring, Rate, Drop, Freeze, Dither |
 
@@ -636,7 +636,7 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Crease Filter | 55% | 38% | 27.0% |
 | Tape Wow | 54% | 25% | 28.9% |
 | Hot Echo | 54% | 20% | 24.0% |
-| Crumble | 49% | 26% | 41.8% |
+| Crumble | 49% | 26% | 34.1% |
 | Comb Tine | 45% | 15% | 21.0% |
 | Grit Forge | 39% | 23% | 27.9% |
 | Strip EQ | 39% | 24% | 29.4% |
@@ -649,7 +649,7 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Step Gate | 8% | 6% | 7.8% |
 | Needle Drop | new | new | 28.9% |
 
-**Crumble is the one over the line:** 41.8% with SRR at 1 (no sample-rate reduction), so its bit crusher runs on every frame, with the mu-law curve, dither, drive, ring mod and stutters all on at once. That corner was hiding in the 1.2 alpha too, because my busy setting held SRR at 4. It's still well inside the bento's own limit (100%), and it stays under 30% with SRR at 4 or more (24%) or with the Linear curve (32% even at SRR 1). I cut it from 44% by splitting the loop in two; the next step would be a cheaper mu-law, which I haven't found yet.
+**Crumble is the one over the line:** 34.1% with SRR at 1 and the mu-law curve, with dither, drive, ring mod and stutters all on at once (that corner was hiding in the first 1.2 alpha too, because my busy setting held SRR at 4). Below SRR 2, mu-law now runs at half rate, a new value every other frame: it was 41.8% at full rate, and the difference is a little less top above 12 kHz. With the Linear curve at SRR 1 it's 32.7%, and at SRR 2 or more it's under 30%. All of these are well inside the bento's own limit (100%). What's left is the half of the loop that runs every frame regardless (the grid, stutter, recording, ring mod and drop-outs), about 90 instructions a frame.
 
 Instructions are a floor, not the real cycle count. Cache misses on delay-line memory add cycles when the rest of the bento is busy, and a division takes many cycles but counts as one instruction. The bento's own meter (Project → Plugins → Developer) shows the real numbers; calibrating my figures against it is the next step.
 
@@ -782,7 +782,7 @@ audio/
 - **Mod LFO** on every effect except the EQs: Rate, Sync, Shape, Depth and Dest, moving one of the effect's own controls.
 - **Sleep:** effects skip their work through silence.
 - **Fix:** 16-bit delay lines now round to nearest instead of truncating toward zero. Truncation shaved a little off every pass of a feedback loop, which cut quiet reverb tails short (Great Hall at Size 8 decayed in 3.4 s) and dulled the end of long echoes.
-- Every effect is under 30% of the CPU budget in its heaviest setting, LFO included, except Crumble with SRR at 1 and mu-law on (42%). See [Performance](#performance).
+- Every effect is under 30% of the CPU budget in its heaviest setting, LFO included, except Crumble with SRR below 2 and everything on (34% with mu-law, which now runs at half rate there; 33% Linear). See [Performance](#performance).
 - `tools/` holds the bench, renderer and comparison scripts.
 
 **1.1.2 (alpha):** Comb Tine goes lo-fi: half-rate, whole-sample delays and a held output make it grittier, even deeper (nearly 40 dB peak to notch) and much lighter (15% of the budget, from 27%). High pitches now tune in small steps.
