@@ -25,3 +25,7 @@ stripeq lowg=3.0 midg=-3.0 highg=2.0 hpf=80.0 lpf=15000.0 drive=1
 tapewow speed=0.0 noise=0.5 age=1
 vistachorus depth=1.0 speed=3.0 age=0.5
 needledrop crack=1 dens=1 hiss=1 rumble=1 wow=1 wear=1 speed=2
+swellpress dyn=0.8 phys=-0.7 swell=0.5 eq=0.7 gate=0.5
+worncopy wow=1 flut=1 sat=1 fail=1 gens=10 hiss=1 width=1
+halorise decay=20 shim=1 rise=1 intv=2 mod=1 pre=100
+bloomfield frz=1 glt=1 err=1 tex=0.5 spread=1 oct=2 sus=1 sens=1 size=235
