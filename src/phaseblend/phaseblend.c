@@ -12,13 +12,20 @@
 //  every 16 frames, which is smooth at any LFO speed here. The twelve
 //  allpass states stay in registers for the whole block.
 //
+//  1.2: Sync locks the LFO to the song (4 bars down to 1/16): while the
+//  transport plays, the sweep sits at the same place in the bar every
+//  time; stopped, it runs on at the synced rate. FB From takes the
+//  feedback from the output (as before) or from after the fourth stage,
+//  which keeps the resonance on the two lower notches when Stages blends
+//  in six. With no input and nothing left ringing, it sleeps.
+//
 
 #include "../tg_dsp.h"
 
 #define kStages		6
 #define kSubBlock	16u
 
-enum { kSpeed, kDepth, kShape, kLag, kFreq, kFeedback, kStageMix, kMix, kParamCount };
+enum { kSpeed, kDepth, kShape, kLag, kFreq, kFeedback, kStageMix, kMix, kSync, kFbTap, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -30,7 +37,17 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "fdbk",   "Fdbk",   -0.9f,  0.9f,    0.4f,   mp_unit_percent, mp_curve_linear },
 	{ "stages", "Stages", 0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },	// 0 = four, 100% = six
 	{ "mix",    "Mix",    0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
+	{ "sync",   "Sync",   0.0f,   7.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "fbtap",  "FB From", 0.0f,  1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
+	TG_MOD_PARAMS(7),
 };
+
+// The mod LFO's destinations (Dest 1, 2, ...): Freq, Fdbk, Depth, Speed, Stages, Lag, Mix
+static const unsigned char k_mod_to[] = { 4, 5, 1, 0, 6, 3, 7 };
+static const char* const k_mod_names[] = { "Off", "Freq", "Fdbk", "Depth", "Speed", "Stages", "Lag", "Mix" };
+
+static const char* const k_fbtap_names[] = { "Out", "4th" };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, k_tg_sync_names, k_fbtap_names, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -41,6 +58,8 @@ typedef struct
 	float		a[2];				// Allpass coefficient per channel
 	tg_ramp		mix;
 	unsigned	primed;
+	unsigned	quiet, hold;
+	tg_mod		mod;			// The mod LFO
 } phaseblend_state;
 
 
@@ -48,13 +67,16 @@ static void phaseblend_reset(void* state)
 {
 	phaseblend_state* st = (phaseblend_state*)state;
 	float sr = st->sample_rate;
+	unsigned hold = st->hold;
 	memset(st, 0, sizeof(*st));
 	st->sample_rate = sr;
+	st->hold = hold;
 }
 
 static void phaseblend_init(void* state, const mp_init_info* info)
 {
 	((phaseblend_state*)state)->sample_rate = info->sample_rate;
+	((phaseblend_state*)state)->hold = tg_hold_blocks(0.1f, info->sample_rate);
 	phaseblend_reset(state);
 }
 
@@ -83,9 +105,31 @@ static float coef(float hz, float sample_rate)
 static void phaseblend_process(void* state, const mp_fx_block* blk)
 {
 	phaseblend_state* st = (phaseblend_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
+	// Asleep: no input, and the feedback has died away
+	if (tg_idle(&st->quiet, st->hold, fabsf(st->fb[0]) + fabsf(st->fb[1]) + fabsf(st->z[0][0]) + fabsf(st->z[1][0]), blk))
+	{
+		memcpy(blk->out_l, blk->in_l, frames * sizeof(float));
+		memcpy(blk->out_r, blk->in_r, frames * sizeof(float));
+		st->mix.value = p[kMix];
+		return;
+	}
+
+	// The LFO: free at Speed, or synced (on the song's position while it plays)
 	float inc = p[kSpeed] / st->sample_rate;
+	unsigned sync = tg_choice(p[kSync]);
+	if (TG_SYNC_COUNT <= sync)
+		sync = TG_SYNC_COUNT - 1u;
+	if (sync)
+	{
+		float steps = k_tg_sync_steps[sync];
+		inc = 1.0f / (steps * tg_step_frames(blk->transport, st->sample_rate));
+		if (blk->transport->playing)
+			st->phase = tg_sync_phase(blk->transport, steps);
+	}
+	unsigned from4 = tg_choice(p[kFbTap]);
 	float fbk = p[kFeedback];
 	float six = p[kStageMix];
 	float mix = st->primed ? st->mix.value : p[kMix];
@@ -135,8 +179,8 @@ static void phaseblend_process(void* state, const mp_fx_block* blk)
 			y = ar * x + zr5; zr5 = x - ar * y; x = y;
 			float wr = four_r + (x - four_r) * six;
 
-			fb_l = tg_sat(wl);
-			fb_r = tg_sat(wr);
+			fb_l = tg_sat(from4 ? four_l : wl);
+			fb_r = tg_sat(from4 ? four_r : wr);
 			// Mix 50% is the classic phaser: equal dry and phased
 			blk->out_l[i] = tg_safe(xl + (wl - xl) * mix);
 			blk->out_r[i] = tg_safe(xr + (wr - xr) * mix);
@@ -155,13 +199,13 @@ static void phaseblend_process(void* state, const mp_fx_block* blk)
 
 const mp_fx_desc mp_phaseblend_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.phaseblend", "Phase Blend", MP_VERSION(1, 1, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.phaseblend", "Phase Blend", MP_VERSION(1, 2, 0),
 	kParamCount, k_params,
 	kSpeed, kFeedback,
 	sizeof(phaseblend_state), 0,
 	phaseblend_init, phaseblend_reset, phaseblend_process, 0,
 	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
-	0, "Thoughtgrain", MP_CATEGORY_MULTI,
+	k_choices, "Thoughtgrain", MP_CATEGORY_MULTI,
 };
 
 MP_FX_ENTRY(mp_phaseblend_desc);

@@ -11,13 +11,19 @@
 //  glides the delay like a tape machine. As a Live FX the echoes ring out
 //  after you let go of the pad (with feedback capped so they always fade).
 //
+//  1.2: Age wears the loop: each pass is cut to fewer bits (16 down to 5)
+//  and held for up to 6 ticks (24 kHz down to 4 kHz), so later repeats
+//  crumble more than early ones. Duck dips the echoes while you play and
+//  brings them up in the gaps. Freeze loops what's there (no new input, no
+//  loss) while engaged. With no input and no echoes, the loop sleeps.
+//
 
 #include "../tg_dsp.h"
 
 #define kHalfFrames		16384u						// Per channel: 341 ms of half-rate samples
 #define kMaxDelay		(2.0f * (float)kHalfFrames - 64.0f)
 
-enum { kDrive, kTime, kFeedback, kWidth, kMod, kSkew, kFilter, kMix, kParamCount };
+enum { kDrive, kTime, kFeedback, kWidth, kMod, kSkew, kFilter, kMix, kAge, kDuck, kFreeze, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -29,9 +35,18 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "skew",  "Skew",   -1.0f, 1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "filt",  "Filter", -1.0f, 1.0f,  -0.2f, mp_unit_percent, mp_curve_linear },	// - darker, + thinner
 	{ "mix",   "Mix",    0.0f,  1.0f,  0.35f, mp_unit_percent, mp_curve_linear },
+	{ "age",   "Age",    0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
+	{ "duck",  "Duck",   0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
+	{ "freeze", "Freeze", 0.0f, 1.0f,  0.0f,  mp_unit_choice,  mp_curve_linear },
+	TG_MOD_PARAMS(9),
 };
 
-static const char* const* const k_choices[kParamCount] = { 0, k_tg_div_names, 0, 0, 0, 0, 0, 0 };
+// The mod LFO's destinations (Dest 1, 2, ...): Fdbk, Filter, Drive, Mod, Skew, Width, Age, Duck, Mix
+static const unsigned char k_mod_to[] = { 2, 6, 0, 4, 5, 3, 8, 9, 7 };
+static const char* const k_mod_names[] = { "Off", "Fdbk", "Filter", "Drive", "Mod", "Skew", "Width", "Age", "Duck", "Mix" };
+
+static const char* const k_off_on[] = { "Off", "On" };
+static const char* const* const k_choices[kParamCount] = { 0, k_tg_div_names, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -46,6 +61,11 @@ typedef struct
 	float			cur_l, cur_r, prev_l, prev_r;	// The echo, at half rate
 	tg_ramp			mix, drive;
 	unsigned		primed;
+	float			env;			// Input level, for Duck
+	float			held_l, held_r;	// Age's sample hold
+	unsigned		hold_count;
+	unsigned		quiet, hold;
+	tg_mod		mod;			// The mod LFO
 } petalecho_state;
 
 
@@ -54,9 +74,11 @@ static void petalecho_reset(void* state)
 	petalecho_state* st = (petalecho_state*)state;
 	short* data = st->ring.data;
 	float sr = st->sample_rate;
+	unsigned hold = st->hold;
 	memset(st, 0, sizeof(*st));
 	tg_hs_init(&st->ring, data, kHalfFrames);
 	st->sample_rate = sr;
+	st->hold = hold;
 }
 
 static void petalecho_init(void* state, const mp_init_info* info)
@@ -64,6 +86,7 @@ static void petalecho_init(void* state, const mp_init_info* info)
 	petalecho_state* st = (petalecho_state*)state;
 	st->ring.data = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;
+	st->hold = tg_hold_blocks(0.75f, info->sample_rate);	// The longest echo time
 	petalecho_reset(state);
 }
 
@@ -83,7 +106,8 @@ static inline float read_half(const short* data, unsigned pos, unsigned filled, 
 static void petalecho_process(void* state, const mp_fx_block* blk)
 {
 	petalecho_state* st = (petalecho_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	unsigned div = tg_choice(p[kTime]);
@@ -101,11 +125,27 @@ static void petalecho_process(void* state, const mp_fx_block* blk)
 	}
 	float glide = 1.0f - expf(-1.0f / (0.08f * st->sample_rate));		// 80 ms tape glide
 
-	// Feedback; when the pad is released, capped so the echoes fade out
-	float fb = p[kFeedback];
+	// Asleep: no input and no echoes for longer than the longest echo
+	unsigned freeze = blk->engaged  &&  tg_choice(p[kFreeze]);
+	if (tg_idle(&st->quiet, st->hold, freeze ? 1.0f : st->tail_peak, blk))
+	{
+		float g = st->primed ? tg_clamp(2.0f - 2.0f * p[kMix], 0.0f, 1.0f) : 1.0f;
+		for (unsigned i = 0; i < frames; i++)
+		{
+			blk->out_l[i] = blk->in_l[i] * g;
+			blk->out_r[i] = blk->in_r[i] * g;
+		}
+		st->mix.value = p[kMix];
+		st->cur_l = st->cur_r = st->prev_l = st->prev_r = 0.0f;
+		return;
+	}
+
+	// Feedback; when the pad is released, capped so the echoes fade out.
+	// Freeze: everything goes round again and nothing new comes in.
+	float fb = freeze ? 1.0f : p[kFeedback];
 	if (!blk->engaged  &&  0.85f < fb)
 		fb = 0.85f;
-	float feed_in = blk->engaged ? 1.0f : 0.0f;
+	float feed_in = (blk->engaged  &&  !freeze) ? 1.0f : 0.0f;
 
 	// Tilt: below zero a low-pass closing from 20 kHz to 800 Hz, above zero a
 	// high-pass up to 2 kHz. The echo loop runs at half rate (24 kHz), like
@@ -114,6 +154,27 @@ static void petalecho_process(void* state, const mp_fx_block* blk)
 	float tilt = p[kFilter];
 	float lp_coef = tg_onepole_coef(fminf((tilt < 0.0f) ? 20000.0f * tg_exp2(4.6f * tilt) : 20000.0f, 0.45f * half_rate), half_rate);
 	float hp_coef = tg_onepole_coef((0.0f < tilt) ? 20.0f * tg_exp2(6.6f * tilt) : 5.0f, half_rate);
+	if (freeze)
+	{
+		lp_coef = 1.0f;					// No filtering: the loop holds as it is
+		hp_coef = 0.0f;
+		st->hp[0] = st->hp[1] = 0.0f;
+	}
+
+	// Age: bits (a step of 2^-(15 - 10 age)) and a hold of 1..6 ticks
+	float age = p[kAge];
+	unsigned aged = (0.0f < age);
+	float q_up = tg_pow2(15.0f - 10.0f * age), q_down = 1.0f / q_up;
+	unsigned hold_ticks = 1u + (unsigned)(5.0f * age + 0.5f);
+	float held_l = st->held_l, held_r = st->held_r;
+	unsigned hold_count = st->hold_count;
+
+	// Duck: an input follower (fast up, 250 ms down) at half rate; the echoes
+	// drop by up to 18 dB under it
+	float env = st->env;
+	float env_up = tg_onepole_coef(400.0f, half_rate), env_down = tg_onepole_coef(0.64f, half_rate);
+	float duck = 8.0f * p[kDuck] * p[kDuck];
+	float duck_g = 1.0f;
 	float glide2 = 2.0f * glide;				// Per pair
 
 	float w = p[kWidth];
@@ -131,7 +192,7 @@ static void petalecho_process(void* state, const mp_fx_block* blk)
 	st->primed = 1;
 
 	// The wow is slow (0.6 Hz): once a block is plenty
-	float wob = wob_depth * tg_sin1(st->lfo);
+	float wob = freeze ? 0.0f : wob_depth * tg_sin1(st->lfo);		// A frozen loop doesn't keep warping
 	st->lfo = tg_wrap(st->lfo + lfo_inc * (float)frames);
 
 	// Locals, so they stay in registers
@@ -163,9 +224,28 @@ static void petalecho_process(void* state, const mp_fx_block* blk)
 		float mono_ = 0.5f * ((xl) + (xr)); \
 		float to_l_ = (xl) + (mono_ - (xl)) * w + fb * (yl_ + (yr_ - yl_) * w); \
 		float to_r_ = (xr) * (1.0f - w) + fb * (yr_ + (yl_ - yr_) * w); \
+		to_l_ = tg_sat(to_l_); \
+		to_r_ = tg_sat(to_r_); \
+		if (aged) \
+		{ \
+			if (++hold_count < hold_ticks) \
+			{ \
+				to_l_ = held_l; \
+				to_r_ = held_r; \
+			} \
+			else \
+			{ \
+				hold_count = 0; \
+				to_l_ = held_l = (float)tg_round_int(to_l_ * q_up) * q_down; \
+				to_r_ = held_r = (float)tg_round_int(to_r_ * q_up) * q_down; \
+			} \
+		} \
 		short* wp_ = data + 2u * (pos & (kHalfFrames - 1u)); \
-		wp_[0] = tg_to_short(tg_sat(to_l_)); \
-		wp_[1] = tg_to_short(tg_sat(to_r_)); \
+		wp_[0] = tg_to_short(to_l_); \
+		wp_[1] = tg_to_short(to_r_); \
+		float lev_ = fabsf(mono_); \
+		env += (lev_ - env) * ((env < lev_) ? env_up : env_down); \
+		duck_g = 1.0f / (1.0f + duck * env); \
 		pos++; \
 		filled += (filled < kHalfFrames); \
 		prev_l = cur_l; prev_r = cur_r; \
@@ -174,8 +254,8 @@ static void petalecho_process(void* state, const mp_fx_block* blk)
 	} while (0)
 #define DRV(x) (tg_sat((x) * drive_gain) * drive_norm)
 #define OUT(n, yl, yr) do { \
-		out_l[n] = tg_safe(in_l[n] * dry + (yl) * wet); \
-		out_r[n] = tg_safe(in_r[n] * dry + (yr) * wet); \
+		out_l[n] = tg_safe(in_l[n] * dry + (yl) * wet * duck_g); \
+		out_r[n] = tg_safe(in_r[n] * dry + (yr) * wet * duck_g); \
 		dry += dry_step; \
 		wet += wet_step; \
 	} while (0)
@@ -206,6 +286,10 @@ static void petalecho_process(void* state, const mp_fx_block* blk)
 #undef OUT
 
 	st->tail_peak = peak;
+	st->env = tg_flush(env);
+	st->held_l = held_l;
+	st->held_r = held_r;
+	st->hold_count = hold_count;
 	st->ring.pos = pos;
 	st->ring.filled = filled;
 	st->delay[0] = dl;
@@ -224,7 +308,7 @@ static unsigned petalecho_tail(void* state)
 
 const mp_fx_desc mp_petalecho_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.petalecho", "Petal Echo", MP_VERSION(1, 1, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.petalecho", "Petal Echo", MP_VERSION(1, 2, 0),
 	kParamCount, k_params,
 	kFeedback, kTime,
 	sizeof(petalecho_state), 2u * kHalfFrames * sizeof(short),

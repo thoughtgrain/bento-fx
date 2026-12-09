@@ -9,10 +9,16 @@
 //  and gains ramp so moves don't zipper. A band at 0 dB is skipped. The cut
 //  filters are 12 dB/octave and are off at their extremes (20 Hz, 20 kHz).
 //
+//  1.2: the knobs glide: each block, the band settings move toward the
+//  knobs (about 30 ms; frequencies on an octave scale) and the coefficients
+//  follow, so a fast sweep is smooth instead of stepping. Drive adds a
+//  console channel's soft saturation before the trim: unity for quiet
+//  signals, rounding the peaks as it goes up.
+//
 
 #include "../tg_dsp.h"
 
-enum { kLowGain, kLowFreq, kMidGain, kMidFreq, kMidQ, kHighGain, kHighFreq, kHPF, kLPF, kGain, kParamCount };
+enum { kLowGain, kLowFreq, kMidGain, kMidFreq, kMidQ, kHighGain, kHighFreq, kHPF, kLPF, kGain, kDrive, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -26,7 +32,12 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "hpf",   "HPF",    20.0f,   1000.0f,  20.0f,    mp_unit_hz,   mp_curve_exp },
 	{ "lpf",   "LPF",    1000.0f, 20000.0f, 20000.0f, mp_unit_hz,   mp_curve_exp },
 	{ "gain",  "Gain",   -18.0f,  12.0f,    0.0f,     mp_unit_db,   mp_curve_linear },
+	{ "drive", "Drive",  0.0f,    1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 };
+
+#define kSmoothed	kGain			// Params before Gain are smoothed (Gain ramps on its own)
+// Which of them are frequencies (smoothed on an octave scale)
+static const unsigned char k_is_freq[kSmoothed] = { 0, 1, 0, 1, 1, 0, 1, 1, 1 };
 
 enum { band_low, band_mid, band_high, band_hpf, band_lpf, kBands };
 
@@ -38,6 +49,7 @@ typedef struct
 	unsigned	on[kBands];
 	tg_ramp		gain;
 	unsigned	primed;
+	float		sm[kSmoothed];	// The settings the bands are at (log2 for frequencies and Q)
 } stripeq_state;
 
 
@@ -83,8 +95,26 @@ static void stripeq_process(void* state, const mp_fx_block* blk)
 	const float* p = blk->params;
 	unsigned frames = blk->frames;
 
-	if (!st->primed  ||  blk->params_changed)
-		set_bands(st, p);
+	// Glide the settings toward the knobs (about 30 ms) and recompute while
+	// they move; frequencies and Q glide in octaves
+	float k = 1.0f - expf(-(float)frames / (0.03f * st->sample_rate));
+	unsigned moving = !st->primed;
+	float now[kParamCount];
+	for (unsigned i = 0; i < kSmoothed; i++)
+	{
+		float target = k_is_freq[i] ? tg_log2(p[i]) : p[i];
+		if (!st->primed)
+			st->sm[i] = target;
+		float d = target - st->sm[i];
+		if (fabsf(d) > 1e-4f)
+		{
+			st->sm[i] += (fabsf(d) < 2e-3f) ? d : d * k;
+			moving = 1;
+		}
+		now[i] = k_is_freq[i] ? tg_pow2(st->sm[i]) : st->sm[i];
+	}
+	if (moving)
+		set_bands(st, now);
 	tg_ramp_begin(&st->gain, tg_db(p[kGain]), frames, st->primed);
 	st->primed = 1;
 
@@ -97,18 +127,31 @@ static void stripeq_process(void* state, const mp_fx_block* blk)
 		memcpy(out_r, blk->in_r, frames * sizeof(float));
 	tg_bq_bands(st->f, st->s, st->on, kBands, out_l, out_r, frames);
 	float g = st->gain.value, g_step = st->gain.step;
-	for (unsigned i = 0; i < frames; i++)
+	float drive = p[kDrive];
+	if (0.0f < drive)
 	{
-		out_l[i] = tg_safe(out_l[i] * g);
-		out_r[i] = tg_safe(out_r[i] * g);
-		g += g_step;
+		// Unity for small signals: tg_sat_soft(x d) / d
+		float dg = 1.0f + 2.0f * drive, inv = 1.0f / dg;
+		for (unsigned i = 0; i < frames; i++)
+		{
+			out_l[i] = tg_safe(tg_sat_soft(out_l[i] * dg) * inv * g);
+			out_r[i] = tg_safe(tg_sat_soft(out_r[i] * dg) * inv * g);
+			g += g_step;
+		}
 	}
+	else
+		for (unsigned i = 0; i < frames; i++)
+		{
+			out_l[i] = tg_safe(out_l[i] * g);
+			out_r[i] = tg_safe(out_r[i] * g);
+			g += g_step;
+		}
 	tg_ramp_end(&st->gain, tg_db(p[kGain]));
 }
 
 const mp_fx_desc mp_stripeq_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.stripeq", "Strip EQ", MP_VERSION(1, 1, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.stripeq", "Strip EQ", MP_VERSION(1, 2, 0),
 	kParamCount, k_params,
 	kMidFreq, kMidGain,
 	sizeof(stripeq_state), 0,

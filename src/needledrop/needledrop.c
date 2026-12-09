@@ -1,0 +1,323 @@
+//
+//  needledrop.c
+//  Needle Drop: a record player. Crackle and pops, surface hiss, motor
+//  rumble, the slow pitch wander of a record that isn't quite centered,
+//  and the narrowing tone of a well-played disc.
+//
+//  Copyright (c) 2026 Thoughtgrain
+//
+//  Signal path: a short delay whose length wanders (Wow: once per turn of
+//  the record, 0.56 Hz at 33, 0.75 at 45, 1.3 at 78, with a little faster
+//  flutter on top) -> Wear (a two-pole low-pass closing from 18 kHz toward
+//  3 kHz, and a soft saturator on the mid, both deeper as Wear goes up) -> Width (the
+//  lows below 150 Hz are always mono, as they're cut on a record; Width
+//  sets the stereo above) -> plus the surface: Crackle, Hiss and Rumble.
+//
+//  Crackle: pops land at random times, Density setting how many (about one
+//  a second up to sixty). Each is a sharp step that dies away within a
+//  millisecond, through a high-pass so it ticks rather than thumps; most
+//  are small, a few are big, and each is panned a little differently.
+//  Hiss is white noise, different on each side; Rumble is noise
+//  low-passed below 40 Hz, the same on both (a turntable's motor and
+//  bearing). Speed also sets the character: 78 is narrower and noisier.
+//
+//  The surface noise is part of the sound, so while any of it is up the
+//  effect never sleeps; with it all at zero and no input, it does.
+//
+
+#include "../tg_dsp.h"
+
+#define kLineFrames		2048u		// 42 ms of stereo, interleaved 16-bit
+#define kSub			16u			// Frames between Wow updates
+
+enum { kCrackle, kDensity, kHiss, kRumble, kWow, kWear, kWidth, kSpeed, kMix, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+
+static const mp_param_desc k_params[kParamCount] =
+{
+	{ "crack",  "Crackle", 0.0f, 1.0f, 0.4f, mp_unit_percent, mp_curve_linear },
+	{ "dens",   "Density", 0.0f, 1.0f, 0.4f, mp_unit_percent, mp_curve_linear },
+	{ "hiss",   "Hiss",    0.0f, 1.0f, 0.2f, mp_unit_percent, mp_curve_linear },
+	{ "rumble", "Rumble",  0.0f, 1.0f, 0.15f, mp_unit_percent, mp_curve_linear },
+	{ "wow",    "Wow",     0.0f, 1.0f, 0.2f, mp_unit_percent, mp_curve_linear },
+	{ "wear",   "Wear",    0.0f, 1.0f, 0.3f, mp_unit_percent, mp_curve_linear },
+	{ "width",  "Width",   0.0f, 1.0f, 0.8f, mp_unit_percent, mp_curve_linear },
+	{ "speed",  "Speed",   0.0f, 2.0f, 0.0f, mp_unit_choice,  mp_curve_linear },
+	{ "mix",    "Mix",     0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
+	TG_MOD_PARAMS(8),
+};
+
+// The mod LFO's destinations (Dest 1, 2, ...): Wear, Crackle, Density, Hiss, Rumble, Wow, Width, Mix
+static const unsigned char k_mod_to[] = { 5, 0, 1, 2, 3, 4, 6, 8 };
+static const char* const k_mod_names[] = { "Off", "Wear", "Crackle", "Density", "Hiss", "Rumble", "Wow", "Width", "Mix" };
+
+static const char* const k_speed_names[] = { "33", "45", "78" };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, k_speed_names, 0, TG_MOD_CHOICES(k_mod_names) };
+
+// Per speed: turns per second (the wow rate), the top end's ceiling, and
+// how much more surface noise
+static const float k_turns[3] = { 0.5556f, 0.75f, 1.3f };
+static const float k_ceiling[3] = { 1.0f, 1.0f, 0.55f };
+static const float k_surface[3] = { 1.0f, 1.0f, 1.8f };
+
+typedef struct
+{
+	short*		ring;			// Interleaved stereo
+	float		sample_rate;
+	unsigned	pos, filled;
+	float		turn, flutter;	// Wow and flutter phases, 0..1
+	float		delay;			// The wandering delay now, frames
+	float		lp1[2], lp2[2];	// Wear's two-pole low-pass
+	float		side_hp;		// The side's high-pass (mono lows)
+	float		rum1, rum2;		// Rumble's low-passes
+	float		pop, pop_l, pop_r;	// The pop now, and its pan
+	float		pop_decay;
+	float		pop_hp[2];
+	unsigned	pop_left;		// Frames the current pop still sounds
+	float		to_pop;			// Frames until the next one
+	float		rum_now, nr;	// Rumble now (made every 16 frames); the last noise
+	unsigned	seed;
+	tg_ramp		mix;
+	unsigned	primed;
+	unsigned	quiet, hold;
+	tg_mod		mod;			// The mod LFO
+} needledrop_state;
+
+
+static void needledrop_reset(void* state)
+{
+	needledrop_state* st = (needledrop_state*)state;
+	short* ring = st->ring;
+	float sr = st->sample_rate;
+	unsigned hold = st->hold;
+	memset(st, 0, sizeof(*st));
+	st->ring = ring;
+	st->sample_rate = sr;
+	st->hold = hold;
+	st->seed = 0x9E3779B9u;
+	st->delay = 2.0f;
+	st->pop_l = st->pop_r = 1.0f;
+}
+
+static void needledrop_init(void* state, const mp_init_info* info)
+{
+	needledrop_state* st = (needledrop_state*)state;
+	st->ring = (short*)info->buffer;
+	st->sample_rate = info->sample_rate;
+	st->hold = tg_hold_blocks(0.05f, info->sample_rate);
+	needledrop_reset(state);
+}
+
+static inline float rnd01(unsigned* seed)
+{
+	return 0.5f + 0.5f * tg_noise(seed);
+}
+
+static void needledrop_process(void* state, const mp_fx_block* blk)
+{
+	needledrop_state* st = (needledrop_state*)state;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	unsigned frames = blk->frames;
+	float sr = st->sample_rate;
+	const float* in_l = blk->in_l;
+	const float* in_r = blk->in_r;
+	float* out_l = blk->out_l;
+	float* out_r = blk->out_r;
+
+	// Asleep: no surface noise to make, no input, nothing left in the line
+	unsigned surface = (0.0f < p[kCrackle]  ||  0.0f < p[kHiss]  ||  0.0f < p[kRumble]);
+	if (!surface  &&  tg_idle(&st->quiet, st->hold, fabsf(st->lp2[0]) + fabsf(st->lp2[1]) + fabsf(st->pop), blk))
+	{
+		memcpy(out_l, in_l, frames * sizeof(float));
+		memcpy(out_r, in_r, frames * sizeof(float));
+		st->mix.value = p[kMix];
+		st->filled = 0;
+		return;
+	}
+
+	unsigned speed = tg_choice(p[kSpeed]);
+	if (2u < speed)
+		speed = 2u;
+
+	// Wear: the low-pass (18 kHz down to 4 kHz, lower still at 78) and a
+	// saturator, unity for quiet signals
+	float wear = p[kWear];
+	float lp_hz = 18000.0f * tg_exp2(-2.58f * wear) * k_ceiling[speed];		// 18 kHz .. 3 kHz
+	float lp_coef = tg_onepole_coef(lp_hz * 1.25f, sr);		// Two poles, each a bit above, meet near lp_hz
+	unsigned saturate = (0.0f < wear);
+	float drive = 1.0f + 1.5f * wear, inv_drive = 1.0f / drive;
+
+	// Width: the side, high-passed at 150 Hz, times Width
+	float side_coef = tg_onepole_coef(150.0f, sr);
+	float width = p[kWidth];
+
+	// The surface
+	float noise_gain = k_surface[speed];
+	float hiss = 0.018f * p[kHiss] * p[kHiss] * noise_gain;		// Up to about -40 dB RMS
+	float rumble = 0.13f * p[kRumble] * noise_gain;
+	float rum_coef16 = tg_onepole_coef(25.0f, sr / (float)kSub) * 4.0f;	// (x4: the noise is sampled sparsely, so it's quieter)
+	rum_coef16 = fminf(rum_coef16, 0.9f);
+	float crackle = 0.35f * p[kCrackle] * noise_gain;
+	float density = p[kDensity];
+	float pop_gap = sr / (1.0f + 59.0f * density * density);		// Mean frames between pops
+	float pop_hp_coef = tg_onepole_coef(1200.0f, sr);
+
+	// Mix, ramped
+	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
+	st->primed = 1;
+	float mix = st->mix.value, mix_step = st->mix.step;
+
+	// Wow: up to 1.5 ms of swing once a turn, flutter (6.5 Hz) a tenth of
+	// that; the delay is worked out every 16 frames and stepped in between
+	float swing = p[kWow] * 0.0015f * sr;
+	float turn_inc = k_turns[speed] * (float)kSub / sr, flutter_inc = 6.5f * (float)kSub / sr;
+
+	// Locals, so they stay in registers
+	short* const ring = st->ring;
+	unsigned pos = st->pos, filled = st->filled;
+	float d = st->delay;
+	float lp1_l = st->lp1[0], lp1_r = st->lp1[1], lp2_l = st->lp2[0], lp2_r = st->lp2[1];
+	float side_hp = st->side_hp;
+	float rum1 = st->rum1, rum2 = st->rum2;
+	float pop = st->pop, pop_l = st->pop_l, pop_r = st->pop_r, pop_decay = st->pop_decay;
+	float ph_l = st->pop_hp[0], ph_r = st->pop_hp[1];
+	unsigned seed = st->seed;
+	unsigned pop_left = st->pop_left;
+	float to_pop = st->to_pop, nr_last = st->nr;
+	float rum_now = st->rum_now;
+	const float s16 = 1.0f / 32767.0f;
+
+	for (unsigned i0 = 0; i0 < frames; i0 += kSub)
+	{
+		unsigned n = (frames - i0 < kSub) ? frames - i0 : kSub;
+		st->turn = tg_wrap(st->turn + turn_inc * (float)n / (float)kSub);
+		st->flutter = tg_wrap(st->flutter + flutter_inc * (float)n / (float)kSub);
+		float target = 2.0f + swing * (1.0f + tg_sin1(st->turn) + 0.1f * tg_sin1(st->flutter));
+		float d_step = (target - d) / (float)n;
+
+		// Rumble lives below 40 Hz: made once per 16 frames (from a fresh
+		// noise, through two poles set for that rate) and stepped in between
+		float rn = tg_noise(&seed);
+		rum1 += (rn - rum1) * rum_coef16;
+		rum2 += (rum1 - rum2) * rum_coef16;
+		float rum_step = (rumble * rum2 - rum_now) / (float)n;
+		unsigned checked = (filled < kLineFrames);
+
+		for (unsigned i = i0; i < i0 + n; i++)
+		{
+			float xl = in_l[i], xr = in_r[i];
+			short* w = ring + 2u * (pos & (kLineFrames - 1u));
+			w[0] = tg_to_short(xl);
+			w[1] = tg_to_short(xr);
+			if (checked)
+				filled++;
+
+			// Wow: read the wandering delay (silent until written)
+			unsigned di = (unsigned)d;
+			float fr = d - (float)di;
+			float yl = 0.0f, yr = 0.0f;
+			if (!checked  ||  di + 1u < filled)
+			{
+				const short* a = ring + 2u * ((pos - di) & (kLineFrames - 1u));
+				const short* b = ring + 2u * ((pos - di - 1u) & (kLineFrames - 1u));
+				float a0 = (float)a[0], a1 = (float)a[1];
+				yl = (a0 + ((float)b[0] - a0) * fr) * s16;
+				yr = (a1 + ((float)b[1] - a1) * fr) * s16;
+			}
+			d += d_step;
+
+			// Wear
+			lp1_l += (yl - lp1_l) * lp_coef;
+			lp1_r += (yr - lp1_r) * lp_coef;
+			lp2_l += (lp1_l - lp2_l) * lp_coef;
+			lp2_r += (lp1_r - lp2_r) * lp_coef;
+			// Width, with mono lows; Wear's saturation on the mid (where a
+			// groove's distortion lives)
+			float mid = 0.5f * (lp2_l + lp2_r), side = 0.5f * (lp2_l - lp2_r);
+			if (saturate)
+				mid = tg_sat_soft(mid * drive) * inv_drive;
+			side_hp += (side - side_hp) * side_coef;
+			side = (side - side_hp) * width;
+			yl = mid + side;
+			yr = mid - side;
+
+			// The surface. Pops: the gap to the next is drawn when one starts
+			// (an exponential spread, as random events have), so a frame only
+			// counts down; a pop sounds for 64 frames, then is skipped.
+			to_pop -= 1.0f;
+			if (to_pop <= 0.0f)
+			{
+				to_pop += -pop_gap * logf(fmaxf(rnd01(&seed), 1e-6f));
+				if (0.0f < crackle)
+				{
+					float size = rnd01(&seed);
+					pop = crackle * size * size * ((tg_noise(&seed) < 0.0f) ? -1.0f : 1.0f);
+					float pan = 0.3f * tg_noise(&seed);
+					pop_l = 1.0f - pan;
+					pop_r = 1.0f + pan;
+					pop_decay = 0.85f + 0.12f * rnd01(&seed);	// Gone within 0.1 .. 1 ms
+					pop_left = 64u;
+				}
+			}
+			if (pop_left)
+			{
+				float cl = pop * pop_l, cr = pop * pop_r;
+				pop *= pop_decay;
+				ph_l += (cl - ph_l) * pop_hp_coef;
+				ph_r += (cr - ph_r) * pop_hp_coef;
+				yl += cl - ph_l;
+				yr += cr - ph_r;
+				if (--pop_left == 0u)
+					pop = ph_l = ph_r = 0.0f;
+			}
+			// Hiss: one white noise a frame; the right gets the left's last
+			// (white noise a frame apart is unrelated)
+			float nl = tg_noise(&seed), nr = nr_last;
+			nr_last = nl;
+			yl += hiss * nl + rum_now;
+			yr += hiss * nr + rum_now;
+			rum_now += rum_step;
+
+			out_l[i] = tg_safe(xl + (yl - xl) * mix);
+			out_r[i] = tg_safe(xr + (yr - xr) * mix);
+			mix += mix_step;
+			pos++;
+		}
+	}
+
+	tg_ramp_end(&st->mix, p[kMix]);
+	st->pos = pos;
+	st->filled = filled;
+	st->delay = d;
+	st->lp1[0] = tg_flush(lp1_l);
+	st->lp1[1] = tg_flush(lp1_r);
+	st->lp2[0] = tg_flush(lp2_l);
+	st->lp2[1] = tg_flush(lp2_r);
+	st->side_hp = tg_flush(side_hp);
+	st->rum1 = tg_flush(rum1);
+	st->rum2 = tg_flush(rum2);
+	st->pop = tg_flush(pop);
+	st->pop_l = pop_l;
+	st->pop_r = pop_r;
+	st->pop_decay = pop_decay;
+	st->pop_hp[0] = tg_flush(ph_l);
+	st->pop_hp[1] = tg_flush(ph_r);
+	st->seed = seed;
+	st->pop_left = pop_left;
+	st->to_pop = to_pop;
+	st->nr = nr_last;
+	st->rum_now = rum_now;
+}
+
+const mp_fx_desc mp_needledrop_desc =
+{
+	MP_ABI_VERSION, "com.thoughtgrain.needledrop", "Needle Drop", MP_VERSION(1, 2, 0),
+	kParamCount, k_params,
+	kWear, kCrackle,
+	sizeof(needledrop_state), 2u * kLineFrames * sizeof(short),
+	needledrop_init, needledrop_reset, needledrop_process, 0,
+	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
+	k_choices, "Thoughtgrain", MP_CATEGORY_MULTI,
+};
+
+MP_FX_ENTRY(mp_needledrop_desc);

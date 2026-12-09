@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""fx.py: measure the bento-fx plugins.
+
+    python tools/fx.py test    [names]          SDK test + build, no warnings allowed
+    python tools/fx.py bench   [names]          instructions per block on an emulated Cortex-M7
+    python tools/fx.py bench --lfo [names]    the same, with the mod LFO on each destination in turn
+    python tools/fx.py compare REF [names]      how the sound changed since git ref REF (SNR, level)
+
+Names default to every plugin in src/. Set BENTO_SDK to the SDK folder (the
+one holding tools/mpsdk.py and include/).
+
+bench needs arm-none-eabi-gcc (with newlib) and qemu-system-arm. It builds
+each plugin with the SDK's flags, runs 400 blocks of noise on QEMU's MPS2-AN500
+board (a Cortex-M7) with -icount, and counts instructions per 128-frame block,
+at the defaults and at the busy settings in tools/busy.txt. That's a floor on
+the real cost: cache misses on a busy bento add cycles. Anything over the cap
+(35% of the 64,000-cycle budget, --cap to change) is flagged.
+
+compare renders a synthesized drum-and-pad loop through this tree's source and
+REF's, at defaults and busy settings, and prints the SNR between them (99 =
+identical) and the level change.
+"""
+
+import os, re, subprocess, sys, tempfile, shutil
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS = os.path.join(ROOT, "tools")
+SDK = os.environ.get("BENTO_SDK", "")
+BUDGET = 64000.0
+ARM = ["-mcpu=cortex-m7", "-mthumb", "-mfpu=fpv5-d16", "-mfloat-abi=hard"]
+
+
+def names_from(args, src=os.path.join(ROOT, "src")):
+    return args or sorted(d for d in os.listdir(src) if os.path.isdir(os.path.join(src, d)))
+
+
+def busy_sets():
+    sets = {}
+    for line in open(os.path.join(TOOLS, "busy.txt")):
+        line = line.strip()
+        if line and not line.startswith("#"):
+            name, rest = line.split(" ", 1)
+            sets[name] = re.findall(r"(\w+)=([-0-9.]+)", rest)
+    return sets
+
+
+def need_sdk():
+    if not os.path.isfile(os.path.join(SDK, "tools", "mpsdk.py")):
+        sys.exit("Set BENTO_SDK to the plugin SDK folder (the one with tools/mpsdk.py).")
+
+
+def cmd_test(names):
+    need_sdk()
+    bad = 0
+    for n in names:
+        src = os.path.join(ROOT, "src", n)
+        t = subprocess.run([sys.executable, "-I", os.path.join(SDK, "tools", "mpsdk.py"), "test", src], capture_output=True, text=True)
+        b = subprocess.run([sys.executable, "-I", os.path.join(SDK, "tools", "mpsdk.py"), "build", src, "--out", tempfile.mkdtemp()], capture_output=True, text=True)
+        out = t.stdout + t.stderr + b.stdout + b.stderr
+        ok = "OK: 0 failure" in out and "Built" in out and not re.search(r"warning|error", out, re.I)
+        size = re.search(r"about (\d+) bytes loaded", out)
+        print(f"{'ok  ' if ok else 'FAIL'} {n:14s} {int(size.group(1)) / 1024:4.1f} KB loaded" if size else f"FAIL {n}")
+        if not ok:
+            bad += 1
+            print("\n".join(l for l in out.splitlines() if re.search(r"FAIL|warning|error|refus", l, re.I))[:2000])
+    return bad
+
+
+def qemu_count(src_dir, n, sets):
+    elf = os.path.join(tempfile.gettempdir(), f"fxbench_{n}.elf")
+    defs = [f'-DPLUGIN="{src_dir}/{n}/{n}.c"', f"-DDESC=mp_{n}_desc"]
+    if sets:
+        defs.append("-DSETS=" + ",".join(f'{{"{k}",{float(v)}f}}' for k, v in sets))
+    subprocess.run(["arm-none-eabi-gcc", *ARM, "-O2", "-std=gnu99", "-ffunction-sections", "-fdata-sections", "-w",
+                    "-I", os.path.join(SDK, "include"), *defs,
+                    os.path.join(TOOLS, "bench.c"), os.path.join(TOOLS, "startup.c"), "-T", os.path.join(TOOLS, "link.ld"),
+                    "--specs=rdimon.specs", "-nostartfiles", "-Wl,--gc-sections", "-lc", "-lm", "-lrdimon", "-lc", "-o", elf], check=True)
+    out = subprocess.run(["qemu-system-arm", "-M", "mps2-an500", "-nographic", "-semihosting", "-icount", "shift=0", "-kernel", elf],
+                         capture_output=True, text=True, timeout=300).stdout.strip().splitlines()
+    return int(out[-1].split()[-1])
+
+
+def mod_dests(n):
+    m = re.search(r"k_mod_names\[\] = \{([^}]*)\}", open(os.path.join(ROOT, "src", n, n + ".c")).read())
+    return [x.strip().strip('"') for x in m.group(1).split(",")][1:] if m else []
+
+
+def cmd_bench(names, cap, lfo=False):
+    need_sdk()
+    sets = busy_sets()
+    over = 0
+    print(f"{'effect':14s} {'default':>8s} {'busy':>8s}" + ("  busy+LFO (worst dest)" if lfo else "") + f"   worst  (cap {cap:.0f}%)")
+    for n in names:
+        d = qemu_count(os.path.join(ROOT, "src"), n, None)
+        b = qemu_count(os.path.join(ROOT, "src"), n, sets.get(n))
+        extra = ""
+        worst_count = max(d, b)
+        if lfo and mod_dests(n):
+            # The LFO at full depth and 10 Hz on each destination, over the busy settings
+            runs = []
+            for k, name in enumerate(mod_dests(n), 1):
+                base = [(key, v) for key, v in sets.get(n, []) if key not in ("mdest", "mdepth", "mrate")]
+                runs.append((qemu_count(os.path.join(ROOT, "src"), n, base + [("mdest", str(k)), ("mdepth", "1"), ("mrate", "10")]), name))
+            c, name = max(runs)
+            extra = f"  {c:8d} ({name})"
+            worst_count = max(worst_count, c)
+        worst = 100.0 * worst_count / BUDGET
+        flag = "  OVER" if cap < worst else ""
+        over += bool(flag)
+        print(f"{n:14s} {d:8d} {b:8d}{extra:24s}   {worst:4.1f}%{flag}")
+    return over
+
+
+def test_signal(path):
+    import numpy as np
+    sr = 48000
+    t = np.arange(sr * 4) / sr
+    rng = np.random.default_rng(3)
+    x = np.zeros(len(t))
+    beat = sr // 2
+    for k in range(0, len(t), beat):			# Kicks, hats and a pad
+        m = min(len(t) - k, sr // 3)
+        tt = np.arange(m) / sr
+        x[k:k + m] += 0.8 * np.sin(2 * np.pi * (45 + 110 * np.exp(-tt * 28)) * tt) * np.exp(-tt * 7.5)
+        h = k + beat // 2
+        if h < len(t):
+            m = min(len(t) - h, sr // 20)
+            x[h:h + m] += 0.15 * rng.standard_normal(m) * np.exp(-np.arange(m) / sr * 45)
+    for f in (220.0, 261.63, 329.63):
+        x += 0.05 * (2 * ((t * f) % 1.0) - 1)
+    np.stack([x, 0.9 * x], 1).astype(np.float32).tofile(path)
+
+
+def render(src_dir, n, args, inp, out):
+    exe = os.path.join(tempfile.gettempdir(), f"fxrender_{abs(hash(src_dir))}_{n}")
+    subprocess.run(["cc", "-O2", "-w", "-I", os.path.join(SDK, "include"), f'-DPLUGIN="{src_dir}/{n}/{n}.c"',
+                    f"-DDESC=mp_{n}_desc", os.path.join(TOOLS, "render.c"), "-lm", "-o", exe], check=True)
+    subprocess.run([exe, inp, out, *args], check=True)
+
+
+def cmd_compare(ref, names):
+    import numpy as np
+    need_sdk()
+    tmp = tempfile.mkdtemp()
+    subprocess.run(f"git -C '{ROOT}' archive {ref} src | tar -x -C '{tmp}'", shell=True, check=True)
+    inp = os.path.join(tmp, "in.raw")
+    test_signal(inp)
+    sets = busy_sets()
+    for n in names:
+        if not os.path.isdir(os.path.join(tmp, "src", n)):
+            print(f"{n:14s} new since {ref}")
+            continue
+        res = []
+        for args in ([], [f"{k}={v}" for k, v in sets.get(n, [])]):
+            ys = []
+            for src in (os.path.join(tmp, "src"), os.path.join(ROOT, "src")):
+                o = os.path.join(tmp, "out.raw")
+                try:
+                    render(src, n, args, inp, o)
+                    ys.append(np.fromfile(o, np.float32))
+                except subprocess.CalledProcessError:
+                    ys.append(None)
+            if ys[0] is None or ys[1] is None:
+                res.append("(controls differ)")
+                continue
+            err = np.sum((ys[1] - ys[0]) ** 2)
+            snr = 99.0 if err == 0 else 10 * np.log10(np.sum(ys[0] ** 2) / err)
+            lvl = 10 * np.log10((np.mean(ys[1] ** 2) + 1e-20) / (np.mean(ys[0] ** 2) + 1e-20))
+            res.append(f"SNR {snr:5.1f} dB, level {lvl:+4.1f} dB" + ("" if np.all(np.isfinite(ys[1])) else " NOT FINITE"))
+        print(f"{n:14s} default: {res[0]:28s} busy: {res[1]}")
+    shutil.rmtree(tmp)
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    cap = 35.0
+    if "--cap" in a:
+        i = a.index("--cap")
+        cap = float(a[i + 1])
+        del a[i:i + 2]
+    if not a or a[0] not in ("test", "bench", "compare"):
+        sys.exit(__doc__)
+    if a[0] == "test":
+        sys.exit(cmd_test(names_from(a[1:])))
+    if a[0] == "bench":
+        lfo = "--lfo" in a
+        if lfo:
+            a.remove("--lfo")
+        sys.exit(cmd_bench(names_from(a[1:]), cap, lfo))
+    if len(a) < 2:
+        sys.exit("compare needs a git ref, such as main")
+    cmd_compare(a[1], names_from(a[2:]))

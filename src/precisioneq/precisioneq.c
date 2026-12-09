@@ -43,6 +43,10 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "out",   "Output", -18.0f,  12.0f,    0.0f,     mp_unit_db,     mp_curve_linear },
 };
 
+// How each param glides: 0 not at all (the types, and Output, which ramps
+// on its own), 1 linearly (gains), 2 on an octave scale (frequencies, Q)
+static const unsigned char k_glide[kParamCount] = { 0, 2, 1, 2,  2, 1, 2,  2, 1, 2,  0, 2, 1, 2,  0 };
+
 static const char* const k_low_types[] = { "Bell", "Low Shelf", "High-pass" };
 static const char* const k_high_types[] = { "Bell", "High Shelf", "Low-pass" };
 static const char* const* const k_choices[kParamCount] =
@@ -58,6 +62,7 @@ typedef struct
 	unsigned	on[kBands];
 	tg_ramp		out;
 	unsigned	primed;
+	float		sm[kParamCount];	// The settings the bands are at (log2 for frequencies and Q)
 } precisioneq_state;
 
 
@@ -105,8 +110,33 @@ static void precisioneq_process(void* state, const mp_fx_block* blk)
 	const float* p = blk->params;
 	unsigned frames = blk->frames;
 
-	if (!st->primed  ||  blk->params_changed)
-		set_bands(st, p);
+	// Glide the settings toward the knobs (about 30 ms) and recompute while
+	// they move, so a fast sweep is smooth instead of stepping
+	float k = 1.0f - expf(-(float)frames / (0.03f * st->sample_rate));
+	unsigned moving = !st->primed;
+	float now[kParamCount];
+	for (unsigned i = 0; i < kParamCount; i++)
+	{
+		if (k_glide[i] == 0u)
+		{
+			if (st->primed  &&  p[i] != st->sm[i])
+				moving = 1;
+			now[i] = st->sm[i] = p[i];
+			continue;
+		}
+		float target = (k_glide[i] == 2u) ? tg_log2(p[i]) : p[i];
+		if (!st->primed)
+			st->sm[i] = target;
+		float d = target - st->sm[i];
+		if (fabsf(d) > 1e-4f)
+		{
+			st->sm[i] += (fabsf(d) < 2e-3f) ? d : d * k;
+			moving = 1;
+		}
+		now[i] = (k_glide[i] == 2u) ? tg_pow2(st->sm[i]) : st->sm[i];
+	}
+	if (moving)
+		set_bands(st, now);
 	tg_ramp_begin(&st->out, tg_db(p[kOutput]), frames, st->primed);
 	st->primed = 1;
 
@@ -130,7 +160,7 @@ static void precisioneq_process(void* state, const mp_fx_block* blk)
 
 const mp_fx_desc mp_precisioneq_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.precisioneq", "Precision EQ", MP_VERSION(1, 1, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.precisioneq", "Precision EQ", MP_VERSION(1, 2, 0),
 	kParamCount, k_params,
 	kFreq2, kGain2,
 	sizeof(precisioneq_state), 0,

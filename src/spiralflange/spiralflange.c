@@ -11,6 +11,14 @@
 //  Speed 0 holds the comb still; positive sweeps up, negative down. Tune
 //  lowers the whole delay range, from flanging to combs to short echoes.
 //
+//  1.2: Sync sets the sweep from the song (a sweep per 4 bars down to per
+//  1/16; Speed's sign still picks up or down, and Speed 0 still holds).
+//  Thru-0 is through-zero flanging: the dry signal is delayed to the middle
+//  of the sweep, the taps sweep from below it to above it, and they're
+//  inverted, so each one passes through the dry's own delay and the comb
+//  collapses into the deep null of two tape machines flanged by hand. With
+//  no input and the feedback died away, it sleeps.
+//
 
 #include "../tg_dsp.h"
 
@@ -18,7 +26,7 @@
 #define kTaps			3
 #define kSub			16u			// Frames between tap updates
 
-enum { kSpeed, kDepth, kTune, kFeedback, kLPF, kParamCount };
+enum { kSpeed, kDepth, kTune, kFeedback, kLPF, kSync, kThru, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -27,7 +35,17 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "tune",  "Tune",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "fdbk",  "Fdbk",  -0.9f,  0.9f,     0.5f,    mp_unit_percent, mp_curve_linear },
 	{ "lpf",   "LPF",   500.0f, 20000.0f, 8000.0f, mp_unit_hz,      mp_curve_exp },
+	{ "sync",  "Sync",  0.0f,   7.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
+	{ "thru",  "Thru-0", 0.0f,  1.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
+	TG_MOD_PARAMS(5),
 };
+
+// The mod LFO's destinations (Dest 1, 2, ...): Tune, Fdbk, Depth, Speed, LPF
+static const unsigned char k_mod_to[] = { 2, 3, 1, 0, 4 };
+static const char* const k_mod_names[] = { "Off", "Tune", "Fdbk", "Depth", "Speed", "LPF" };
+
+static const char* const k_off_on[] = { "Off", "On" };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, k_tg_sync_names, k_off_on, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -39,6 +57,8 @@ typedef struct
 	float		lp[2];
 	tg_ramp		depth;
 	unsigned	primed;
+	unsigned	quiet, hold;
+	tg_mod		mod;			// The mod LFO
 } spiralflange_state;
 
 
@@ -57,6 +77,7 @@ static void spiralflange_init(void* state, const mp_init_info* info)
 	spiralflange_state* st = (spiralflange_state*)state;
 	st->ring = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;
+	st->hold = tg_hold_blocks(0.1f, info->sample_rate);
 	spiralflange_reset(state);
 }
 
@@ -75,16 +96,50 @@ static inline void read2(const short* ring, unsigned pos, float d, float* l, flo
 static void spiralflange_process(void* state, const mp_fx_block* blk)
 {
 	spiralflange_state* st = (spiralflange_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
-	// Sweep rate: a curve, so small Speed values are slow and fine
+	// Asleep: no input, and the feedback has died away
+	if (tg_idle(&st->quiet, st->hold, fabsf(st->lp[0]) + fabsf(st->lp[1]), blk))
+	{
+		memcpy(blk->out_l, blk->in_l, frames * sizeof(float));
+		memcpy(blk->out_r, blk->in_r, frames * sizeof(float));
+		st->depth.value = p[kDepth];
+		st->filled = 0;
+		return;
+	}
+
+	// Sweep rate: a curve, so small Speed values are slow and fine; or
+	// synced, a sweep per note value, on the song's position while it plays
 	float s = p[kSpeed];
 	float rate = s * fabsf(s) * 0.5f;			// Sweeps per second, +-0.5
 	float inc = -rate / st->sample_rate;		// Delay falls as pitch "rises"
+	unsigned sync = tg_choice(p[kSync]);
+	if (TG_SYNC_COUNT <= sync)
+		sync = TG_SYNC_COUNT - 1u;
+	if (sync  &&  s != 0.0f)
+	{
+		float steps = k_tg_sync_steps[sync];
+		inc = ((0.0f < s) ? -1.0f : 1.0f) / (steps * tg_step_frames(blk->transport, st->sample_rate));
+		if (blk->transport->playing)
+		{
+			float ph = tg_sync_phase(blk->transport, steps);
+			st->phase = (0.0f < s) ? tg_wrap(1.0f - ph) : ph;
+		}
+	}
 
-	// Delay range: one octave of comb movement, lowered by Tune
+	// Delay range: one octave of comb movement, lowered by Tune. Thru-0
+	// centers it on the dry's delay instead (half an octave either side).
+	unsigned thru = tg_choice(p[kThru]);
 	float base = 0.0004f * st->sample_rate * tg_exp2(6.0f * p[kTune]);	// 0.4 ms .. 26 ms
+	float dry_d = base;
+	if (thru)
+	{
+		base *= 0.70710678f;
+		dry_d = fmaxf(dry_d, 3.0f);
+	}
+	float wet_sign = thru ? -1.0f : 1.0f;
 	float lp_coef = tg_onepole_coef(p[kLPF], st->sample_rate);
 	float fbk = p[kFeedback];
 
@@ -104,53 +159,95 @@ static void spiralflange_process(void* state, const mp_fx_block* blk)
 	const float* in_r = blk->in_r;
 	float* out_l = blk->out_l;
 	float* out_r = blk->out_r;
-	const float scale = 1.0f / 32767.0f;
 
 	// The taps move so slowly (at most half an octave a second) that their
-	// delays and fades are worked out once every 16 frames
+	// delays and fades are worked out once every 16 frames. Thru-0 uses two
+	// taps half a cycle apart (two Hann windows that far apart also sum to
+	// exactly 1), which pays for reading the delayed dry.
+	unsigned taps = thru ? 2u : kTaps;
+	float sdepth = wet_sign * depth, sdepth_step = wet_sign * depth_step;	// Depth, with Thru-0's inversion in
+	float spacing = 1.0f / (float)taps;
+	float wnorm = (2.0f / (float)taps) * 32767.0f;		// Window weights in Q15
+	const float q30 = 1.0f / (32767.0f * 32767.0f);		// Q15 samples times Q15 weights, back to float
 	for (unsigned i0 = 0; i0 < frames; i0 += kSub)
 	{
 		unsigned n = (frames - i0 < kSub) ? frames - i0 : kSub;
-		float d[kTaps], w[kTaps];
-		for (unsigned t = 0; t < kTaps; t++)
+		// Each tap, fixed for the span: whole delay di and two Q15 weights
+		// (window times 1 - frac, and times frac) for the frames either side
+		unsigned di[kTaps] = { 2u, 2u, 2u };
+		int wa[kTaps] = { 0, 0, 0 }, wb[kTaps] = { 0, 0, 0 };
+		for (unsigned t = 0; t < taps; t++)
 		{
-			float ph = tg_wrap(st->phase + (float)t / (float)kTaps);
-			d[t] = base * tg_pow2(ph);						// base .. 2 x base
-			float sw = tg_sin1(0.5f * ph);					// sin(pi ph): 0 at both ends
-			w[t] = sw * sw * (2.0f / (float)kTaps) * scale;	// Hann (the three sum to 1), and short to float
+			float ph = tg_wrap(st->phase + (float)t * spacing);
+			float d = base * tg_pow2(ph);						// base .. 2 x base
+			float sw = tg_sin1(0.5f * ph);						// sin(pi ph): 0 at both ends
+			float w = sw * sw * wnorm;							// Hann (they sum to 1), in Q15
+			di[t] = (unsigned)d;
 			// Until the ring has filled once, a tap reaching past what's written is silent
-			if (st->filled < (unsigned)d[t] + 2u)
-				w[t] = 0.0f;
+			if (st->filled < di[t] + 2u)
+				w = 0.0f;
+			float fr = d - (float)di[t];
+			wb[t] = (int)(w * fr + 0.5f);
+			wa[t] = (int)(w + 0.5f) - wb[t];
+		}
+		unsigned ddi = (unsigned)dry_d;
+		float dfr = dry_d - (float)ddi;
+		int dwb = 0, dwa = 0;
+		if (ddi + 2u <= st->filled)
+		{
+			dwb = (int)(32767.0f * dfr + 0.5f);
+			dwa = 32767 - dwb;
 		}
 		st->phase = tg_wrap(st->phase + inc * (float)n);
 		st->filled = (st->filled + n < kLineFrames) ? st->filled + n : kLineFrames;
+		const unsigned* fr32 = (const unsigned*)ring;
+		const unsigned M = kLineFrames - 1u;
 
-		for (unsigned i = i0; i < i0 + n; i++)
-		{
-			float wl, wr, a, b;
-			read2(ring, pos, d[0], &a, &b);
-			wl = w[0] * a;
-			wr = w[0] * b;
-			read2(ring, pos, d[1], &a, &b);
-			wl += w[1] * a;
-			wr += w[1] * b;
-			read2(ring, pos, d[2], &a, &b);
-			wl += w[2] * a;
-			wr += w[2] * b;
-
-			float xl = in_l[i], xr = in_r[i];
-			lp_l += (wl - lp_l) * lp_coef;
-			lp_r += (wr - lp_r) * lp_coef;
-			short* wpt = ring + 2u * (pos & (kLineFrames - 1u));
-			wpt[0] = tg_to_short(tg_sat(xl + fbk * lp_l));
-			wpt[1] = tg_to_short(tg_sat(xr + fbk * lp_r));
-
-			out_l[i] = tg_safe((xl + depth * wl) * norm);
-			out_r[i] = tg_safe((xr + depth * wr) * norm);
-			depth += depth_step;
-			norm += norm_step;
-			pos++;
+#define TAP(acc_l, acc_r, d, a, b) \
+		{ \
+			unsigned u0 = fr32[(pos - (d)) & M], u1 = fr32[(pos - (d) - 1u) & M]; \
+			acc_l = TG_MAC_L(TG_MAC_L(acc_l, u0, a), u1, b); \
+			acc_r = TG_MAC_R(TG_MAC_R(acc_r, u0, a), u1, b); \
 		}
+#define SPAN(THRU) \
+		for (unsigned i = i0; i < i0 + n; i++) \
+		{ \
+			float xl = in_l[i], xr = in_r[i]; \
+			float dl = xl, dr = xr; \
+			if (THRU) \
+			{ \
+				int ql = 0, qr = 0; \
+				TAP(ql, qr, ddi, dwa, dwb) /* The dry, delayed to the middle of the sweep */ \
+				dl = (float)ql * q30; \
+				dr = (float)qr * q30; \
+			} \
+			int al = 0, ar = 0; \
+			TAP(al, ar, di[0], wa[0], wb[0]) \
+			TAP(al, ar, di[1], wa[1], wb[1]) \
+			if (!(THRU)) \
+				TAP(al, ar, di[2], wa[2], wb[2]) \
+			float wl = (float)al * q30, wr = (float)ar * q30; \
+			lp_l += (wl - lp_l) * lp_coef; \
+			lp_r += (wr - lp_r) * lp_coef; \
+			short* wpt = ring + 2u * (pos & M); \
+			wpt[0] = tg_to_short(tg_sat(xl + fbk * lp_l)); \
+			wpt[1] = tg_to_short(tg_sat(xr + fbk * lp_r)); \
+			out_l[i] = tg_safe((dl + sdepth * wl) * norm); \
+			out_r[i] = tg_safe((dr + sdepth * wr) * norm); \
+			sdepth += sdepth_step; \
+			norm += norm_step; \
+			pos++; \
+		}
+		if (thru)
+		{
+			SPAN(1)
+		}
+		else
+		{
+			SPAN(0)
+		}
+#undef TAP
+#undef SPAN
 	}
 	st->pos = pos;
 	st->depth.value = p[kDepth];
@@ -160,13 +257,13 @@ static void spiralflange_process(void* state, const mp_fx_block* blk)
 
 const mp_fx_desc mp_spiralflange_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.spiralflange", "Spiral Flange", MP_VERSION(1, 1, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.spiralflange", "Spiral Flange", MP_VERSION(1, 2, 0),
 	kParamCount, k_params,
 	kSpeed, kFeedback,
 	sizeof(spiralflange_state), 2u * kLineFrames * sizeof(short),
 	spiralflange_init, spiralflange_reset, spiralflange_process, 0,
 	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
-	0, "Thoughtgrain", MP_CATEGORY_MULTI,
+	k_choices, "Thoughtgrain", MP_CATEGORY_MULTI,
 };
 
 MP_FX_ENTRY(mp_spiralflange_desc);

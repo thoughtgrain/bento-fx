@@ -12,13 +12,18 @@
 //  680 ms in an insert's 64 KB). As a Live FX the echoes ring out after you
 //  let go, with feedback capped so they fade.
 //
+//  1.2: Warm biases the saturator (and takes the bias back out), so it
+//  bends one side of the wave more than the other: even harmonics, like a
+//  driven tube stage, building with each repeat. Duck dips the echoes
+//  while you play. With no input and no echoes, the loop sleeps.
+//
 
 #include "../tg_dsp.h"
 
 #define kHalfFrames		16384u
 #define kMaxDelay		(2.0f * (float)kHalfFrames - 64.0f)
 
-enum { kTime, kPingPong, kWidth, kFeedback, kHPF, kLPF, kMix, kParamCount };
+enum { kTime, kPingPong, kWidth, kFeedback, kHPF, kLPF, kMix, kWarm, kDuck, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -29,10 +34,17 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "hpf",   "HPF",   20.0f,  2000.0f,  120.0f,  mp_unit_hz,      mp_curve_exp },
 	{ "lpf",   "LPF",   500.0f, 20000.0f, 6000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "mix",   "Mix",   0.0f,   1.0f,     0.35f,   mp_unit_percent, mp_curve_linear },
+	{ "warm",  "Warm",  0.0f,   1.0f,     0.25f,   mp_unit_percent, mp_curve_linear },
+	{ "duck",  "Duck",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
+	TG_MOD_PARAMS(7),
 };
 
+// The mod LFO's destinations (Dest 1, 2, ...): Fdbk, LPF, HPF, Width, Warm, Duck, Mix
+static const unsigned char k_mod_to[] = { 3, 5, 4, 2, 7, 8, 6 };
+static const char* const k_mod_names[] = { "Off", "Fdbk", "LPF", "HPF", "Width", "Warm", "Duck", "Mix" };
+
 static const char* const k_onoff[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { k_tg_div_names, k_onoff, 0, 0, 0, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { k_tg_div_names, k_onoff, 0, 0, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -47,6 +59,9 @@ typedef struct
 	float			cur_l, cur_r, prev_l, prev_r;	// The echo, at half rate
 	float			mix, width;
 	unsigned		primed;
+	float			env;			// Input level, for Duck
+	unsigned		quiet, hold;
+	tg_mod		mod;			// The mod LFO
 } hotecho_state;
 
 
@@ -55,9 +70,11 @@ static void hotecho_reset(void* state)
 	hotecho_state* st = (hotecho_state*)state;
 	short* data = st->data;
 	float sr = st->sample_rate;
+	unsigned hold = st->hold;
 	memset(st, 0, sizeof(*st));
 	st->data = data;
 	st->sample_rate = sr;
+	st->hold = hold;
 }
 
 static void hotecho_init(void* state, const mp_init_info* info)
@@ -65,6 +82,7 @@ static void hotecho_init(void* state, const mp_init_info* info)
 	hotecho_state* st = (hotecho_state*)state;
 	st->data = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;
+	st->hold = tg_hold_blocks(0.75f, info->sample_rate);	// The longest echo time
 	hotecho_reset(state);
 }
 
@@ -84,7 +102,8 @@ static inline float read_half(const short* data, unsigned pos, unsigned filled, 
 static void hotecho_process(void* state, const mp_fx_block* blk)
 {
 	hotecho_state* st = (hotecho_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	unsigned div = tg_choice(p[kTime]);
@@ -94,6 +113,20 @@ static void hotecho_process(void* state, const mp_fx_block* blk)
 	if (!st->primed)
 		st->delay = target;
 	float glide2 = 2.0f * (1.0f - expf(-1.0f / (0.05f * st->sample_rate)));	// Per pair
+
+	// Asleep: no input and no echoes for longer than the longest echo
+	if (tg_idle(&st->quiet, st->hold, st->tail_peak, blk))
+	{
+		float g = st->primed ? tg_clamp(2.0f - 2.0f * p[kMix], 0.0f, 1.0f) : 1.0f;
+		for (unsigned i = 0; i < frames; i++)
+		{
+			blk->out_l[i] = blk->in_l[i] * g;
+			blk->out_r[i] = blk->in_r[i] * g;
+		}
+		st->mix = p[kMix];
+		st->cur_l = st->cur_r = st->prev_l = st->prev_r = 0.0f;
+		return;
+	}
 
 	unsigned ping = tg_choice(p[kPingPong]);
 	float fb = p[kFeedback];
@@ -105,6 +138,18 @@ static void hotecho_process(void* state, const mp_fx_block* blk)
 	float lp_coef = tg_onepole_coef(fminf(p[kLPF], 0.45f * half_rate), half_rate);
 	float hp_coef = tg_onepole_coef(p[kHPF], half_rate);
 	float feed = blk->engaged ? 0.25f : 0.0f;		// Mono, and the pair's average
+
+	// Warm: a bias of up to 0.35 into the saturator, and its own output taken
+	// back off, so silence stays silence
+	float bias = 0.35f * p[kWarm];
+	float unbias = tg_sat(bias);
+
+	// Duck: an input follower (fast up, 250 ms down); the echoes drop by up
+	// to 18 dB under it
+	float env = st->env;
+	float env_up = tg_onepole_coef(400.0f, half_rate), env_down = tg_onepole_coef(0.64f, half_rate);
+	float duck = 8.0f * p[kDuck] * p[kDuck];
+	float duck_g = 1.0f / (1.0f + duck * env);
 
 	float mix0 = st->primed ? st->mix : p[kMix];
 	float dry = tg_clamp(2.0f - 2.0f * mix0, 0.0f, 1.0f), wet = tg_clamp(2.0f * mix0, 0.0f, 1.0f);
@@ -146,8 +191,11 @@ static void hotecho_process(void* state, const mp_fx_block* blk)
 		} \
 		short* wp_ = data + 2u * (pos & (kHalfFrames - 1u)); \
 		/* Ping pong: the input enters left, each repeat crosses over. Off: one line */ \
-		wp_[0] = tg_to_short(tg_sat(1.2f * ((x) + fb * (ping ? yr_ : yl_))) * 0.8333f); \
-		wp_[1] = ping ? tg_to_short(tg_sat(1.2f * fb * yl_) * 0.8333f) : 0; \
+		wp_[0] = tg_to_short((tg_sat(1.2f * ((x) + fb * (ping ? yr_ : yl_)) + bias) - unbias) * 0.8333f); \
+		wp_[1] = ping ? tg_to_short((tg_sat(1.2f * fb * yl_ + bias) - unbias) * 0.8333f) : 0; \
+		float lev_ = 2.0f * fabsf(x); \
+		env += (lev_ - env) * ((env < lev_) ? env_up : env_down); \
+		duck_g = 1.0f / (1.0f + duck * env); \
 		pos++; \
 		filled += (filled < kHalfFrames); \
 		prev_l = cur_l; prev_r = cur_r; \
@@ -167,8 +215,8 @@ static void hotecho_process(void* state, const mp_fx_block* blk)
 			ol_ = (yl) * tg_clamp(1.0f - width, 0.0f, 1.0f); \
 			or_ = (yl) * tg_clamp(1.0f + width, 0.0f, 1.0f); \
 		} \
-		out_l[n] = tg_safe(in_l[n] * dry + ol_ * wet); \
-		out_r[n] = tg_safe(in_r[n] * dry + or_ * wet); \
+		out_l[n] = tg_safe(in_l[n] * dry + ol_ * wet * duck_g); \
+		out_r[n] = tg_safe(in_r[n] * dry + or_ * wet * duck_g); \
 		dry += dry_step; \
 		wet += wet_step; \
 		width += width_step; \
@@ -198,6 +246,7 @@ static void hotecho_process(void* state, const mp_fx_block* blk)
 #undef OUT
 
 	st->tail_peak = peak;
+	st->env = tg_flush(env);
 	st->pos = pos;
 	st->filled = filled;
 	st->delay = d;
@@ -215,7 +264,7 @@ static unsigned hotecho_tail(void* state)
 
 const mp_fx_desc mp_hotecho_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.hotecho", "Hot Echo", MP_VERSION(1, 1, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.hotecho", "Hot Echo", MP_VERSION(1, 2, 0),
 	kParamCount, k_params,
 	kFeedback, kTime,
 	sizeof(hotecho_state), 2u * kHalfFrames * sizeof(short),

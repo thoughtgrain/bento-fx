@@ -16,12 +16,20 @@
 //  The audio runs 64 frames (1.3 ms) behind the detector, so a gain change
 //  lands on the very start of a hit rather than just after it.
 //
+//  1.2: A.Time and S.Time stretch or shorten the attack and the sustain
+//  stage, from a quarter to four times what Sense sets (1 = as before):
+//  a long A.Time makes the whole front of a snare jump out, a short one
+//  just the click. Clip drives the output (up to 12 dB) into a soft
+//  clipper with its ceiling just under full scale: a little keeps boosted
+//  attacks from spiking, a lot is the round, dense, loud front of a clipped
+//  drum bus.
+//
 
 #include "../tg_dsp.h"
 
 #define kLook	64u			// Look-ahead frames (a power of two)
 
-enum { kAttack, kSustain, kSense, kGate, kBand, kOutput, kMix, kParamCount };
+enum { kAttack, kSustain, kSense, kGate, kBand, kOutput, kMix, kATime, kSTime, kClip, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -32,10 +40,18 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "band",  "Band",    0.0f,   3.0f,  0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "out",   "Output",  -24.0f, 12.0f, 0.0f,   mp_unit_db,      mp_curve_linear },
 	{ "mix",   "Mix",     0.0f,   1.0f,  1.0f,   mp_unit_percent, mp_curve_linear },
+	{ "atime", "A.Time",  0.25f,  4.0f,  1.0f,   mp_unit_none,    mp_curve_exp },	// Times what Sense sets
+	{ "stime", "S.Time",  0.25f,  4.0f,  1.0f,   mp_unit_none,    mp_curve_exp },
+	{ "clip",  "Clip",    0.0f,   1.0f,  0.0f,   mp_unit_percent, mp_curve_linear },
+	TG_MOD_PARAMS(9),
 };
 
+// The mod LFO's destinations (Dest 1, 2, ...): Attack, Sustain, Sense, Gate, A.Time, S.Time, Clip, Output, Mix
+static const unsigned char k_mod_to[] = { 0, 1, 2, 3, 7, 8, 9, 5, 6 };
+static const char* const k_mod_names[] = { "Off", "Attack", "Sustain", "Sense", "Gate", "A.Time", "S.Time", "Clip", "Output", "Mix" };
+
 static const char* const k_band_names[] = { "Full", "Low", "Mid", "High" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_band_names, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_band_names, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -50,6 +66,7 @@ typedef struct
 	unsigned	look_pos;
 	tg_ramp		out, mix;
 	unsigned	primed;
+	tg_mod		mod;			// The mod LFO
 } punchshaper_state;
 
 
@@ -83,7 +100,8 @@ static void punchshaper_init(void* state, const mp_init_info* info)
 static void punchshaper_process(void* state, const mp_fx_block* blk)
 {
 	punchshaper_state* st = (punchshaper_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	unsigned band = tg_choice(p[kBand]);
@@ -95,9 +113,9 @@ static void punchshaper_process(void* state, const mp_fx_block* blk)
 	// Followers: Sense 0 is slow and broad, 1 quick and twitchy
 	float s = p[kSense];
 	float fast_atk = tg_ms_coef(2.0f - 1.5f * s, st->sample_rate);
-	float fast_rel = tg_ms_coef(60.0f - 45.0f * s, st->sample_rate);
+	float fast_rel = tg_ms_coef((60.0f - 45.0f * s) * p[kATime], st->sample_rate);
 	float slow_atk = tg_ms_coef(40.0f - 25.0f * s, st->sample_rate);
-	float slow_rel = tg_ms_coef(250.0f - 150.0f * s, st->sample_rate);
+	float slow_rel = tg_ms_coef((250.0f - 150.0f * s) * p[kSTime], st->sample_rate);
 	float smooth = tg_ms_coef(0.3f, st->sample_rate);
 	float gate = tg_db(p[kGate]);
 	float atk_db = p[kAttack];
@@ -120,6 +138,12 @@ static void punchshaper_process(void* state, const mp_fx_block* blk)
 	float out = st->out.value, out_step = st->out.step;
 	float mix = st->mix.value, mix_step = st->mix.step;
 	unsigned look_pos = st->look_pos;
+
+	// Clip: drive (up to 4x, 12 dB) into a soft clipper whose ceiling sits
+	// just under full scale, the way a drum-bus clipper is used
+	float clip = p[kClip];
+	unsigned clipping = (0.0f < clip);
+	float cdrive = 1.0f + 3.0f * clip;
 
 	for (unsigned i0 = 0; i0 < frames; i0 += 4u)
 	{
@@ -157,8 +181,14 @@ static void punchshaper_process(void* state, const mp_fx_block* blk)
 			look_pos = (look_pos + 1u) & (kLook - 1u);
 
 			float g = gain * out;
-			blk->out_l[i] = tg_safe(d_l + (d_l * g - d_l) * mix);
-			blk->out_r[i] = tg_safe(d_r + (d_r * g - d_r) * mix);
+			float yl = d_l + (d_l * g - d_l) * mix, yr = d_r + (d_r * g - d_r) * mix;
+			if (clipping)
+			{
+				yl = 0.98f * tg_sat_soft(yl * cdrive);
+				yr = 0.98f * tg_sat_soft(yr * cdrive);
+			}
+			blk->out_l[i] = tg_safe(yl);
+			blk->out_r[i] = tg_safe(yr);
 			out += out_step;
 			mix += mix_step;
 		}
@@ -176,7 +206,7 @@ static void punchshaper_process(void* state, const mp_fx_block* blk)
 
 const mp_fx_desc mp_punchshaper_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.punchshaper", "Punch Shaper", MP_VERSION(1, 1, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.punchshaper", "Punch Shaper", MP_VERSION(1, 2, 0),
 	kParamCount, k_params,
 	kAttack, kSustain,
 	sizeof(punchshaper_state), 0,

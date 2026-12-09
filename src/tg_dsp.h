@@ -465,6 +465,17 @@ static inline float tg_svf_lp(tg_svf* s, float x, const tg_svf_coef* c)
 	return v2;
 }
 
+// Notch only: x - k * band (low + high, without building them)
+static inline float tg_svf_notch(tg_svf* s, float x, const tg_svf_coef* c)
+{
+	float v3 = x - s->ic2;
+	float v1 = c->a1 * s->ic1 + c->a2 * v3;
+	float v2 = s->ic2 + c->a2 * s->ic1 + c->a3 * v3;
+	s->ic1 = 2.0f * v1 - s->ic1;
+	s->ic2 = 2.0f * v2 - s->ic2;
+	return x - c->k * v1;
+}
+
 static inline void tg_svf_flush(tg_svf* s)
 {
 	s->ic1 = tg_flush(s->ic1);
@@ -488,12 +499,26 @@ typedef struct
 #include <arm_acle.h>
 #endif
 
+// Float to int, rounded to nearest. Truncating (a plain cast) rounds toward
+// zero, which in a feedback loop shaves a little off every pass: tails died
+// early at low levels until 1.2. vcvtr rounds in the same one instruction.
+static inline int tg_round_int(float x)
+{
+#if defined(__ARM_FP)  &&  defined(__thumb2__)
+	__asm__ ("vcvtr.s32.f32 %0, %0" : "+t" (x));
+	union { float f; int i; } u = { x };
+	return u.i;
+#else
+	return (int)lrintf(x);
+#endif
+}
+
 static inline short tg_to_short(float x)
 {
 #if defined(__ARM_FEATURE_SAT)
-	return (short)__ssat((int)(x * 32767.0f), 16);	// The M7 saturates in one instruction
+	return (short)__ssat(tg_round_int(x * 32767.0f), 16);	// The M7 saturates in one instruction
 #else
-	return (short)(int)(tg_clamp(x, -1.0f, 1.0f) * 32767.0f);
+	return (short)tg_round_int(tg_clamp(x, -1.0f, 1.0f) * 32767.0f);
 #endif
 }
 
@@ -503,9 +528,9 @@ static inline short tg_to_short(float x)
 static inline short tg_short_raw(float x)
 {
 #if defined(__ARM_FEATURE_SAT)
-	return (short)__ssat((int)x, 16);
+	return (short)__ssat(tg_round_int(x), 16);
 #else
-	return (short)(int)tg_clamp(x, -32767.0f, 32767.0f);
+	return (short)tg_round_int(tg_clamp(x, -32767.0f, 32767.0f));
 #endif
 }
 
@@ -733,6 +758,276 @@ static inline unsigned tg_note_on(const mp_fx_block* blk)
 		if (blk->notes[n].type == MP_NOTE_ON)
 			return 1u;
 	return 0u;
+}
+
+//-----------------------------------------------------------------------------
+// Added in 1.2: key tracking, followers, alias-free shapers, LFO shapes, sync
+//-----------------------------------------------------------------------------
+
+// Pitch ratio for a MIDI note, relative to middle C (note 60 = 1.0)
+static inline float tg_note_ratio(unsigned note)
+{
+	return tg_pow2(((float)note - 60.0f) * (1.0f / 12.0f));
+}
+
+// The last note-on in a block, or -1 if there was none
+static inline int tg_last_note(const mp_fx_block* blk)
+{
+	int last = -1;
+	for (unsigned n = 0; n < blk->note_count; n++)
+		if (blk->notes[n].type == MP_NOTE_ON)
+			last = blk->notes[n].note;
+	return last;
+}
+
+// The frame of the first note-on in a block, or -1
+static inline int tg_first_note_frame(const mp_fx_block* blk)
+{
+	for (unsigned n = 0; n < blk->note_count; n++)
+		if (blk->notes[n].type == MP_NOTE_ON)
+			return (int)blk->notes[n].offset;
+	return -1;
+}
+
+// Envelope follower: fast attack, slow release, on |x|. Coefs from tg_onepole_coef.
+static inline float tg_follow(float* env, float x, float attack, float release)
+{
+	float a = fabsf(x);
+	float e = *env;
+	e += ((e < a) ? attack : release) * (a - e);
+	*env = e;
+	return e;
+}
+
+// A softer saturator, closer to 1.0's rational curve: x - a x^3 + b x^5, which
+// meets +-1 with a flat slope at +-1.87. No division, no branches.
+static inline float tg_sat_soft(float x)
+{
+	x = tg_clamp(x, -1.87f, 1.87f);
+	float x2 = x * x;
+	return x * (1.0f + x2 * (-0.189626f + x2 * 0.016181f));
+}
+
+// Antiderivative of tg_sat, for ADAA. Without branches: the polynomial up
+// to 1.5, where it reaches 0.9375, then a straight line of slope 1 (the
+// saturator's flat top): F(|x|) = P(min(|x|, 1.5)) + (|x| - min(|x|, 1.5)).
+static inline float tg_sat_int(float x)
+{
+	float a = fabsf(x);
+	float m = fminf(a, 1.5f);
+	float m2 = m * m;
+	return m2 * (0.5f - m2 * (1.0f / 27.0f)) + (a - m);
+}
+
+// tg_sat with first-order antiderivative anti-aliasing: the average of the
+// curve between the last input and this one, so hard drive aliases far less.
+// *prev holds the last input and its antiderivative ({x, F(x)}).
+static inline float tg_sat_adaa(float prev[2], float x)
+{
+	float f = tg_sat_int(x);
+	float dx = x - prev[0];
+	float y;
+	if (__builtin_expect(1e-3f <= fabsf(dx), 1))		// A real branch: the fallback is rare
+		y = (f - prev[1]) / dx;
+	else
+		y = tg_sat(0.5f * (x + prev[0]));
+	prev[0] = x;
+	prev[1] = f;
+	return y;
+}
+
+// A triangle wavefolder, -1..1, period 4: x for |x| <= 1, folding back past it
+static inline float tg_fold(float x)
+{
+	float p = x + 1.0f;
+	p -= 4.0f * tg_floor(p * 0.25f);				// 0..4
+	return (p <= 2.0f) ? p - 1.0f : 3.0f - p;
+}
+
+static inline float tg_fold_int(float x)
+{
+	float p = x + 1.0f;
+	p -= 4.0f * tg_floor(p * 0.25f);
+	return (p <= 2.0f) ? p * (0.5f * p - 1.0f) : p * (3.0f - 0.5f * p) - 4.0f;
+}
+
+// tg_fold with antiderivative anti-aliasing; prev as for tg_sat_adaa
+static inline float tg_fold_adaa(float prev[2], float x)
+{
+	float f = tg_fold_int(x);
+	float dx = x - prev[0];
+	float y = (fabsf(dx) < 1e-3f) ? tg_fold(0.5f * (x + prev[0])) : (f - prev[1]) / dx;
+	prev[0] = x;
+	prev[1] = f;
+	return y;
+}
+
+// LFO shapes, -1..1 over phase 0..1. Sine and triangle start at 0 going up.
+__attribute__((unused)) static const char* const k_tg_lfo_names[] = { "Sine", "Tri", "Saw", "Ramp", "Square", "S&H" };
+#define TG_LFO_SINE		0u
+#define TG_LFO_TRI		1u
+#define TG_LFO_SAW		2u		// Falling
+#define TG_LFO_RAMP		3u		// Rising
+#define TG_LFO_SQUARE	4u
+#define TG_LFO_SH		5u		// Sample and hold: the caller supplies the held value
+
+static inline float tg_lfo(float p, unsigned shape, float held)
+{
+	switch (shape)
+	{
+	case TG_LFO_TRI:	return (p < 0.25f) ? 4.0f * p : (p < 0.75f) ? 2.0f - 4.0f * p : 4.0f * p - 4.0f;
+	case TG_LFO_SAW:	return 1.0f - 2.0f * p;
+	case TG_LFO_RAMP:	return 2.0f * p - 1.0f;
+	case TG_LFO_SQUARE:	return (p < 0.5f) ? 1.0f : -1.0f;
+	case TG_LFO_SH:		return held;
+	default:			return tg_sin1(p);
+	}
+}
+
+// Tempo sync: where the song is (0..1) in a cycle of `steps` 16th notes,
+// from the transport, so a synced LFO lines up with the bars.
+static inline float tg_sync_phase(const mp_transport* tr, float steps)
+{
+	unsigned cycle = (unsigned)(steps * (MP_TICKS_PER_BEAT / 4) + 0.5f);
+	if (cycle < 1u)
+		cycle = 1u;
+	return (float)mp_ticks_mod(tr->song_ticks, cycle) / (float)cycle;
+}
+
+// Sync choices for LFO rates: Off, then bars and note values
+__attribute__((unused)) static const char* const k_tg_sync_names[] = { "Off", "4 bar", "2 bar", "1 bar", "1/2", "1/4", "1/8", "1/16" };
+__attribute__((unused)) static const float k_tg_sync_steps[] = { 0.0f, 64.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f };
+#define TG_SYNC_COUNT	8
+
+// Sleeping through silence. An effect calls this once per block with its
+// last output peak; it returns 1 when the effect may skip its work and pass
+// the dry signal: the input has been below -80 dB, and the output too, for
+// `hold` blocks in a row (long enough for anything still inside the effect,
+// in a pre-delay or a delay line, to have come out). The input is scanned
+// only once the output is quiet, so a busy effect pays nothing for this.
+#define TG_QUIET	1e-4f			// -80 dB
+
+static inline unsigned tg_idle(unsigned* quiet, unsigned hold, float out_peak, const mp_fx_block* blk)
+{
+	unsigned q = (out_peak < TG_QUIET);
+	for (unsigned i = 0; q  &&  i < blk->frames; i++)
+		q = (fmaxf(fabsf(blk->in_l[i]), fabsf(blk->in_r[i])) < TG_QUIET);
+	if (!q)
+	{
+		*quiet = 0;
+		return 0u;
+	}
+	if (*quiet < hold)
+	{
+		++*quiet;
+		return 0u;
+	}
+	return 1u;
+}
+
+// Blocks (of up to 128 frames) in a stretch of seconds, for tg_idle's hold
+static inline unsigned tg_hold_blocks(float seconds, float sample_rate)
+{
+	return (unsigned)(seconds * sample_rate * (1.0f / 128.0f)) + 2u;
+}
+
+// Interleaved 16-bit stereo, both channels of a frame read with one 32-bit
+// load: TG_MAC_L/R multiply the left (bottom) or right (top) half by a
+// 16-bit weight and add, in one instruction on the M7 (DSP extension).
+// Weights in Q15 that sum to at most 1 can't overflow the 32-bit sum.
+#if defined(__ARM_FEATURE_DSP)
+#include <arm_acle.h>
+#define TG_MAC_L(acc, word, w)	__smlabb((int)(word), (w), (acc))
+#define TG_MAC_R(acc, word, w)	__smlatb((int)(word), (w), (acc))
+#else
+#define TG_MAC_L(acc, word, w)	((acc) + (int)(short)((word) & 0xFFFFu) * (int)(short)(w))
+#define TG_MAC_R(acc, word, w)	((acc) + (int)(short)((word) >> 16) * (int)(short)(w))
+#endif
+
+//-----------------------------------------------------------------------------
+// The mod LFO (1.2): one LFO per effect that moves a control of your choice.
+//
+// Five controls go at the end of each effect's list (TG_MOD_PARAMS): Rate,
+// Sync (Off, or 4 bars to a 16th on the song), Shape, Depth (-100..100%) and
+// Dest (Off, or one of the effect's own controls). Each block, tg_mod_run
+// copies the controls, moves the Dest one by the LFO, and hands the copy to
+// the effect, which runs as if you'd turned that knob. At 100% the LFO sweeps
+// half the control's range either way (on an octave scale for Hz and the
+// other exponential controls), clamped to the range.
+//
+// It runs once a block: about 100 instructions, 0.2% of the budget. The
+// control moves in steps of a block (2.7 ms); effects that smooth or
+// recalculate within a block (most of them) glide between them.
+//-----------------------------------------------------------------------------
+
+typedef struct
+{
+	float		phase;			// 0..1
+	float		held;			// S&H's value
+	unsigned	seed;
+} tg_mod;
+
+#define TG_MOD_COUNT	5		// Controls it adds
+#define TG_MOD_PARAMS(dests) \
+	{ "mrate",  "LFO Rate",  0.02f, 10.0f, 1.0f, mp_unit_hz,      mp_curve_exp }, \
+	{ "msync",  "LFO Sync",  0.0f,  (float)(TG_SYNC_COUNT - 1), 0.0f, mp_unit_choice, mp_curve_linear }, \
+	{ "mshape", "LFO Shape", 0.0f,  5.0f,  0.0f, mp_unit_choice,  mp_curve_linear }, \
+	{ "mdepth", "LFO Depth", -1.0f, 1.0f,  0.0f, mp_unit_percent, mp_curve_linear }, \
+	{ "mdest",  "LFO Dest",  0.0f,  (float)(dests), 0.0f, mp_unit_choice, mp_curve_linear }
+#define TG_MOD_CHOICES(dest_names)	0, k_tg_sync_names, k_tg_lfo_names, 0, dest_names
+
+// Advances the LFO over the block and returns the controls to use: p itself
+// when the LFO is off (Depth 0 or Dest Off), else `copy` with one moved.
+// `first` is the index of the Rate control; `to` maps Dest 1, 2, ... to
+// control indices.
+// Compiled for size, and kept as one function: it runs once a block, so its
+// speed doesn't matter, but its code is loaded with every effect.
+static __attribute__((noinline, unused, optimize("Os"))) const float* tg_mod_run(tg_mod* m, const mp_fx_block* blk, float sample_rate,
+	const mp_param_desc* descs, unsigned count, unsigned first, const unsigned char* to, unsigned dests, float* copy)
+{
+	const float* p = blk->params;
+
+	// The LFO keeps running whether or not it's routed, so it stays in phase
+	float inc = p[first] / sample_rate;
+	unsigned sync = tg_choice(p[first + 1u]);
+	if (TG_SYNC_COUNT <= sync)
+		sync = TG_SYNC_COUNT - 1u;
+	if (sync)
+	{
+		float steps = k_tg_sync_steps[sync];
+		inc = 1.0f / (steps * tg_step_frames(blk->transport, sample_rate));
+		if (blk->transport->playing)
+			m->phase = tg_sync_phase(blk->transport, steps);
+	}
+	float now = m->phase;
+	float next = now + inc * (float)blk->frames;
+	if (1.0f <= next)
+	{
+		next -= tg_floor(next);
+		m->held = tg_noise(&m->seed);			// S&H: a new value each cycle
+	}
+	m->phase = next;
+
+	unsigned dest = tg_choice(p[first + 4u]);
+	float depth = p[first + 3u];
+	if (dest == 0u  ||  dests < dest  ||  depth == 0.0f)
+		return p;
+	unsigned shape = tg_choice(p[first + 2u]);
+	if (TG_LFO_SH < shape)
+		shape = TG_LFO_SH;
+	float v = depth * tg_lfo(now, shape, m->held);
+
+	for (unsigned i = 0; i < count; i++)
+		copy[i] = p[i];
+	unsigned t = to[dest - 1u];
+	const mp_param_desc* d = &descs[t];
+	float x;
+	if (d->curve == mp_curve_exp  &&  0.0f < d->min)
+		x = p[t] * tg_pow2(0.5f * v * tg_log2(d->max / d->min));
+	else
+		x = p[t] + 0.5f * v * (d->max - d->min);
+	copy[t] = tg_clamp(x, d->min, d->max);
+	return copy;
 }
 
 #endif // TG_DSP_H

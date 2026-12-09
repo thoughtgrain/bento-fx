@@ -10,10 +10,18 @@
 //  moves at Attack and Release speeds. Makeup adds level back afterwards,
 //  and Mix blends in the uncompressed sound (parallel compression).
 //
+//  1.2: Knee sets how gradually the compression starts (0 is a hard knee;
+//  6 dB, the old fixed knee, is the default). Auto adds back about the gain
+//  the compressor takes at its threshold, so the level holds as you push
+//  Thresh down. Glue makes the release program-dependent, as bus
+//  compressors do: after a quick peak it recovers at Release, but while
+//  the reduction has been held for a while (a dense mix), it recovers up
+//  to four times slower, so the mix holds together instead of pumping.
+//
 
 #include "../tg_dsp.h"
 
-enum { kThresh, kAttack, kRelease, kMakeup, kRatio, kSCHPF, kMix, kParamCount };
+enum { kThresh, kAttack, kRelease, kMakeup, kRatio, kSCHPF, kMix, kKnee, kAuto, kGlue, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -24,11 +32,20 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "rat",  "Ratio",   0.0f,   7.0f,    3.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "schp", "SC HPF",  20.0f,  500.0f,  20.0f,  mp_unit_hz,      mp_curve_exp },
 	{ "mix",  "Mix",     0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
+	{ "knee", "Knee",    0.0f,   12.0f,   6.0f,   mp_unit_db,      mp_curve_linear },
+	{ "auto", "Auto",    0.0f,   1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "glue", "Glue",    0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
+	TG_MOD_PARAMS(8),
 };
+
+// The mod LFO's destinations (Dest 1, 2, ...): Thresh, Makeup, Attack, Release, Knee, Glue, SC HPF, Mix
+static const unsigned char k_mod_to[] = { 0, 3, 1, 2, 7, 9, 5, 6 };
+static const char* const k_mod_names[] = { "Off", "Thresh", "Makeup", "Attack", "Release", "Knee", "Glue", "SC HPF", "Mix" };
 
 static const char* const k_ratio_names[] = { "1.5:1", "2:1", "3:1", "4:1", "6:1", "8:1", "16:1", "20:1" };
 static const float k_ratios[] = { 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f, 16.0f, 20.0f };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_ratio_names, 0, 0 };
+static const char* const k_off_on[] = { "Off", "On" };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_ratio_names, 0, 0, 0, k_off_on, 0, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -36,8 +53,10 @@ typedef struct
 	float		sc[2];			// Sidechain high-pass states
 	float		gr;				// Gain reduction, dB (>= 0)
 	float		gain;			// The gain it last reached (linear)
+	float		held;			// Glue: the reduction, averaged over about 300 ms
 	tg_ramp		makeup, mix;
 	unsigned	primed;
+	tg_mod		mod;			// The mod LFO
 } squeeze_state;
 
 
@@ -59,7 +78,8 @@ static void squeeze_init(void* state, const mp_init_info* info)
 static void squeeze_process(void* state, const mp_fx_block* blk)
 {
 	squeeze_state* st = (squeeze_state*)state;
-	const float* p = blk->params;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	unsigned r = tg_choice(p[kRatio]);
@@ -70,7 +90,10 @@ static void squeeze_process(void* state, const mp_fx_block* blk)
 	float atk = tg_ms_coef(p[kAttack], st->sample_rate);
 	float rel = tg_ms_coef(p[kRelease], st->sample_rate);
 	float sc_coef = tg_onepole_coef(p[kSCHPF], st->sample_rate);
-	tg_ramp_begin(&st->makeup, tg_db(p[kMakeup]), frames, st->primed);
+	// Auto: about half the reduction a signal at 0 dB would get, so the
+	// level holds roughly steady as Thresh comes down
+	float makeup_db = p[kMakeup] + (tg_choice(p[kAuto]) ? 0.5f * slope * -thr : 0.0f);
+	tg_ramp_begin(&st->makeup, tg_db(makeup_db), frames, st->primed);
 	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
 	st->primed = 1;
 
@@ -78,6 +101,11 @@ static void squeeze_process(void* state, const mp_fx_block* blk)
 	// glides across them: the fastest attack (0.1 ms) is still 5 frames long
 	float atk4 = 1.0f - (1.0f - atk) * (1.0f - atk) * (1.0f - atk) * (1.0f - atk);
 	float rel4 = 1.0f - (1.0f - rel) * (1.0f - rel) * (1.0f - rel) * (1.0f - rel);
+	float rel4_slow = 0.25f * rel4;				// Four times slower (for small coefficients)
+	float glue = p[kGlue];
+	float held = st->held;
+	float held4 = 1.0f - expf(-4.0f / (0.3f * st->sample_rate));	// 300 ms average, per 4 frames
+	float knee = fmaxf(p[kKnee], 0.01f), half = 0.5f * knee, inv_knee2 = 0.5f / knee;
 
 	// Locals, so they stay in registers
 	float sc_l = st->sc[0], sc_r = st->sc[1], gr = st->gr;
@@ -97,16 +125,23 @@ static void squeeze_process(void* state, const mp_fx_block* blk)
 		}
 		float level_db = tg_gain_db(fmaxf(level, 1e-5f));		// Fast 20 log10
 
-		// Soft knee, 6 dB wide
+		// Soft knee, Knee dB wide: a curve from no reduction to the full
+		// slope that meets both smoothly
 		float over = level_db - thr;
 		float want;
-		if (over <= -3.0f)
+		if (over <= -half)
 			want = 0.0f;
-		else if (over < 3.0f)
-			want = slope * (over + 3.0f) * (over + 3.0f) * (1.0f / 12.0f);
+		else if (over < half)
+			want = slope * (over + half) * (over + half) * inv_knee2;
 		else
 			want = slope * over;
-		gr += (want - gr) * ((gr < want) ? atk4 : rel4);
+
+		// Glue: the longer the reduction has been held (in dB, up to 6),
+		// the slower the release
+		held += (gr - held) * held4;
+		float hold = glue * fminf(held * (1.0f / 6.0f), 1.0f);
+		float rel_now = rel4 + (rel4_slow - rel4) * hold;
+		gr += (want - gr) * ((gr < want) ? atk4 : rel_now);
 
 		float target = tg_db_fast(-gr);
 		float g_step = (target - gain) / (float)n;
@@ -123,7 +158,8 @@ static void squeeze_process(void* state, const mp_fx_block* blk)
 	}
 	st->gain = gain;
 
-	tg_ramp_end(&st->makeup, tg_db(p[kMakeup]));
+	tg_ramp_end(&st->makeup, tg_db(makeup_db));
+	st->held = tg_flush(held);
 	tg_ramp_end(&st->mix, p[kMix]);
 	st->sc[0] = tg_flush(sc_l);
 	st->sc[1] = tg_flush(sc_r);
@@ -132,7 +168,7 @@ static void squeeze_process(void* state, const mp_fx_block* blk)
 
 const mp_fx_desc mp_squeeze_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.squeeze", "Squeeze", MP_VERSION(1, 1, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.squeeze", "Squeeze", MP_VERSION(1, 2, 0),
 	kParamCount, k_params,
 	kThresh, kMakeup,
 	sizeof(squeeze_state), 0,
