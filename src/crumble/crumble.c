@@ -51,37 +51,6 @@ static const float k_ftime_steps[] = { 0.5f, 1.0f, 2.0f };
 static const char* const k_curve_names[] = { "Linear", "mu-law" };
 static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, k_ftime_names, k_curve_names, 0, TG_MOD_CHOICES(k_mod_names) };
 
-// mu-law, mu = 255, the way the G.711 phone codec does it: log2(1 + 255 |x|)
-// in straight segments between powers of two. A float's exponent and
-// mantissa bits are exactly that, so it's a few integer steps each way.
-static inline float mu_encode(float x)
-{
-	union { float f; int i; } u = { 1.0f + 255.0f * fminf(fabsf(x), 1.0f) };
-	float y = (float)(u.i - 0x3F800000) * (1.0f / (8.0f * 8388608.0f));	// 0..1
-	return (x < 0.0f) ? -y : y;
-}
-
-// mu-law and the quantizer in one: the value's position on the mu-law
-// curve, in steps (k steps per unit of the float's bit pattern), rounded
-// with dither n, clamped to the top step, and turned straight back into a
-// bit pattern and a value. One conversion each way instead of four.
-static inline float mu_crush(float x, float k, float inv_k, float top, float n)
-{
-	union { float f; int i; } u = { 1.0f + 255.0f * fminf(fabsf(x), 1.0f) };
-	float q = (float)tg_round_int((float)(u.i - 0x3F800000) * k + n);
-	q = tg_clamp(q, 0.0f, top);
-	u.i = (int)(q * inv_k + 0.5f) + 0x3F800000;
-	return copysignf((u.f - 1.0f) * (1.0f / 255.0f), x);
-}
-
-static inline float mu_decode(float y)
-{
-	union { float f; int i; } u;
-	u.i = (int)(fminf(fabsf(y), 1.0f) * (8.0f * 8388608.0f)) + 0x3F800000;
-	float x = (u.f - 1.0f) * (1.0f / 255.0f);
-	return (y < 0.0f) ? -x : x;
-}
-
 typedef struct
 {
 	tg_line		ring[2];
@@ -89,7 +58,7 @@ typedef struct
 	unsigned	pos, filled;
 	unsigned	seed;
 
-	float		to_grid;		// Frames to the next 32nd
+	float		to_grid;		// Frames to the next 32nd (a grid point lands on the frame where it's <= 1)
 	unsigned	slot;			// 32nds since start, for the Freeze grid
 	unsigned	frz_left;		// Frames left in a stutter
 	unsigned	frz_len, frz_src, frz_t;
@@ -136,6 +105,59 @@ static float roll(crumble_state* st)
 	return 0.5f + 0.5f * tg_noise(&st->seed);
 }
 
+// The grid: maybe start a stutter or a drop-out (dice on st->seed)
+static void grid_event(crumble_state* st, const float* p, float step, float grid, unsigned pos, unsigned filled)
+{
+	st->slot++;
+	unsigned ft = tg_choice(p[kFTime]);
+	float slice_steps = (3u <= ft) ? k_ftime_steps[(unsigned)(roll(st) * 2.999f)] : k_ftime_steps[ft];
+	unsigned slots = (unsigned)(slice_steps * 2.0f + 0.5f);		// 32nds per slice
+	if (st->frz_left == 0  &&  (st->slot % slots) == 0u  &&  roll(st) < p[kFreeze])
+	{
+		unsigned len = (unsigned)(slice_steps * step);
+		if (kMaxSlice < len)
+			len = kMaxSlice;
+		// Repeat once or twice, but only as often as the ring still holds the
+		// slice: it's overwritten kRingFrames frames later
+		unsigned reps = 1u + (unsigned)(roll(st) * 2.0f);
+		unsigned fit = (kRingFrames - 64u) / (len ? len : 1u) - 1u;
+		if (fit < reps)
+			reps = fit;
+		if (0u < reps  &&  len <= filled  &&  kFade * 4u < len)
+		{
+			st->frz_len = len;
+			st->frz_src = pos - len;
+			st->frz_t = 0;
+			st->frz_left = len * reps;
+		}
+	}
+	if (st->drop_left == 0  &&  roll(st) < 0.4f * p[kDrop])
+		st->drop_left = (unsigned)(grid * (1.0f + (float)(int)(roll(st) * 4.0f * p[kDrop])));
+}
+
+// mu-law and the quantizer in one, in integers. 1 + 255|x| as a float is
+// log2 in straight segments (its exponent and mantissa bits), the G.711
+// curve; c, its bit pattern above 1.0, runs 0 .. 2^26 for |x| 0 .. 1. That's
+// rounded to a multiple of `step` (dn is the dither, in the same units) by a
+// multiply with the step's reciprocal and one correction, and turned
+// straight back into a value: no float conversions of the code at all.
+static inline float mu_crush(float x, unsigned step, unsigned half, unsigned recip, int dn)
+{
+	union { float f; unsigned u; } v = { 1.0f + 255.0f * fminf(fabsf(x), 1.0f) };
+	int t = (int)(v.u - 0x3F800000u + half) + dn;
+	unsigned ut = (0 < t) ? (unsigned)t : 0u;
+	unsigned q = (unsigned)(((unsigned long long)ut * recip) >> 32);
+	if (step <= ut - q * step)			// The reciprocal can come up one short
+		q++;
+	unsigned c = q * step;
+	if (0x4000000u < c)
+		c = 0x4000000u;
+	v.u = c + 0x3F800000u;
+	union { float f; unsigned u; } y = { (v.f - 1.0f) * (1.0f / 255.0f) }, sx = { x };
+	y.u |= sx.u & 0x80000000u;			// x's sign
+	return y.f;
+}
+
 static void crumble_process(void* state, const mp_fx_block* blk)
 {
 	crumble_state* st = (crumble_state*)state;
@@ -156,27 +178,33 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 
 	float bits = tg_clamp(p[kBits], 1.0f, 16.0f);
 	float scale = tg_pow2(bits - 1.0f);							// Quantizer steps per unit
+	float inv_scale = 1.0f / scale;
 	unsigned mulaw = tg_choice(p[kCurve]);
-	float dither = p[kDither];
-	float hold = p[kSRR];
-	// mu-law below SRR 2 runs at half rate (a new value every other frame):
-	// it's the costliest quantizer, and running it every frame took Crumble
-	// past its CPU target. The difference is a little less top above 12 kHz.
-	if (tg_choice(p[kCurve])  &&  hold < 2.0f)
-		hold = 2.0f;
-	float osc_inc = p[kRate] / st->sample_rate;
+	unsigned crush = (bits < 15.95f)  ||  mulaw;
+	float dither = crush ? p[kDither] : 0.0f;
+	unsigned dith = (0.0f < dither);
+	// mu-law costs about twice the linear crusher, so it holds every value at
+	// least two frames (SRR 2): the steps it leaves alias anyway
+	float hold = mulaw ? fmaxf(p[kSRR], 2.0f) : p[kSRR];
+	unsigned every = (hold <= 1.0f);							// SRR 1: a new value every frame
 	float fade = 1.0f / (float)kFade;
 
-	float inv_scale = 1.0f / scale;
-	// mu-law in steps of the float bit pattern (the curve's 0..1 spans 8 x 2^23)
-	float mu_k = scale * (1.0f / (8.0f * 8388608.0f)), mu_inv_k = 1.0f / mu_k;
-	unsigned seed = st->seed;
-	unsigned crush = (bits < 15.95f)  ||  mulaw;
+	// mu-law in the curve's integer units (0 .. 2^26 for 0 .. full scale)
+	unsigned mu_step = (unsigned)(67108864.0f * inv_scale + 0.5f);
+	if (mu_step < 1u)
+		mu_step = 1u;
+	unsigned mu_half = mu_step >> 1;
+	unsigned mu_recip = (unsigned)(4294967295.0f / (float)mu_step);
+	// Dither: half a step either way at 100%, from 16-bit random numbers, so
+	// in the mu-law units it's (r16 * mu_dq) >> 15, and in linear steps r16 * lin_dq
+	int mu_dq = (int)(0.5f * dither * (float)mu_step);
+	float lin_dq = 0.5f * dither * (1.0f / 32768.0f);
+
 	unsigned record = (0.0f < p[kFreeze]  ||  0.0f < st->frz_gain);	// Write the stutter memory?
 	if (!record)
 		st->filled = 0;
 
-	// Ramps in locals; the drive's level compensation 1 / (1 + 0.8 Drive) ramps too
+	// Ramps; the drive's level compensation 1 / (1 + 0.8 Drive) ramps too
 	float drv = st->primed ? st->drive.value : p[kDrive];
 	float ring = st->primed ? st->ring_depth.value : p[kRing];
 	float ring_step = (p[kRing] - ring) / (float)frames;
@@ -189,191 +217,204 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 	st->drive.value = p[kDrive];
 	st->ring_depth.value = p[kRing];
 	st->primed = 1;
-	// The ring modulator's oscillator, as a rotating pair (sin, cos), set
-	// exactly from its phase at the start of each block
+
+	// The ring modulator's oscillator, a rotating pair set exactly each block
+	float osc_inc = p[kRate] / st->sample_rate;
 	float osc = tg_wrap(st->osc + osc_inc * (float)frames);
 	float osc_s = tg_sin1(st->osc), osc_c = tg_sin1(tg_wrap(st->osc + 0.25f));
 	float ang = TG_TWO_PI * osc_inc;
 	float rot_c = 1.0f - 0.5f * ang * ang, rot_s = ang * (1.0f - ang * ang * (1.0f / 6.0f));
 
-	// The hot state in locals, so it stays in registers (written back below)
 	short* const rl = st->ring[0].data;
 	short* const rr = st->ring[1].data;
 	unsigned pos = st->pos, filled = st->filled;
-	float to_grid = st->to_grid, hold_left = st->hold_left;
-	unsigned frz_left = st->frz_left, frz_len = st->frz_len, frz_src = st->frz_src, frz_t = st->frz_t;
-	unsigned drop_left = st->drop_left;
-	float frz_gain = st->frz_gain, drop_gain = st->drop_gain;
+	float hold_left = st->hold_left;
 	float held_l = st->held[0], held_r = st->held[1];
+	unsigned seed = st->seed;
 	const float s16 = 1.0f / 32767.0f;
 
-	// In chunks of up to 32 frames, two passes: first the grid, stutter,
-	// sample-rate hold and gains, into small scratch buffers; then drive and
-	// quantize the frames taken. As one loop it ran out of registers (with SRR
-	// at 1 the quantizer runs every frame), and reloaded constants every frame.
-	float tl[32], tr[32], tg[32];
-	for (unsigned c0 = 0; c0 < frames; c0 += 32u)
+	// Stretches: split at every grid point, at a stutter's or a drop-out's
+	// end, and at 32 frames (the scratch size). Inside one nothing starts or
+	// stops, so each stage runs a loop of its own, and only if it's active.
+	float xs_l[32], xs_r[32], gs[32];
+	unsigned i = 0;
+	while (i < frames)
 	{
-		unsigned n = (frames - c0 < 32u) ? frames - c0 : 32u;
-		for (unsigned j = 0; j < n; j++)
-			{
-			unsigned i = c0 + j;
-			float in_l = blk->in_l[i], in_r = blk->in_r[i];
+		// A grid point at this frame?
+		if (st->to_grid <= 1.0f)
+		{
+			st->to_grid += grid;
+			st->seed = seed;					// The dice share the seed with the dither
+			grid_event(st, p, step, grid, pos, filled);
+			seed = st->seed;
+		}
+		unsigned n = frames - i;
+		if (32u < n)
+			n = 32u;
+		float to_next = st->to_grid - 1.0f;		// Frames until the next grid point
+		if (to_next < (float)n)
+			n = (unsigned)to_next + (((float)(unsigned)to_next < to_next) ? 1u : 0u);
+		if (n == 0u)
+			n = 1u;
+		if (st->frz_left  &&  st->frz_left < n)
+			n = st->frz_left;
+		if (st->drop_left  &&  st->drop_left < n)
+			n = st->drop_left;
+		const float* in_l = blk->in_l + i;
+		const float* in_r = blk->in_r + i;
 
-			// The grid: maybe start a stutter or a drop-out
-			to_grid -= 1.0f;
-			if (to_grid <= 0.0f)
+		// Record (only while Freeze might use it)
+		if (record)
+		{
+			for (unsigned j = 0; j < n; j++)
 			{
-				to_grid += grid;
-				st->slot++;
-
-				unsigned ft = tg_choice(p[kFTime]);
-				float slice_steps = (3u <= ft) ? k_ftime_steps[(unsigned)(roll(st) * 2.999f)] : k_ftime_steps[ft];
-				unsigned slots = (unsigned)(slice_steps * 2.0f + 0.5f);		// 32nds per slice
-				if (frz_left == 0  &&  (st->slot % slots) == 0u  &&  roll(st) < p[kFreeze])
-				{
-					unsigned len = (unsigned)(slice_steps * step);
-					if (kMaxSlice < len)
-						len = kMaxSlice;
-					// Repeat once or twice, but only as often as the ring still
-					// holds the slice: it's overwritten kRingFrames frames later
-					unsigned reps = 1u + (unsigned)(roll(st) * 2.0f);
-					unsigned fit = (kRingFrames - 64u) / (len ? len : 1u) - 1u;
-					if (fit < reps)
-						reps = fit;
-					if (0u < reps  &&  len <= filled  &&  kFade * 4u < len)
-					{
-						frz_len = len;
-						frz_src = pos - len;
-						frz_t = 0;
-						frz_left = len * reps;
-					}
-				}
-				st->seed = seed;					// The dice share the seed
-				if (drop_left == 0  &&  roll(st) < 0.4f * p[kDrop])
-					drop_left = (unsigned)(grid * (1.0f + (float)(int)(roll(st) * 4.0f * p[kDrop])));
-				seed = st->seed;
+				unsigned k = (pos + j) & (kRingFrames - 1u);
+				rl[k] = tg_to_short(in_l[j]);
+				rr[k] = tg_to_short(in_r[j]);
 			}
+		}
 
-			if (record)
+		// Stutter, faded in and out; with none playing or fading, the input
+		// goes straight on
+		const float* xl = in_l;
+		const float* xr = in_r;
+		unsigned frz_on = (0u < st->frz_left);
+		if (frz_on  ||  0.0f < st->frz_gain)
+		{
+			float fg = st->frz_gain, target = frz_on ? 1.0f : 0.0f;
+			unsigned t = st->frz_t, len = st->frz_len, src = st->frz_src;
+			for (unsigned j = 0; j < n; j++)
 			{
-				rl[pos & (kRingFrames - 1u)] = tg_to_short(in_l);
-				rr[pos & (kRingFrames - 1u)] = tg_to_short(in_r);
-			}
-
-			// Stutter, faded in and out
-			float xl = in_l, xr = in_r;
-			frz_gain += tg_clamp(((0u < frz_left) ? 1.0f : 0.0f) - frz_gain, -fade, fade);
-			if (0.0f < frz_gain)
-			{
-				unsigned d = pos - (frz_src + frz_t);		// frz_t wraps within the slice below
+				unsigned at = pos + j;
+				fg += tg_clamp(target - fg, -fade, fade);
+				unsigned d = at - (src + t);
 				float rep_l = 0.0f, rep_r = 0.0f;
-				if (d < filled)
+				if (d < filled + j)
 				{
-					unsigned k = (pos - d) & (kRingFrames - 1u);
+					unsigned k = (src + t) & (kRingFrames - 1u);
 					rep_l = (float)rl[k] * s16;
 					rep_r = (float)rr[k] * s16;
 				}
-				xl += (rep_l - xl) * frz_gain;
-				xr += (rep_r - xr) * frz_gain;
+				xs_l[j] = in_l[j] + (rep_l - in_l[j]) * fg;
+				xs_r[j] = in_r[j] + (rep_r - in_r[j]) * fg;
+				if (frz_on  &&  ++t == len)
+					t = 0;
 			}
-			if (0u < frz_left)
-			{
-				frz_left--;
-				if (++frz_t == frz_len)
-					frz_t = 0;
-			}
-
-			// Sample-rate reduction: hold a value for SRR frames
-			hold_left -= 1.0f;
-			unsigned take = (hold_left <= 0.0f);
-			if (take)
-				hold_left += hold;
-
-			float mod = 1.0f;
-			if (use_ring)
-			{
-				mod += ring * (osc_s - 1.0f);
-				float t = osc_c * rot_c - osc_s * rot_s;		// Turn the oscillator one frame
-				osc_s = osc_s * rot_c + osc_c * rot_s;
-				osc_c = t;
-			}
-
-			drop_gain += tg_clamp(((0u < drop_left) ? 0.0f : 1.0f) - drop_gain, -fade, fade);
-			if (0u < drop_left)
-				drop_left--;
-
-			tl[j] = take ? xl : 1e30f;			// (Frames not taken are marked: they hold)
-			tr[j] = xr;
-			// No safety limiter: the drive saturates, and every gain after it
-			// (ring mod, drop-out) is at most 1, so nothing here rises past the
-			// input's own level or full scale
-			tg[j] = mod * drop_gain;
-			ring += ring_step;
-
-			pos++;
-			filled += (filled < kRingFrames);
+			st->frz_gain = fg;
+			st->frz_t = t;
+			if (frz_on)
+				st->frz_left -= n;
+			xl = xs_l;
+			xr = xs_r;
 		}
 
-		float* ol = blk->out_l + c0;
-		float* orr = blk->out_r + c0;
-#define QUANT(MULAW) \
+		// The gain after the crusher: ring mod times drop-out
+		unsigned drop_on = (0u < st->drop_left);
+		float dg = st->drop_gain, dtarget = drop_on ? 0.0f : 1.0f;
+		unsigned const_gain = !use_ring  &&  dg == dtarget;
+		if (!const_gain)
+		{
+			if (use_ring)
+				for (unsigned j = 0; j < n; j++)
+				{
+					dg += tg_clamp(dtarget - dg, -fade, fade);
+					float m = 1.0f + ring * (osc_s - 1.0f);
+					float tt = osc_c * rot_c - osc_s * rot_s;		// Turn the oscillator one frame
+					osc_s = osc_s * rot_c + osc_c * rot_s;
+					osc_c = tt;
+					ring += ring_step;
+					gs[j] = m * dg;
+				}
+			else
+				for (unsigned j = 0; j < n; j++)
+				{
+					dg += tg_clamp(dtarget - dg, -fade, fade);
+					gs[j] = dg;
+				}
+			st->drop_gain = dg;
+		}
+		else
+			ring += ring_step * (float)n;
+		if (drop_on)
+			st->drop_left -= n;
+
+		// Drive, sample-rate hold and the crusher, then the gain. (No safety
+		// limiter: the drive saturates and every gain after it is at most 1.)
+		float* ol = blk->out_l + i;
+		float* orr = blk->out_r + i;
+#define CRUSH(KIND) \
 		for (unsigned j = 0; j < n; j++) \
 		{ \
-			float yl = tl[j], yr = tr[j]; \
-			if (yl < 1e29f) \
+			unsigned take = every; \
+			if (!every) \
 			{ \
+				hold_left -= 1.0f; \
+				take = (hold_left <= 0.0f); \
+				if (take) \
+					hold_left += hold; \
+			} \
+			if (take) \
+			{ \
+				float yl = xl[j], yr = xr[j]; \
 				if (use_drive) \
 				{ \
 					yl = tg_sat(yl * gain) * dnorm; \
 					yr = tg_sat(yr * gain) * dnorm; \
 				} \
-				float nl = 0.0f, nr = 0.0f; \
+				int rl16 = 0, rr16 = 0; \
 				if (dith) \
 				{ \
-					nl = 0.5f * dither * tg_noise(&seed); \
-					nr = 0.5f * dither * tg_noise(&seed); \
+					/* One random step a frame: left from its top 16 bits, right */ \
+					/* from the top 16 of a multiplicative hash of it */ \
+					seed = seed * 1664525u + 1013904223u; \
+					rl16 = (int)seed >> 16; \
+					rr16 = (int)(seed * 0x9E3779B1u) >> 16; \
 				} \
-				if (MULAW) \
+				if (KIND == 2) \
 				{ \
-					yl = mu_crush(yl, mu_k, mu_inv_k, scale, nl); \
-					yr = mu_crush(yr, mu_k, mu_inv_k, scale, nr); \
+					int nl = (int)(((long long)rl16 * mu_dq) >> 15); \
+					int nr = (int)(((long long)rr16 * mu_dq) >> 15); \
+					yl = mu_crush(yl, mu_step, mu_half, mu_recip, nl); \
+					yr = mu_crush(yr, mu_step, mu_half, mu_recip, nr); \
 				} \
-				else if (crush) \
+				else if (KIND == 1) \
 				{ \
+					float nl = (float)rl16 * lin_dq, nr = (float)rr16 * lin_dq; \
 					yl = (float)tg_round_int(yl * scale + nl) * inv_scale; \
 					yr = (float)tg_round_int(yr * scale + nr) * inv_scale; \
 				} \
 				held_l = yl; \
 				held_r = yr; \
 			} \
-			/* No safety limiter: the drive saturates, and every gain after it */ \
-			/* (ring mod, drop-out) is at most 1 */ \
-			ol[j] = held_l * tg[j]; \
-			orr[j] = held_r * tg[j]; \
+			float g = const_gain ? dg : gs[j]; \
+			ol[j] = held_l * g; \
+			orr[j] = held_r * g; \
 			gain += gain_step; \
 			dnorm += dnorm_step; \
 		}
-		unsigned dith = crush  &&  (0.0f < dither);
 		if (mulaw)
 		{
-			QUANT(1)
+			CRUSH(2)
+		}
+		else if (crush)
+		{
+			CRUSH(1)
 		}
 		else
 		{
-			QUANT(0)
+			CRUSH(0)
 		}
-#undef QUANT
+#undef CRUSH
+
+		st->to_grid -= (float)n;
+		pos += n;
+		filled = (filled + n < kRingFrames) ? filled + n : kRingFrames;
+		i += n;
 	}
 
 	st->pos = pos;
 	st->filled = filled;
-	st->to_grid = to_grid;
 	st->hold_left = hold_left;
-	st->frz_left = frz_left; st->frz_len = frz_len; st->frz_src = frz_src; st->frz_t = frz_t;
-	st->drop_left = drop_left;
-	st->frz_gain = frz_gain;
-	st->drop_gain = drop_gain;
 	st->held[0] = held_l;
 	st->held[1] = held_r;
 	st->osc = osc;
