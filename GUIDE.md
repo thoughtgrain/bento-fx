@@ -1,0 +1,576 @@
+# bento-fx usage guide
+
+The [README](README.md) tells you what every control *is*: its range, its default, what it does. This guide is the other half. It covers how I actually use each one, where the sweet spots are, which controls lean on each other, and why they behave the way they do. Every effect gets a quick "start here" recipe, then a walk through its controls in the order they show up on the bento.
+
+A few things hold for all of them, so I'll say them once:
+
+- **Live FX vs insert.** As a Live FX, only the two X/Y controls move; everything else sits at its default. So when I say "the default is a good Live FX," that's on purpose. Anything that follows notes (Keytrk, Phase restarts, Kit Glitch's Hits trigger, Morph Filter's note envelope) needs the effect on a track insert, because Live FX don't get notes.
+- **Mix on delays and reverbs** keeps the dry at full level up to 50% and brings the wet to full by 50%. So 50% isn't "half and half," it's "both at full." For a send-style sound on an insert, I park these at 20–35%.
+- **Sleep.** Every effect stops working through silence and passes the dry signal, so leaving one on an empty track costs almost nothing. Tape Wow, Worn Copy and Needle Drop stay awake while their noise is up, because the hiss is part of the sound.
+- **CPU.** Every effect stays under 30% of its budget in its heaviest setting, so you can stack them without the bento switching any off. Code space is the real limit: about 11 effects loaded in one project at once. They all live on the card, so swap them per project.
+
+---
+
+## Contents
+
+- [The mod LFO (on every effect but the EQs)](#the-mod-lfo)
+- Glitch and lo-fi: [Kit Glitch](#kit-glitch) · [Crumble](#crumble) · [Bloom Field](#bloom-field)
+- Reverbs: [Abyss Verb](#abyss-verb) · [Great Hall](#great-hall) · [Iron Verb](#iron-verb) · [Halo Rise](#halo-rise)
+- Delays: [Hot Echo](#hot-echo) · [Petal Echo](#petal-echo)
+- Filters: [Band Stack](#band-stack) · [Comb Tine](#comb-tine) · [Crease Filter](#crease-filter) · [Dusk LP](#dusk-lp) · [Morph Filter](#morph-filter)
+- Pitch and modulation: [Freq Drift](#freq-drift) · [Grain Shift](#grain-shift) · [Phase Blend](#phase-blend) · [Spiral Flange](#spiral-flange) · [Vista Chorus](#vista-chorus)
+- Tape and vinyl: [Tape Wow](#tape-wow) · [Worn Copy](#worn-copy) · [Needle Drop](#needle-drop)
+- Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Step Gate](#step-gate)
+- EQ: [Precision EQ](#precision-eq) · [Strip EQ](#strip-eq)
+
+---
+
+## The mod LFO
+
+Every effect except the three EQs ends with the same five controls. They run one LFO that moves one of the effect's own controls, as if you were turning that knob yourself.
+
+- **LFO Dest** — Start here. Nothing happens until it's set to something other than Off. The list is different for each effect, and I picked controls that sound good moving.
+- **LFO Depth** — How far it moves the control: at 100% it sweeps half the control's range either way. I start around 20–30% and go up from there. Negative flips the direction, which matters for Saw and Ramp. On frequency-type controls (Hz, times) the sweep is in octaves, so 30% on a filter cutoff is a musical wobble rather than a jump to the top.
+- **LFO Rate** — 0.02 to 10 Hz, used when Sync is Off. Below 0.2 Hz is "slowly evolving," 0.5–3 Hz is "obviously moving," and above 5 Hz starts to sound like tremolo or vibrato.
+- **LFO Sync** — Locks the cycle to the song, from 4 bars down to a 16th. While the song plays, it lands in the same spot in the bar every time, so a modulated filter or gate repeats the same way each pass. I use 1 bar or 2 bars for sweeps and 1/4 or 1/8 for rhythmic movement.
+- **LFO Shape** — Sine and Tri for smooth sweeps. Saw (falling) and Ramp (rising) for builds and drops. Square to flip between two settings. S&H for a new random value every cycle, which is great on Size, Freq or Error-type controls for "something different every bar."
+
+**Why it's a block-rate LFO.** It moves the control once per 128-frame block (2.7 ms). Most effects already smooth their controls inside a block, so you hear a glide, not steps. It costs about 0.2% CPU.
+
+---
+
+## Kit Glitch
+
+**What I reach for it for:** turning a straight drum loop into something that sounds programmed by a person with too much coffee. It works on anything, but it's built for drums.
+
+**Start here:** load it on the drum track, Trigger on Hits, Pattern A, Glitch 40%, Chaos 30%. Play the loop and push Glitch up and down. When you find a pattern you like, keep that letter; it'll repeat the same way every two bars.
+
+- **Glitch (X)** — The intensity knob, and the one you'll perform with. Under 20% you get a stray repeat or reverse every so often, which is great for keeping a loop alive without anyone noticing. 50% is busy. 80%+ is a full breakdown, with ratchets and rolls on almost every step.
+- **Chaos (Y)** — The *character* knob. Low Chaos keeps the glitches rhythmic (stutters, gates), so the groove survives. High Chaos brings in reverses, pitch jumps, tape stops and crush, which are more dramatic but less "in the pocket." For live use I keep Chaos low and ride Glitch, then flick Chaos up for a fill.
+- **Grid** — The step size the dice roll on. 1/16 is the natural one. 1/32 makes everything twitchier and more ratchety. 1/8 is lazy and broad. At slow tempos the step halves to fit in memory, so don't be surprised if 1/8 at 70 BPM acts like 1/16.
+- **Pattern** — The reason this is usable live. A–H make the random choices repeat every two bars, so the glitch becomes part of the arrangement instead of noise. Free never repeats, which is good for a one-off fill or a jam.
+- **Mix** — I leave it at 100%, so the edits stay sharp. Lower it if you want the straight loop running underneath the glitches.
+- **Trigger** — Grid follows the song's grid. **Hits** restarts each step on the track's notes, so stutters land exactly on the attacks; it's my default on drums (inserts only). **Touch** starts the pattern the moment you press the pad, which makes it feel like a performance pad.
+- **LFO** — Glitch on a 4-bar Ramp gives you a build that falls apart toward the drop. S&H on Chaos changes the flavor every bar.
+
+---
+
+## Crumble
+
+**What I reach for it for:** lo-fi on purpose. Sampler grit, broken digital, a toy keyboard, a phone line.
+
+**Start here:** Bits 8, SRR 4, Drive 20%. That's a classic 8-bit sampler. Then try Curve on mu-law for a darker, quieter-tail crunch.
+
+- **Bits** — Continuous, so you can sweep it smoothly. 12 sounds "vintage sampler." 8 is obviously crunchy. Below 5 it turns into buzz and fizz. Because it's continuous, it's lovely on the LFO.
+- **Drive** — Overdrive *before* the crusher. A little pushes the signal up into more of the quantizer's steps, so it crunches more evenly. A lot gives you a fuzz-into-bitcrusher sound.
+- **SRR (X)** — Sample-rate reduction: each sample held for this many frames. 2–4 takes the sparkle off. 8–16 is aliasing heaven: metallic, inharmonic upper tones. 32+ is a gritty buzz. This is the one I ride live.
+- **Drop** — Random cut-outs on the grid. A little is a "bad cable" effect; a lot chops the sound into a stuttery rhythm.
+- **Rate / Ring** — Ring modulation. Low Rates (under 20 Hz) act like a choppy tremolo. 100–500 Hz goes bell-like and metallic. Ring sets how much. On drums, a low Ring at 200 Hz or so adds a tuned clang.
+- **Freeze / F.Time** — Chance of a short stutter on each slice, and the slice length. Freeze at 20% with F.Time at 1/16 is a nice "it's glitching a bit" on loops. Rand picks a new length each time.
+- **Curve** — Linear is the normal bitcrusher. mu-law spends its steps on quiet sounds, like 8-bit samplers and phone codecs, so quiet tails stay clean while loud parts get gritty. It's the more "musical" crunch. It holds each value for at least 2 frames (as if SRR were 2) to save CPU, which you won't hear once you're crushing anyway.
+- **Dither** — Adds noise before the quantizer. At very low bit depths it trades the buzzy, gated edge for hiss, which sounds smoother. I use it around 4–6 bits on pads.
+- **LFO** — Bits or SRR on a slow sine is the classic "dirtier, cleaner, dirtier" sweep.
+
+---
+
+## Bloom Field
+
+**What I reach for it for:** playing over myself. Every new note or chord becomes a pad that holds underneath while I keep playing, and/or a little looping repeat of that note's start. It's the most "instrument-like" effect in the set.
+
+**Start here:** on a synth or keys track as an insert, Mix 50%, Freeze 70%, Glitch 0, Sustain 80%, Swell 300 ms. Play slow chords. Each chord should bloom in a moment after you play it and hold until the next. Then bring Glitch up to hear the repeats.
+
+- **Mix** — 50% keeps your playing up front with the pad underneath. At 100% you hear only the pads and repeats, which is great for ambient beds where the dry attack would be too much.
+- **Freeze (X)** — The pad's level. As a Live FX, X and Y become a pad-vs-repeats mixer, which is a fun thing to perform with.
+- **Glitch (Y)** — The repeats' level. The repeat plays the first Size of each note over and over until the next note cuts it off. The note plays dry while it's being recorded, so you never hear it doubled.
+- **Size** — How long the repeated slice is. 20–60 ms gives a buzzy, granular stutter. 100–150 ms catches a pluck's attack. 235 ms (the max) catches a whole short note. It's capped by memory: the four recordings fill all 64 KB.
+- **Sens** — How easily it hears a new note. This is the control people will fight with, so here's the logic: it compares a fast level follower to a slow one, and a note is "new" when the fast one jumps past the slow one. Raising Sens lowers the jump it needs (down to 1.3×) and lets quieter notes count (down to −60 dB). On a clean synth, 30–50% works. On a dense drum loop, keep it low, or it'll re-trigger constantly and the pad will never settle. If it's missing notes, turn it up.
+- **Octave** — Plays the pad an octave down or up. Up is shimmery and great with Spread; down is a sub-pad that thickens a thin sound.
+- **Swell** — How long each new pad fades in, and how long the old one takes to fade out. Short (10–50 ms) makes chord changes snappy. 1–3 s gives slow, washy transitions, like a string section catching up.
+- **Sustain** — How long the pad and the repeats hold. Around 50% they fade over a couple of seconds, which is nice when you play sparsely. At 100% they hold forever, until the next note replaces them.
+- **Error** — Mistakes: detuned and reversed grains in the pad, and repeats that go backwards, drop an octave, cut short, start elsewhere or get skipped. 15–30% adds life. 70%+ falls apart beautifully.
+- **Texture** — Left takes bits away (down to 4) for a lo-fi pad; right adds a gritty drive. The center is clean.
+- **Spread** — Pans each grain somewhere random, so the pad goes wide even from a mono source. 50% is a comfortable width; 100% feels like it's all around you.
+- **Hold** — Stops listening. Whatever pad and repeat it has right now stay, whatever you play on top. It's my favorite performance move: play a chord, Hold on, solo over it, Hold off.
+- **How it works, and why that matters:** 25 ms after a note starts (past its attack), it records the next 107 ms and plays it back as two crossfading 50 ms grains from random spots. That's why the pad has no audible loop point. It also means very short staccato notes give a thin pad, because there's not much body to record. Sustained notes bloom best.
+- **LFO** — Error on a slow sine makes the pad drift in and out of "broken." Freeze on a synced square gives a rhythmic pad pulse.
+
+---
+
+## Abyss Verb
+
+**What I reach for it for:** general-purpose space, from small rooms to huge halls, all on one knob.
+
+**Start here:** Decay 2.5 s, Mix 25%. Then move Decay to set the size.
+
+- **Pre** — Pre-delay. 10–30 ms keeps the dry attack clear of the reverb, so a vocal or snare stays articulate. 60 ms+ is an obvious gap, a slap before the wash.
+- **Decay (X)** — Time to fall 60 dB, and it sets the size of the space too: short decays sound like rooms, long ones like halls. Under 0.5 s you also get early reflections, which make it sound like a real small room.
+- **Freq / Gain** — The treble damping. Freq is where it starts; Gain is how much treble above it survives each pass. Gain at 100% is bright and metallic; 30–50% is a natural, darker hall. Darker tails sit behind a mix better.
+- **HPF** — High-pass on what goes *in*. I keep it at 100–200 Hz on full mixes so the kick and bass don't turn into a muddy rumble in the tail.
+- **LPF** — Low-pass on what goes in. The reverb itself tops out around 5 kHz, so anything above 4.5 kHz sounds the same; use it below that to darken the input.
+- **Mix (Y)** — See the note at the top: 50% is "both at full."
+- **Mod** — Slowly moves two delay lines, which breaks up the metallic ring long tails get. 25% is subtle; 60%+ gets a gentle chorus in the tail. Turn it down for drums if you want a dead-still room.
+- **Freeze** — Holds the tail forever with no new input. Hit it at the end of a phrase to get an instant drone pad.
+- **LFO** — Mix on a slow synced sine: the reverb breathes in and out with the bar.
+
+---
+
+## Great Hall
+
+**What I reach for it for:** big, cinematic spaces with a defined front (early reflections) and long tails.
+
+**Start here:** Size 4 s, Early 40%, Damp 45%, Mix 25%.
+
+- **Pre** — Pre-delay. In a big hall, 20–40 ms is realistic.
+- **Early** — Level of the early reflections (six taps in the first 50 ms). That's what gives a sense of walls. Up for "standing in the room," down for "just the tail."
+- **Damp** — How fast treble dies in the tail. 30% is bright and airy; 70%+ is a warm, dark hall.
+- **Size (X)** — Decay time, 0.5–20 s. Above 8 s it's more of an ambient wash than a room.
+- **LPF / HPF** — Filters on the reverb. HPF at 150–300 Hz keeps long tails from booming. LPF only bites below about 5.4 kHz.
+- **Mix (Y)** — Dry/wet.
+- **Mod** — Moves the two longest lines to stop ringing on long tails. I raise it with Size.
+- **Freeze** — Holds the tail.
+- **LFO** — Damp on a slow sine makes the tail open and close, which sounds like air moving.
+
+---
+
+## Iron Verb
+
+**What I reach for it for:** bright, dense, early-digital plate character. Snares, vocals, anything that should sparkle.
+
+**Start here:** Size 80%, Fdbk 70%, Bright 60%, Air 30%, Mix 25%.
+
+- **Size (X)** — Scales every tank length. Small (30–50%) is a boxy, metallic chamber, which is great for weird drums. Large is a plate.
+- **Fdbk** — The decay: 70% is about 3 s, 95% about 13 s.
+- **Bright** — Treble in the tail. Turn it up for that classic shimmering plate.
+- **Pre** — Pre-delay.
+- **Width** — 0 is mono; useful if you want the reverb to sit behind a centered vocal.
+- **Diffuse** — How much the attack is smeared before the tank. Low keeps discrete early echoes, a grainy, "digital" start; high is smooth.
+- **Low Cut** — High-pass *inside* the tank, so the lows thin out with every pass. 200–300 Hz is a clean plate.
+- **Mix (Y)** — Dry/wet.
+- **Air** — Puts back the top end the reverb's lower internal rate leaves out, by lifting the tail above 3 kHz and adding harmonics up past 12 kHz. That's the sparkle.
+- **Mod** — Keeps long tails from ringing.
+- **Freeze** — Holds the tank.
+- **LFO** — Air on a slow sine for a glimmering tail.
+
+---
+
+## Halo Rise
+
+**What I reach for it for:** shimmer. Held notes and pads turn into a rising, glowing halo, and it's great at the end of a phrase.
+
+**Start here:** Decay 5 s, Shimmer 50%, Rise 60%, Interval Octave, Mix 35%. Play a held chord and let it ring.
+
+- **Decay (Y)** — Time to fall 60 dB. Shimmer needs time to climb, so I rarely go below 3 s with Rise up.
+- **Size** — The space's size. Smaller sounds tighter and more "boxed"; I leave it high.
+- **Shimmer (X)** — How much of the pitch-shifted sound goes back into the reverb. 20–30% is a subtle octave glow. 60%+ is the full "choir of angels."
+- **Rise** — The interesting one. It picks what gets shifted. At 0, it's the dry input, so you get one shifted layer sitting under a normal reverb. At 100%, it's the tail itself, so every pass shifts again and the sound keeps climbing. Halfway is a nice balance: a clear octave with a gentle climb.
+- **Interval** — How far each pass shifts. Octave is the classic shimmer. Fifth is more harmonic and less sugary. Oct+Fifth climbs fast and bright. Down Oct sinks into a dark, organ-like bed.
+- **Tone** — Damping inside the tail. It also decides how high the climb goes before it fades, because each pass gets damped. Lower Tone gives a gentler, warmer halo that doesn't get piercing.
+- **Low Cut** — Keeps the lows out of the input. Shimmer on bass is mud, so 150–300 Hz is a good range.
+- **Pre** — Pre-delay.
+- **Mod** — Moves two lines slowly so long tails don't ring.
+- **Width** — Stereo spread of the tail.
+- **Freeze** — Holds the tail with no input and no further shimmer, so whatever's there sustains as is.
+- **Mix** — Dry/wet. On a pad track, 50% is lush.
+- **Why it sounds bright even though the reverb runs at 12 kHz:** the tail itself stops at about 5 kHz, like the other reverbs, but the shimmer runs at 24 kHz and also goes straight to the output. So the halo sparkles up to about 10 kHz.
+- **LFO** — Shimmer on a slow sine: the halo blooms and recedes.
+
+---
+
+## Hot Echo
+
+**What I reach for it for:** dub, saturated tape-ish echoes, and runaway feedback swells.
+
+**Start here:** Time 1/8, Fdbk 50%, Ping On, Mix 30%.
+
+- **Time (Y)** — Note-value delay time. Changing it glides like tape, so turning it while echoes are running pitch-bends them, which is a great dub move. Times over about 660 ms halve to fit.
+- **Ping** — Off: one echo, placed by Width. On: echoes bounce left and right.
+- **Width** — With Ping Off it's a pan; with Ping On it's how far the bounce goes.
+- **Fdbk (X)** — Feedback. Over 100% the echoes *grow* instead of fading. Push it past 100% for a few beats, then pull it back: instant dub swell.
+- **HPF / LPF** — Filters in the loop, so each repeat gets thinner (HPF) or darker (LPF). Classic tape echo is LPF 3–5 kHz with HPF around 150 Hz.
+- **Mix** — Dry/wet.
+- **Warm** — Bends one side of the wave more than the other inside the loop: even harmonics that build with every repeat, like a tube stage. 25–50% makes repeats thicken as they fade.
+- **Duck** — Dips the echoes while you play and brings them up in the gaps, so they don't clutter busy parts. 50% is a nice "echo only in the spaces."
+- **LFO** — LPF on a slow sine makes echoes open and close.
+
+---
+
+## Petal Echo
+
+**What I reach for it for:** stereo delays with character: drive, wow, ping-pong, and repeats that wear away.
+
+**Start here:** Time 1/8 dotted, Fdbk 45%, Width 60%, Mix 30%.
+
+- **Drive** — Input saturation. A little warms things up; a lot makes the delay itself distort.
+- **Time (Y)** — Delay time; it glides when changed.
+- **Fdbk (X)** — Feedback.
+- **Width** — 0 is plain stereo; 100% sends everything in on the left and ping-pongs it.
+- **Mod** — Wow: a slow wobble in the delay time. 15% is subtle tape; 40%+ is seasick.
+- **Skew** — Shortens one side's delay by up to half, which makes interesting off-grid stereo rhythms. Small amounts just widen things.
+- **Filter** — Tilt in the loop. Negative darkens each repeat (tape-like); positive thins it (lo-fi radio).
+- **Mix** — Dry/wet.
+- **Age** — Wears the loop: each pass loses bits and gets held, so later repeats crumble more than early ones. My favorite control on this effect; 30–50% is beautiful on keys.
+- **Duck** — Echoes dip while you play.
+- **Freeze** — Loops what's there forever with no new input, so it's a built-in looper. Turn it on, play over the loop, turn it off.
+- **LFO** — Skew on a slow S&H shifts the stereo rhythm every bar.
+
+---
+
+## Band Stack
+
+**What I reach for it for:** quick tone shaping and "telephone/radio/walkie-talkie" filtering, without fiddling with Q and gain.
+
+**Start here:** everything at 100% (flat). Pull the outer bands down to hear a radio.
+
+- **60 … 5k (eight levels)** — Each band's level. Flat is all at 100%. It's subtractive, so you shape by *removing*: pull down 60, 120, 2.5k and 5k for an AM radio.
+- **Shift (X)** — Moves every band up or down an octave together. Sweeping it while bands are pulled down slides the whole "radio" around, a lovely, vocal-like movement.
+- **Mix (Y)** — Dry/wet.
+- **Focus** — How narrow the bands are. Low is broad, gentle tone shaping. High picks out single bands, so with most bands down and Focus high you get resonant, whistly peaks.
+
+---
+
+## Comb Tine
+
+**What I reach for it for:** tuned resonance. It turns drums and noise into strings, tubes and bells, and makes anything metallic.
+
+**Start here:** Freq 220 Hz, Fdbk 85%, Mix 100%. Run a drum loop through it: the hits ring at the pitch.
+
+- **Speed / Depth / Phase** — The internal LFO that bends the tuning. Depth up to an octave. Speed in steps (16 = one bar). Phase restarts it on each note (inserts). Slow and shallow gives a vibrato-like shimmer.
+- **Detune** — Pulls left and right apart in pitch, up to a semitone. A little sounds wider and less "static."
+- **Freq (X)** — The pitch. Set it to the key of the track, or use Keytrk.
+- **Sign** — Plus is string-like (peaks at the harmonics). Minus is hollow and an octave lower (peaks between them), like blowing over a bottle.
+- **Fdbk (Y)** — How deep the comb is and how long it rings. The level stays about even as you raise it, so you can push it without a jump. Above 95% it rings for ages.
+- **LPF** — Low-pass inside the feedback. Lower gives a duller, woodier ring; 20 kHz is off.
+- **Mix** — 100% gives the deepest comb; any dry fills the notches back in and softens it.
+- **Keytrk** — The tuning follows the track's notes (inserts). At 100%, it plays in tune with your MIDI.
+- **Low** — Keeps everything below this out of the comb, so a kick keeps its weight while the top rings. I set it around 150 Hz on drum loops.
+- **Bits** — Stores the comb at fewer bits for gritty, crunchy ringing.
+- **LFO** — Freq on S&H synced to 1/4 gives a random melody of resonances.
+
+---
+
+## Crease Filter
+
+**What I reach for it for:** West-coast style folding into a resonant filter. It's great on simple waves, bass and percussion.
+
+**Start here:** Fold 30%, Freq 3 kHz, Type LP 4, Reso 20%.
+
+- **In Lvl** — Level into the folder. More level means more folds, so it's a second Fold knob. Turn it up on quiet sources.
+- **HP** — High-pass before the folder. Folding lows makes mud; 100–200 Hz keeps the fold clean.
+- **Fold (X)** — Fold amount; 0 is clean. Simple waves turn bright and harmonically rich.
+- **Out Lvl** — Level into the filter. Lower it if Reso gets aggressive.
+- **Freq (Y)** — Filter cutoff. Folding adds highs, the filter tames them, and that combination is the sound.
+- **Reso** — Resonance.
+- **Type** — LP 4 is the smooth classic. BP 2 is vocal and thin. The notches (LP Notch, Notch, Two Notch) carve holes for phaser-ish or vocal tones. Off runs the folder alone.
+- **Dist** — Distortion after the filter, for more bite.
+- **LFO** — Fold on a slow sine: the timbre breathes.
+
+---
+
+## Dusk LP
+
+**What I reach for it for:** the bread-and-butter 24 dB resonant low-pass, with a built-in tempo LFO for sweeps and wobbles.
+
+**Start here:** Freq 1.2 kHz, Reso 30%, then sweep Freq.
+
+- **Speed / Depth / Phase / Lag / Shape** — The internal LFO. Speed in steps (4 = a quarter note), Depth up to ±4 octaves, Phase restarts it on notes, Lag offsets the right channel for stereo motion, Shape picks the wave. Square at 4 steps is a dubstep-style wobble; Ramp is a rising pump; S&H is a random filter.
+- **Freq (X)** — Cutoff.
+- **Reso (Y)** — Resonance, up to the edge of self-oscillation.
+- **Spread** — Pulls the left and right cutoffs apart, up to an octave. It's wider and more alive.
+- **Drive** — Saturates the input and the resonance, so the resonance growls and compresses on loud material instead of just getting louder. This makes high Reso usable on drums.
+- **Keytrk** — The cutoff follows the notes (inserts), so high notes don't get muffled.
+- **LFO** — Use the internal LFO for the cutoff; point the mod LFO at Reso or Drive for a second layer of movement.
+
+---
+
+## Morph Filter
+
+**What I reach for it for:** filters that move by themselves: envelope sweeps on every note, auto-wah from the input, and smooth morphs between filter types.
+
+**Start here:** Freq 800 Hz, Reso 40%, Type 0 (low-pass), Env 50%, Source Notes (on a synth track).
+
+- **Attack / Decay / Sustain / Release** — The envelope. Fast attack with a 200–400 ms decay and low sustain is the classic synth "pew." With Source on Input, only Attack and Release matter: they set how fast it follows the level.
+- **Freq (X)** — Cutoff.
+- **Reso** — Resonance.
+- **Type (Y)** — Morphs low-pass → band-pass → high-pass smoothly. Sweeping it is a different kind of movement from sweeping Freq: the tone changes character.
+- **Env** — How far the envelope moves the cutoff, up to ±5 octaves. Negative closes on each note, which makes a backwards-sounding pluck.
+- **Source** — Notes uses the ADSR (inserts). **Input** follows the audio level, so it's an auto-wah or a filter that opens on every hit, and it works as a Live FX too.
+- **Keytrk** — The cutoff follows the notes (inserts).
+- **Poles** — 2 is the original 12 dB; 4 is a steeper 24 dB, more "synth."
+- **Drive** — Saturates the input and resonance.
+- **LFO** — Type on a slow sine morphs the filter's character over a bar.
+
+---
+
+## Freq Drift
+
+**What I reach for it for:** frequency shifting: from slow, subtle phasing to inharmonic, metallic clang, plus endlessly climbing spirals.
+
+**Start here:** Shift 10% (about 2.5 Hz), Mix 100%. It's a slow, swirly phasing. Then try 34% (about 100 Hz) for clang.
+
+- **Speed / Depth / Phase / Lag** — The LFO on the shift amount (up to ±200 Hz).
+- **Shift (X)** — Curved so the fine stuff near zero is easy to dial in. A few Hz is a phaser-like swirl. Tens to hundreds of Hz gets inharmonic and bell-like, because a shifter moves every partial by the same Hz, unlike a pitch shifter. Negative shifts down.
+- **Spread** — Shifts left and right apart (up to 50 Hz) for a slow stereo swirl.
+- **Alt (Y)** — Blends toward the opposite shift. Halfway sounds like ring modulation.
+- **Mix** — Dry/wet. Around 50% with a small Shift gives the classic "barber-pole phaser."
+- **Fdbk** — Sends the shifted sound back in, so each pass shifts again: endlessly climbing or falling spirals. Above 70% it's a dramatic effect.
+- **LFO** — Fdbk on a slow sine: spirals that come and go.
+
+---
+
+## Grain Shift
+
+**What I reach for it for:** pitch shifting, with harmonies, octaves, cascading feedback and granular clouds.
+
+**Start here:** Tune +7, Window 60 ms, Mix 50%. That's a fifth above.
+
+- **Tune (X)** — The shift in semitones (±24).
+- **Window** — Grain length. Short (10–30 ms) is tight but buzzy, good for drums. Long (100–200 ms) is smooth and smeared, good for pads. 60 ms is the all-rounder.
+- **Fdbk (Y)** — Feeds the shifted sound back in, so it shifts again: cascades of fifths and octaves climbing up. It's gorgeous on pads at 50–70%.
+- **Mod / Speed** — An LFO on pitch, up to ±1 semitone. Low Mod is a chorus-like detune; higher is vibrato.
+- **HPF / LPF** — Filters on the wet sound. LPF tames octave-up fizz; HPF keeps octave-down from muddying.
+- **Mix** — Dry/wet.
+- **Spray** — Starts each grain at a random extra delay, smearing the pitch into a cloud. 30%+ goes ambient.
+- **Scale** — Snaps the shift (Tune plus Mod) to a scale, so the Mod LFO steps through notes instead of sliding. With Mod high and Scale on Penta, you get random pentatonic arpeggios.
+- **Reverse** — Plays each grain backwards, for a dreamy, reversed-shimmer texture.
+- **LFO** — Spray on a slow sine, so the cloud comes and goes.
+
+---
+
+## Phase Blend
+
+**What I reach for it for:** classic phasing, from gentle swirl to deep resonant sweeps.
+
+**Start here:** Speed 0.4 Hz, Depth 60%, Fdbk 40%, Mix 50%.
+
+- **Speed (X)** — LFO speed. Slow (0.1–0.5 Hz) is the classic slow sweep; fast (3–6 Hz) is a vibrato-ish warble.
+- **Depth** — Sweep range around Freq.
+- **Shape** — Triangle at 0, ramps at the extremes for one-way sweeps.
+- **Lag** — Offsets the right channel's LFO for stereo movement.
+- **Freq** — Center of the sweep. Low centers are dark and throaty; high ones are airy.
+- **Fdbk (Y)** — Resonance. Negative and positive give different notch patterns, so try both.
+- **Stages** — 0 is four stages (two notches, softer); 100% is six (three notches, deeper and more vocal).
+- **Mix** — 50% is the classic phaser (equal dry and phased). Moving away from 50% weakens the notches.
+- **Sync** — Locks the sweep to the song.
+- **FB From** — Out (the original) or 4th, which keeps the resonance on the two lower notches when you blend in six stages. It's more controlled at high Fdbk.
+- **LFO** — Fdbk on a slow sine makes the resonance swell.
+
+---
+
+## Spiral Flange
+
+**What I reach for it for:** the barber-pole flanger: a sweep that goes up (or down) forever without ever resetting.
+
+**Start here:** Speed 25%, Depth 70%, Fdbk 50%.
+
+- **Speed (X)** — Speed and direction: positive rises, negative falls, 0 holds still (a static comb). Curved for fine control at slow speeds.
+- **Depth** — Amount of flanged signal. There's no separate Mix, so this is it.
+- **Tune** — Lowers the delay range: from flanging, through comb tones, to a short slapback.
+- **Fdbk (Y)** — Resonance. Positive and negative have different tones.
+- **LPF** — Low-pass in the feedback; it tames harshness at high Fdbk.
+- **Sync** — One sweep per note value, locked to the song.
+- **Thru-0** — Through-zero flanging: the sweep passes through the dry and inverts, giving that deep null of two tape machines flanged by hand. It's the most "real" flange sound here.
+- **LFO** — Fdbk on a slow sine.
+
+---
+
+## Vista Chorus
+
+**What I reach for it for:** wide, lush chorus that keeps the low end centered and solid.
+
+**Start here:** Depth 50%, Speed 0.6 Hz, Width 80%, Mix 50%.
+
+- **Depth (X)** — How far the voices drift. Higher is more detuned and seasick.
+- **Speed (Y)** — Drift speed. Slow (0.2–0.8 Hz) is lush; fast (3+ Hz) is a warbly vibrato chorus.
+- **HPF** — Below this, the sound skips the chorus, so the bass stays mono and focused. 150–250 Hz is right for full mixes.
+- **Width** — Stereo width; 0 is mono.
+- **Mix** — Dry/wet.
+- **Age** — Darkens the wet side and adds a little hiss, like a tired bucket-brigade chip. 30–50% sounds vintage.
+- **Shape** — Sine is smooth; Tri is the classic ensemble sweep.
+- **LFO** — Width on a slow sine: the chorus breathes in and out of stereo.
+
+---
+
+## Tape Wow
+
+**What I reach for it for:** quick tape flavor: wobble, narrow band, hiss.
+
+**Start here:** Speed 1.2 Hz, Depth 35%, Width 7.5, Noise 15%.
+
+- **Speed (Y)** — Wobble speed. **0 is random**, an irregular wander like a worn transport. It's my favorite setting.
+- **Depth (X)** — Wobble depth.
+- **Base / Width** — The band: Base is the bottom, Width is how many octaves above it. Narrow Width (2–3) is an old radio.
+- **Noise / N.HPF** — Hiss level and how thin it is. Hiss is added after Mix, so it stays even with Mix down.
+- **Stereo** — How differently the two channels wobble.
+- **Mix** — Dry/wet.
+- **Age** — Wears the tape: soft saturation, gain riding, and occasional dropouts.
+- **LFO** — Depth on a slow sine: the tape gets worse and better.
+
+---
+
+## Worn Copy
+
+**What I reach for it for:** tape that's been copied over and over: the nostalgia sound. Plus a tape stop for transitions.
+
+**Start here:** Model Cassette, Wow 30%, Flutter 20%, Saturate 30%, Gens 1. Then turn Gens up slowly and listen to it degrade.
+
+- **Wow (X)** — Slow pitch drift (up to about 1.5%), a mix of a random wander and a 0.55 Hz turn. 20–30% is "old tape"; 70%+ is seasick.
+- **Flutter** — The fast shiver (9 and 13 Hz plus jitter), in pitch and a little in level. It's what makes tape sound like tape rather than a chorus. Keep it lower than Wow for realism.
+- **Saturate** — Tape drive. Quiet parts come up a little and loud ones squash, so it also acts like gentle compression. 30% is warm; 80%+ is crushed.
+- **Failure (Y)** — The machine misbehaving: dropouts, crinkles (the pitch dives and recovers) and, past halfway, sputters (a bad contact chattering). 10–20% is a tape that's seen some use. As a Live FX, Y gives you "break it" on demand.
+- **Model** — The machine: its band, how much it hisses and wobbles. Cassette is the all-rounder. VHS is darker and steadier. Reel is the cleanest and widest. Microcass is narrow, noisy and wobbly: an answering machine or a dictaphone.
+- **Gens** — How many times the tape was copied, and it works in between too. Each generation loses about a sixth of the top and some bottom, hisses more, wobbles a bit more, and saturates more. 1–3 is subtle; 6–10 is a 10th-generation dub that's barely there. This is the knob that makes it more than another tape effect.
+- **Hiss** — Tape noise; Model and Gens scale it. It's in the wet, so Mix takes it away.
+- **Tone** — Moves the band down or up by up to an octave, for a darker or brighter machine.
+- **Width** — Lets the right channel wobble on its own. A little is natural stereo tape; a lot is a wide, wobbly image.
+- **Stop** — The motor stops over Stop Tm and the pitch falls to nothing; turn it off and it spins back up, then slides back into time. The dry cuts out while it's stopped, so it works at any Mix. Map it to a pad or a knob for a transition into a drop.
+- **Stop Tm** — How long the stop (and spin-up) takes. 300–500 ms is the classic "power off"; 1 s+ is a slow wind-down.
+- **Mix** — Dry/wet. At 100% you get the full tape; lower blends.
+- **Why it's darker than you might expect:** the tape runs at 24 kHz, so even Reel tops out around 11 kHz. Real tape loses that range anyway.
+- **LFO** — Gens on a very slow sine (0.05 Hz): the copy gets worse and recovers over half a minute.
+
+---
+
+## Needle Drop
+
+**What I reach for it for:** vinyl: crackle, hiss, rumble, wow and worn tone, on anything that sounds too clean.
+
+**Start here:** Crackle 40%, Density 40%, Wear 30%, Speed 33.
+
+- **Crackle (Y)** — How loud the pops are.
+- **Density** — How many: about one per second up to sixty. Low Density with high Crackle gives occasional big pops (a dusty record); high Density with low Crackle is a constant fizz (a worn one).
+- **Hiss** — Surface hiss.
+- **Rumble** — Motor rumble below 40 Hz. Keep it low on full mixes, since it takes up headroom.
+- **Wow** — Pitch wander once per turn of the record.
+- **Wear (X)** — The top closes (18 kHz down to 3 kHz) and the peaks round off. This is the "how old is the record" knob.
+- **Width** — Stereo width above 150 Hz. Old records are narrower.
+- **Speed** — 33, 45, 78. It sets the wow rate, and 78 is also narrower and noisier, like shellac.
+- **Mix** — The surface noise is part of the wet.
+- **LFO** — Wear on a slow sine: the record seems to come in and out of focus.
+
+---
+
+## Squeeze
+
+**What I reach for it for:** a straightforward, clean compressor for buses and tracks.
+
+**Start here:** Thresh −18 dB, Ratio 4:1, Attack 10 ms, Release 150 ms, Auto On.
+
+- **Thresh (X)** — Where compression starts. Turn it down until the peaks sound controlled, then back off a little.
+- **Attack** — Fast (under 5 ms) catches transients and flattens punch. Slower (10–30 ms) lets the hit through and clamps the body, which makes it *more* punchy.
+- **Release** — Fast pumps; slow smooths. Around 100–200 ms is natural for most material.
+- **Makeup (Y)** — Gain after compression.
+- **Ratio** — 2–4:1 for gentle control, 8:1+ for hard leveling, 20:1 as a limiter.
+- **SC HPF** — High-pass on the detector only. Raise it to 100–150 Hz on a full mix, so the kick stops pumping everything.
+- **Mix** — Parallel compression: crush it hard and blend it in at 30–50% for punch without losing dynamics.
+- **Knee** — Soft (6–12 dB) is transparent; 0 is a hard, obvious knee.
+- **Auto** — Adds back about what the compressor takes, so the level holds while you move Thresh. It's handy when you're dialing in.
+- **Glue** — Program-dependent release: quick peaks recover fast, sustained squeezing recovers slower. It's the "bus compressor" feel; 50% on a drum bus.
+- **LFO** — Thresh on a synced sine is a subtle, musical pump.
+
+---
+
+## Swell Press
+
+**What I reach for it for:** compression as a performance effect. Sag, bounce, twitch, volume swells, and a tone that changes with how hard you play.
+
+**Start here:** Dynamics 35%, Sens −24 dB, Physics 0. That's a gentle, normal compressor. Then try Swell 40% on a guitar or synth: every note fades in like a volume pedal.
+
+- **Dynamics (X)** — One knob for three behaviors. 0–50% is compression getting harder, up to a limiter at 50%. Past 50% is **sag**: it over-compresses, so the harder you hit the quieter it gets, and the release slows down, like a pedal on a dying battery. Sag is great on drums for a squashed, breathing, "pumped" feel, and on bass for a soft, spongy attack. The level it takes at Sens comes back automatically, so this knob changes the feel more than the volume.
+- **Sens** — The threshold. Lower means it works on more of the signal.
+- **Attack / Release** — As on any compressor. In sag, the release stretches up to 4×.
+- **Physics** — How the gain *moves*. Center is a normal compressor. Turn it left and the gain hangs on a spring tuned to about 6 Hz: after each hit it bounces and wobbles before settling. On drums it's a rubbery, elastic groove; further left it rings longer. Turn it right and the gain gets nervous, jittering at random, more the harder it's working. That's a broken, twitchy, lo-fi compressor sound that's great on loops.
+- **Swell (Y)** — Off at 0. Turn it up and each new note's volume drops to nothing and fades back in, over 20 ms to 2 s. Short settings soften attacks; long ones turn plucks into bowed swells. It listens for notes the same way Bloom Field does, so play cleanly for the best tracking.
+- **Dyn EQ** — Tilts the tone by up to ±9 dB *as it compresses*. Positive brightens what's being squeezed, so hard hits open up. Negative darkens them, which makes loud parts warmer and tames harshness. It only moves when the compressor's working, so quiet parts are untouched.
+- **EQ Freq** — Where the tilt pivots. Around 1 kHz is general; 3 kHz focuses on presence.
+- **Gate** — Closes between notes (threshold −80 to −30 dB). With heavy compression, the noise floor comes up between notes, and Gate cleans that up.
+- **Output** — Level after everything.
+- **Mix** — Parallel compression. With sag or Physics left, 40–60% keeps the natural attack and layers the effect underneath.
+- **LFO** — Physics on a slow sine: the compressor drifts between bouncy and twitchy. Dyn EQ on a synced square for rhythmic tone shifts.
+
+---
+
+## Punch Shaper
+
+**What I reach for it for:** changing the shape of drums without compressor side effects: more snap, less ring, or the other way round.
+
+**Start here:** Attack +6 dB, Sustain 0. Snare and kick get more crack.
+
+- **Attack (X)** — Boost or cut the start of each hit. Positive is punchier; negative softens hits, so drums sit further back.
+- **Sustain (Y)** — Boost or cut the body and tail. Negative dries out a roomy drum loop; positive makes things ring and bloom.
+- **Sense** — How quick the detectors are. High is twitchy and catches every little transient; low is broad.
+- **Gate** — Below this level nothing changes, so quiet noise isn't pumped up.
+- **Band** — What the detector listens to. Low shapes the kick without reacting to hats; High shapes hats and snares without the kick triggering it.
+- **Output / Mix** — Trim and blend.
+- **A.Time / S.Time** — Stretch or shorten the attack and sustain stages. A long A.Time makes the whole front of a snare jump out, not just the click.
+- **Clip** — Drives the output into a soft clipper. A little stops boosted attacks from spiking; a lot is the dense, loud front of a clipped drum bus.
+- **LFO** — Sustain on a synced ramp: tails open up across the bar.
+
+---
+
+## Grit Forge
+
+**What I reach for it for:** distortion with options: overdrive, rectified fuzz, and noise that rides the signal.
+
+**Start here:** Drive 40%, Rect 0, HPF −30% (before the distortion), LPF 8 kHz.
+
+- **Drive (X)** — Overdrive, level-compensated, so turning it up adds dirt more than volume.
+- **Rect (Y)** — Blends toward the rectified signal: an octave-up, gated fuzz character.
+- **HPF** — The sign matters. Negative puts the high-pass *before* the distortion: tighter, less mud, the trick for distorting bass or kicks. Positive puts it after: thinner.
+- **LPF** — Output low-pass; it tames fizz. 6–8 kHz is amp-like.
+- **Noise / N.Freq / N.Res** — Noise that follows the signal's level, filtered. It adds air, breath or grit that comes and goes with the playing. Lovely on drums.
+- **Mix** — Parallel distortion: 30–50% keeps the clean body under the grit.
+- **Bias** — Pushes the wave off-center into the saturator: even harmonics, and at the top a sputtering, dying-fuzz edge.
+- **LFO** — Bias on a slow sine: the fuzz sputters in and out.
+
+---
+
+## Step Gate
+
+**What I reach for it for:** rhythmic chopping: trance gates, sidechain-style pumps, offbeat stabs.
+
+**Start here:** Pattern Trance, Rate 1/16, Depth 85%, Length 60%.
+
+- **Step 1 … 16** — Each step's level when Pattern is Steps. Make your own rhythm.
+- **Depth (X)** — 0 is no gating; 100% is silence between pulses. 60–80% keeps some sound between pulses, so it's less choppy.
+- **Length (Y)** — How much of each step stays open. Short is staccato; long is smooth.
+- **Attack / Release** — Fade in and out of each pulse. A few ms avoids clicks; longer is a soft, breathing gate.
+- **Rate** — Step length.
+- **Rotate** — Shifts the pattern, so you can put the accent somewhere else in the bar.
+- **Random** — Swaps steps for random levels, but repeats every 8 cycles, so it's consistent every playthrough.
+- **Swing** — Shuffles the steps while staying locked to the bar.
+- **Pattern** — Your steps or a built-in pattern. Offbeat and Gallop are instant grooves; Build is great before a drop.
+- **Shape** — Each pulse's outline. Down decays like a sidechain pump (Pattern Pulse + Shape Down = instant "ducked to the kick"). Up swells.
+- **LFO** — Length on a slow sine: the gate breathes between staccato and legato.
+
+---
+
+## Precision EQ
+
+**What I reach for it for:** surgical EQ. Four bands with full control.
+
+**Start here:** flat. Boost a band, sweep its frequency to find the problem or the sweet spot, then cut or boost to taste.
+
+- **Band 1 (Type, Freq, Gain, Q)** — Bell, Low Shelf or High-pass. As a High-pass it's a low cut; Q shapes the corner.
+- **Bands 2 and 3** — Bells. Band 2 is on X (Freq) and Y (Gain) as a Live FX, which makes it a sweepable resonant boost to perform with.
+- **Band 4** — Bell, High Shelf or Low-pass.
+- **Q** — Low is broad and musical; high (4+) is narrow for notching out a ring or a hum.
+- **Output** — Trim after the EQ.
+
+---
+
+## Strip EQ
+
+**What I reach for it for:** mixing-desk EQ: fast, musical, with shelves and a sweepable mid. It's my default "fix the tone" EQ.
+
+**Start here:** flat, HPF around 40 Hz on anything that isn't bass or kick.
+
+- **Low / Low Hz** — Low shelf. A little boost at 80–100 Hz for weight; a cut for clarity.
+- **Mid / Mid Hz / Mid Q** — The sweepable bell: Mid Hz on X, Mid on Y as a Live FX, so it's a performable "wah." Cut 300–500 Hz for less boxiness; boost 2–4 kHz for presence.
+- **High / High Hz** — High shelf for air (boost at 10–12 kHz) or warmth (cut).
+- **HPF / LPF** — Low and high cuts.
+- **Gain** — Output trim.
+- **Drive** — Soft console saturation before the trim: unity for quiet signals, rounding the peaks as it goes up. A little on every track adds glue.
+
+---
+
+*© 2026 Thoughtgrain.*

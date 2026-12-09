@@ -14,6 +14,7 @@ The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intens
 - [Live FX vs track insert](#live-fx-vs-track-insert)
 - [The effects at a glance](#the-effects-at-a-glance)
 - [Effect reference](#effect-reference): every control, with its range and default
+- [Usage guide](GUIDE.md): how I use every control, where the sweet spots are, and why
 - [Memory, CPU and limits](#memory-cpu-and-limits)
 - [Performance](#performance)
 - [Troubleshooting](#troubleshooting)
