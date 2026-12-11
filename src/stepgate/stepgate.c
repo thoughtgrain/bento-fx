@@ -1,7 +1,8 @@
 //
 //  stepgate.c
-//  Step Gate: a 16-step rhythmic gate (the classic trance gate). Each step
-//  has its own level; Length, Attack and Release shape every pulse.
+//  Step Gate: a 16-step rhythmic gate (the classic trance gate). Pattern
+//  picks the 16 step levels from a list of 16; Length, Attack and Release
+//  shape every pulse.
 //
 //  Copyright (c) 2026 Thoughtgrain
 //
@@ -12,10 +13,14 @@
 //  Depth 0 is no gating at all, 100% is full silence between pulses.
 //
 //  1.2: Swing lengthens the even steps and shortens the odd ones (50% is
-//  straight, up to 75/25), still locked to the bar. Pattern plays the 16
-//  Step levels (Steps) or one of six built in. Shape sets each pulse's
+//  straight, up to 75/25), still locked to the bar. Shape sets each pulse's
 //  outline inside Length: Square (as before), Down (a hit that decays: the
 //  pumping, sidechain-style gate), Up (a swell), or Tri.
+//
+//  The next SDK allows 16 controls a plugin, so the 16 Step
+//  knobs are gone and Pattern now holds 16 patterns. The first, Classic, is
+//  what the Step knobs were set to by default, so a new Step Gate sounds as
+//  it did.
 //
 
 #include "../tg_dsp.h"
@@ -24,18 +29,11 @@
 
 enum
 {
-	kS1, kS2, kS3, kS4, kS5, kS6, kS7, kS8, kS9, kS10, kS11, kS12, kS13, kS14, kS15, kS16,
 	kDepth, kLength, kAttack, kRelease, kRate, kRotate, kRandom, kSwing, kPattern, kShape, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount
 };
 
-#define STEP(key, label, def)	{ key, label, 0.0f, 1.0f, def, mp_unit_percent, mp_curve_linear }
-
 static const mp_param_desc k_params[kParamCount] =
 {
-	STEP("s1", "Step 1", 1.0f),  STEP("s2", "Step 2", 0.0f),  STEP("s3", "Step 3", 0.6f),  STEP("s4", "Step 4", 1.0f),
-	STEP("s5", "Step 5", 0.0f),  STEP("s6", "Step 6", 1.0f),  STEP("s7", "Step 7", 0.6f),  STEP("s8", "Step 8", 0.0f),
-	STEP("s9", "Step 9", 1.0f),  STEP("s10", "Step 10", 0.0f), STEP("s11", "Step 11", 0.6f), STEP("s12", "Step 12", 1.0f),
-	STEP("s13", "Step 13", 0.0f), STEP("s14", "Step 14", 1.0f), STEP("s15", "Step 15", 0.0f), STEP("s16", "Step 16", 0.8f),
 	{ "depth",  "Depth",   0.0f, 1.0f,   0.85f, mp_unit_percent, mp_curve_linear },
 	{ "length", "Length",  0.05f, 1.0f,  0.6f,  mp_unit_percent, mp_curve_linear },	// Of a step
 	{ "atk",    "Attack",  0.5f, 100.0f, 2.0f,  mp_unit_ms,      mp_curve_exp },
@@ -44,24 +42,39 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "rotate", "Rotate",  0.0f, 15.0f,  0.0f,  mp_unit_int,     mp_curve_linear },
 	{ "random", "Random",  0.0f, 1.0f,   0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "swing",  "Swing",   0.5f, 0.75f,  0.5f,  mp_unit_percent, mp_curve_linear },
-	{ "pat",    "Pattern", 0.0f, 6.0f,   0.0f,  mp_unit_choice,  mp_curve_linear },
+	{ "pat",    "Pattern", 0.0f, 15.0f,  0.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "shape",  "Shape",   0.0f, 3.0f,   0.0f,  mp_unit_choice,  mp_curve_linear },
 	TG_MOD_PARAMS(6),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Depth, Length, Attack, Release, Random, Swing
-static const unsigned char k_mod_to[] = { 16, 17, 18, 19, 22, 23 };
+static const unsigned char k_mod_to[] = { kDepth, kLength, kAttack, kRelease, kRandom, kSwing };
 static const char* const k_mod_names[] = { "Off", "Depth", "Length", "Attack", "Release", "Random", "Swing" };
 
-static const char* const k_pattern_names[] = { "Steps", "Trance", "Pulse", "Offbeat", "Gallop", "Dotted", "Build" };
-static const float k_patterns[6][kSteps] =
+#define kPatterns	16
+static const char* const k_pattern_names[kPatterns] =
 {
+	"Classic", "Trance", "Pulse", "Offbeat", "Gallop", "Dotted", "Build", "16ths",
+	"8ths", "Stutter", "Tresillo", "Clave", "Accent", "Fade", "Half", "Broken"
+};
+static const float k_patterns[kPatterns][kSteps] =
+{
+	{ 1, 0, 0.6f, 1, 0, 1, 0.6f, 0, 1, 0, 0.6f, 1, 0, 1, 0, 0.8f },		// Classic: the old Step knobs' defaults
 	{ 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0 },					// Trance
 	{ 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 },					// Pulse: quarter notes
 	{ 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0 },					// Offbeat 8ths
 	{ 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1 },					// Gallop
 	{ 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 1, 0 },					// Dotted 8ths
 	{ 0.2f, 0, 0.3f, 0, 0.4f, 0, 0.5f, 0, 0.6f, 0.3f, 0.7f, 0.4f, 0.8f, 0.6f, 0.9f, 1 },	// Build
+	{ 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },					// 16ths: every step (Length chops)
+	{ 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0 },					// 8ths
+	{ 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0 },					// Stutter: bursts and gaps
+	{ 1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0 },					// Tresillo: 3-3-2, twice
+	{ 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 0 },					// Clave: son 3-2
+	{ 1, 0.35f, 0.35f, 0.35f, 1, 0.35f, 0.35f, 0.35f, 1, 0.35f, 0.35f, 0.35f, 1, 0.35f, 0.35f, 0.35f },	// Accent: every 16th, beats loud
+	{ 1, 0.95f, 0.9f, 0.85f, 0.8f, 0.75f, 0.7f, 0.65f, 0.6f, 0.5f, 0.45f, 0.4f, 0.3f, 0.25f, 0.2f, 0.1f },	// Fade: down over the bar
+	{ 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0 },					// Half: half notes
+	{ 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0 },					// Broken: a broken-beat figure
 };
 static const char* const k_shape_names[] = { "Square", "Down", "Up", "Tri" };
 
@@ -69,7 +82,6 @@ static const char* const k_rate_names[] = { "1/32", "1/16", "1/8", "1/4" };
 static const float k_rate_steps[] = { 0.5f, 1.0f, 2.0f, 4.0f };		// In 16ths
 static const char* const* const k_choices[kParamCount] =
 {
-	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 	0, 0, 0, 0, k_rate_names, 0, 0, 0, k_pattern_names, k_shape_names, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
@@ -102,7 +114,9 @@ static float step_level(const stepgate_state* st, const float* p, unsigned step)
 	unsigned rot = tg_choice(p[kRotate]) % kSteps;
 	unsigned s = (step + kSteps - rot) % kSteps;
 	unsigned pat = tg_choice(p[kPattern]);
-	float level = (pat == 0u  ||  6u < pat) ? p[kS1 + s] : k_patterns[pat - 1u][s];
+	if (kPatterns <= pat)
+		pat = kPatterns - 1u;
+	float level = k_patterns[pat][s];
 	unsigned h = hash32((st->cycle % 8u) * 977u + s * 131u + 7u);
 	if ((float)(h >> 8) * (1.0f / 16777216.0f) < p[kRandom])
 		level = (float)((h >> 4) & 15u) / 15.0f;

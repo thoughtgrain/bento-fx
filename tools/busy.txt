@@ -2,7 +2,7 @@
 # (heavier than the defaults: every EQ band in use, high feedback, and so on)
 abyssverb dec=8.0 gain=0.3 mod=1
 bandstack b1=0.5 b2=0.5 b3=0.5 b4=0.5 b5=0.5 b6=0.5 b7=0.5 b8=0.5 shift=0.2
-combtine depth=0.5 fdbk=0.95 key=1 low=200 bits=8
+combtine depth=0.5 fdbk=0.95 key=1 low=200
 creasefilter fold=0.8 dist=0.5 type=6.0
 crumble br=8.0 srr=1.0 drop=0.5 dep=0.5 frez=0.5 over=0.5 curve=1 dith=0.5
 dusklp depth=0.5 spread=0.3 reso=0.9 drive=1 key=1 shape=5
@@ -13,7 +13,7 @@ gritforge nois=0.5 rect=0.5 hpf=-0.5 drv=1 bias=0.5
 hotecho fdbk=1.1 warm=1 duck=0.5
 ironverb fdbk=0.95 size=1.0 air=1 mod=1
 kitglitch glitch=1.0 chaos=0.8
-morphfilter env=0.5 type=0.4 poles=1 drive=1 src=1 key=1 env=0.5
+morphfilter env=0.5 type=0.4 drive=1 src=1 key=1 env=0.5
 petalecho fdbk=0.9 drv=0.6 mod=0.6 skew=0.4 age=0.6 duck=0.5
 phaseblend depth=1.0 stages=0.5 fdbk=0.7 sync=3 fbtap=1
 precisioneq type1=1.0 gain1=3.0 gain2=3.0 gain3=-3.0 type4=2.0 gain4=2.0

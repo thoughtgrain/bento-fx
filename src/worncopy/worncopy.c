@@ -23,7 +23,7 @@
 //  the pitch dives and comes back) and, past halfway, sputters (a bad
 //  contact chattering for a moment).
 //
-//  Stop: the motor stops, over Stop Tm, and the pitch falls to nothing;
+//  Stop: the motor stops, over half a second, and the pitch falls to nothing;
 //  turn it off and it spins back up, then slides back into time. The dry
 //  sound is cut while it's stopped, so it works at any Mix.
 //
@@ -38,7 +38,7 @@
 
 #define kLineFrames	16384u		// Half-rate stereo frames: 0.68 s at 48 kHz, 64 KB
 
-enum { kWow, kFlutter, kSaturate, kFailure, kModel, kGens, kHiss, kTone, kWidth, kStop, kStopTime, kMix,
+enum { kWow, kFlutter, kSaturate, kFailure, kModel, kGens, kHiss, kTone, kWidth, kStop, kMix,
 	kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
@@ -53,7 +53,6 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "tone",  "Tone",     -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "width", "Width",    0.0f,   1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "stop",  "Stop",     0.0f,   1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
-	{ "stime", "Stop Tm",  100.0f, 1200.0f, 500.0f, mp_unit_ms,      mp_curve_exp },
 	{ "mix",   "Mix",      0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(9),
 };
@@ -63,7 +62,7 @@ static const unsigned char k_mod_to[] = { kWow, kFlutter, kSaturate, kFailure, k
 static const char* const k_mod_names[] = { "Off", "Wow", "Flutter", "Saturate", "Failure", "Gens", "Hiss", "Tone", "Width", "Mix" };
 static const char* const k_model_names[] = { "Cassette", "VHS", "Reel", "Microcass" };
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_model_names, 0, 0, 0, 0, k_off_on, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_model_names, 0, 0, 0, 0, k_off_on, 0, TG_MOD_CHOICES(k_mod_names) };
 
 // The machines: band edges, hiss, wow and flutter scale, drive scale
 typedef struct { float lp, hp, hiss, wow, flutter, drive; } model;
@@ -245,8 +244,8 @@ static void worncopy_process(void* state, const mp_fx_block* blk)
 		st->drop_left = st->sputter_left = 0.0f;
 	}
 
-	// Stop: the motor slows to 0 over Stop Tm, and spins back up as fast
-	float accel2 = 2.0f / (p[kStopTime] * 0.001f * sr);		// Per wet frame (every other frame)
+	// Stop: the motor slows to 0 over 500 ms, and spins back up as fast
+	float accel2 = 2.0f / (0.5f * sr);		// Per wet frame (every other frame)
 	float xf_step = 2.0f / (0.02f * sr);
 	float max_lag = 2.0f * (float)kLineFrames - 2.0f * base - 0.004f * sr - 64.0f;	// What the line holds behind the wobble and kinks
 	if (max_lag < 0.0f)

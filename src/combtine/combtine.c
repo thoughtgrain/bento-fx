@@ -29,15 +29,14 @@
 //  1.2: Keytrk moves the tuning with the notes on the track (C4 plays Freq
 //  as set; 100% follows the keyboard exactly). Low keeps everything below
 //  it out of the comb and dry, so a kick keeps its weight while the top
-//  rings. Bits stores the comb's line at fewer bits, for more grit in the
-//  ringing. With no input and no ringing, it sleeps.
+//  rings. With no input and no ringing, it sleeps.
 //
 
 #include "../tg_dsp.h"
 
 #define kLineTicks		4096u		// 170 ms at 24 kHz: down to 20 Hz an octave below
 
-enum { kSpeed, kDepth, kPhase, kDetune, kFreq, kSign, kFeedback, kLPF, kMix, kKeytrk, kLow, kBits, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kSpeed, kDepth, kPhase, kDetune, kFreq, kSign, kFeedback, kLPF, kMix, kKeytrk, kLow, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -52,16 +51,15 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "mix",    "Mix",    0.0f,   1.0f,     1.0f,     mp_unit_percent, mp_curve_linear },
 	{ "key",    "Keytrk", 0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 	{ "low",    "Low",    20.0f,  1000.0f,  20.0f,    mp_unit_hz,      mp_curve_exp },	// 20 Hz = everything goes through the comb
-	{ "bits",   "Bits",   4.0f,   16.0f,    16.0f,    mp_unit_none,    mp_curve_linear },
-	TG_MOD_PARAMS(9),
+	TG_MOD_PARAMS(8),
 };
 
-// The mod LFO's destinations (Dest 1, 2, ...): Freq, Fdbk, LPF, Detune, Depth, Speed, Low, Bits, Mix
-static const unsigned char k_mod_to[] = { 4, 6, 7, 3, 1, 0, 10, 11, 8 };
-static const char* const k_mod_names[] = { "Off", "Freq", "Fdbk", "LPF", "Detune", "Depth", "Speed", "Low", "Bits", "Mix" };
+// The mod LFO's destinations (Dest 1, 2, ...): Freq, Fdbk, LPF, Detune, Depth, Speed, Low, Mix
+static const unsigned char k_mod_to[] = { kFreq, kFeedback, kLPF, kDetune, kDepth, kSpeed, kLow, kMix };
+static const char* const k_mod_names[] = { "Off", "Freq", "Fdbk", "LPF", "Detune", "Depth", "Speed", "Low", "Mix" };
 
 static const char* const k_sign_names[] = { "Plus", "Minus" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, k_tg_phase_names, 0, 0, k_sign_names, 0, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, k_tg_phase_names, 0, 0, k_sign_names, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -173,9 +171,6 @@ static void combtine_process(void* state, const mp_fx_block* blk)
 	float low_l = st->low[0], low_r = st->low[1];
 	float low2_l = st->low2[0], low2_r = st->low2[1], lowo_l = st->lowo[0], lowo_r = st->lowo[1];
 
-	// Bits: the line's step, 2^-(bits - 1)
-	unsigned crush = (p[kBits] < 15.95f);
-	float q_up = tg_pow2(p[kBits] - 1.0f), q_down = 1.0f / q_up;
 	float peak = 0.0f;
 
 	float mix = st->primed ? st->mix : p[kMix];
@@ -237,11 +232,6 @@ static void combtine_process(void* state, const mp_fx_block* blk)
 
 			// Feedback into the line; the same delayed sample, fed forward, digs the notches
 			float yl = tg_sat(xl + fb * bl), yr = tg_sat(xr + fb * br);
-			if (crush)
-			{
-				yl = (float)tg_round_int(yl * q_up) * q_down;
-				yr = (float)tg_round_int(yr * q_up) * q_down;
-			}
 			short* w = ring + 2u * (pos & (kLineTicks - 1u));
 			w[0] = tg_to_short(yl);
 			w[1] = tg_to_short(yr);

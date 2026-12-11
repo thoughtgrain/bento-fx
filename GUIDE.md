@@ -91,7 +91,6 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **Error** — Mistakes: detuned and reversed grains in the pad, and repeats that go backwards, drop an octave, cut short, start elsewhere or get skipped. 15–30% adds life. 70%+ falls apart beautifully.
 - **Texture** — Left takes bits away (down to 4) for a lo-fi pad; right adds a gritty drive. The center is clean.
 - **Spread** — Pans each grain somewhere random, so the pad goes wide even from a mono source. 50% is a comfortable width; 100% feels like it's all around you.
-- **Hold** — Stops listening. Whatever pad and repeat it has right now stay, whatever you play on top. It's my favorite performance move: play a chord, Hold on, solo over it, Hold off.
 - **How it works, and why that matters:** 25 ms after a note starts (past its attack), it records the next 107 ms and plays it back as two crossfading 50 ms grains from random spots. That's why the pad has no audible loop point. It also means very short staccato notes give a thin pad, because there's not much body to record. Sustained notes bloom best.
 - **LFO** — Error on a slow sine makes the pad drift in and out of "broken." Freeze on a synced square gives a rhythmic pad pulse.
 
@@ -189,7 +188,6 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **Low Cut** — Keeps the lows out of the input. Shimmer on bass is mud, so 150–300 Hz is a good range.
 - **Pre** — Pre-delay.
 - **Mod** — Moves two lines slowly so long tails don't ring.
-- **Width** — Stereo spread of the tail.
 - **Freeze** — Holds the tail with no input and no further shimmer, so whatever's there sustains as is.
 - **Mix** — Dry/wet. On a pad track, 50% is lush.
 - **Why it sounds bright even though the reverb runs at 12 kHz:** the tail itself stops at about 5 kHz, like the other reverbs, but the shimmer runs at 24 kHz and also goes straight to the output. So the halo sparkles up to about 10 kHz.
@@ -324,7 +322,6 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **Mix** — 100% gives the deepest comb; any dry fills the notches back in and softens it.
 - **Keytrk** — The tuning follows the track's notes (inserts). At 100%, it plays in tune with your MIDI.
 - **Low** — Keeps everything below this out of the comb, so a kick keeps its weight while the top rings. I set it around 150 Hz on drum loops.
-- **Bits** — Stores the comb at fewer bits for gritty, crunchy ringing.
 - **LFO** — Freq on S&H synced to 1/4 gives a random melody of resonances.
 
 ---
@@ -376,7 +373,6 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **Env** — How far the envelope moves the cutoff, up to ±5 octaves. Negative closes on each note, which makes a backwards-sounding pluck.
 - **Source** — Notes uses the ADSR (inserts). **Input** follows the audio level, so it's an auto-wah or a filter that opens on every hit, and it works as a Live FX too.
 - **Keytrk** — The cutoff follows the notes (inserts).
-- **Poles** — 2 is the original 12 dB; 4 is a steeper 24 dB, more "synth."
 - **Drive** — Saturates the input and resonance.
 - **LFO** — Type on a slow sine morphs the filter's character over a bar.
 
@@ -503,8 +499,7 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **Hiss** — Tape noise; Model and Gens scale it. It's in the wet, so Mix takes it away.
 - **Tone** — Moves the band down or up by up to an octave, for a darker or brighter machine.
 - **Width** — Lets the right channel wobble on its own. A little is natural stereo tape; a lot is a wide, wobbly image.
-- **Stop** — The motor stops over Stop Tm and the pitch falls to nothing; turn it off and it spins back up, then slides back into time. The dry cuts out while it's stopped, so it works at any Mix. Map it to a pad or a knob for a transition into a drop.
-- **Stop Tm** — How long the stop (and spin-up) takes. 300–500 ms is the classic "power off"; 1 s+ is a slow wind-down.
+- **Stop** — The motor stops over half a second and the pitch falls to nothing; turn it off and it spins back up, then slides back into time. The dry cuts out while it's stopped, so it works at any Mix. Map it to a pad or a knob for a transition into a drop.
 - **Mix** — Dry/wet. At 100% you get the full tape; lower blends.
 - **Why it's darker than you might expect:** the tape runs at 24 kHz, so even Reel tops out around 11 kHz. Real tape loses that range anyway.
 - **LFO** — Gens on a very slow sine (0.05 Hz): the copy gets worse and recovers over half a minute.
@@ -654,9 +649,8 @@ Every effect except the three EQs ends with the same five controls. They run one
 
 **What I reach for it for:** rhythmic chopping: trance gates, sidechain-style pumps, offbeat stabs.
 
-**Start here:** Pattern Trance, Rate 1/16, Depth 85%, Length 60%.
+**Start here:** the default (Pattern Classic, Rate 1/16, Depth 85%, Length 60%) is an obvious syncopated chop. Then step through Pattern to find the groove.
 
-- **Step 1 … 16** — Each step's level when Pattern is Steps. Make your own rhythm.
 - **Depth (X)** — 0 is no gating; 100% is silence between pulses. 60–80% keeps some sound between pulses, so it's less choppy.
 - **Length (Y)** — How much of each step stays open. Short is staccato; long is smooth.
 - **Attack / Release** — Fade in and out of each pulse. A few ms avoids clicks; longer is a soft, breathing gate.
@@ -664,7 +658,7 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **Rotate** — Shifts the pattern, so you can put the accent somewhere else in the bar.
 - **Random** — Swaps steps for random levels, but repeats every 8 cycles, so it's consistent every playthrough.
 - **Swing** — Shuffles the steps while staying locked to the bar.
-- **Pattern** — Your steps or a built-in pattern. Offbeat and Gallop are instant grooves; Build is great before a drop.
+- **Pattern** — The 16 step levels, from 16 patterns. Offbeat and Gallop are instant grooves. Tresillo and Clave give a Latin push, and Stutter gives bursts and gaps. Accent keeps everything moving with the beats on top. Build and Fade are for the bars around a drop. Pair any of them with Rotate to move the accent and Random to vary it.
 - **Shape** — Each pulse's outline. Down decays like a sidechain pump (Pattern Pulse + Shape Down = instant "ducked to the kick"). Up swells.
 - **LFO** — Length on a slow sine: the gate breathes between staccato and legato.
 
@@ -681,7 +675,7 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **Band 4** — Bell, High Shelf or Low-pass.
 - **Q** — Low is broad and musical; high (4+) is narrow for notching out a ring or a hum.
 - **Output** — Trim after the EQ.
-- **Preset / Amount** — A curve laid on top of your knobs: its four gains add to the four bands' gains wherever each band's frequency is set. They're aimed at the default frequencies (80 Hz, 400 Hz, 2.5 kHz, 9 kHz), so move a band and its part of the preset moves with it. Presence and De-harsh are the ones I use most on vocals; Mud Cut on anything boxy. Amount scales the whole curve.
+- **Preset** — A curve laid on top of your knobs: its four gains add to the four bands' gains wherever each band's frequency is set. They're aimed at the default frequencies (80 Hz, 400 Hz, 2.5 kHz, 9 kHz), so move a band and its part of the preset moves with it. Presence and De-harsh are the ones I use most on vocals; Mud Cut on anything boxy.
 
 ---
 
