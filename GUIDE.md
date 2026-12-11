@@ -14,14 +14,14 @@ A few things hold for all of them, so I'll say them once:
 
 ## Contents
 
-- [The mod LFO (on every effect but the EQs and Tri Squash)](#the-mod-lfo)
+- [The mod LFO (on every effect but the EQs and Over Top)](#the-mod-lfo)
 - Glitch and lo-fi: [Kit Glitch](#kit-glitch) · [Crumble](#crumble) · [Bloom Field](#bloom-field) · [Data Rot](#data-rot)
 - Reverbs: [Abyss Verb](#abyss-verb) · [Great Hall](#great-hall) · [Iron Verb](#iron-verb) · [Halo Rise](#halo-rise)
 - Delays: [Hot Echo](#hot-echo) · [Petal Echo](#petal-echo) · [Step Echo](#step-echo) · [Clock Shift](#clock-shift) · [Echo Memory](#echo-memory)
 - Filters: [Band Stack](#band-stack) · [Comb Tine](#comb-tine) · [Crease Filter](#crease-filter) · [Dusk LP](#dusk-lp) · [Morph Filter](#morph-filter)
 - Pitch and modulation: [Freq Drift](#freq-drift) · [Grain Shift](#grain-shift) · [Phase Blend](#phase-blend) · [Spiral Flange](#spiral-flange) · [Vista Chorus](#vista-chorus)
 - Tape and vinyl: [Tape Wow](#tape-wow) · [Worn Copy](#worn-copy) · [Needle Drop](#needle-drop)
-- Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Twin Drive](#twin-drive) · [Tri Squash](#tri-squash) · [Step Gate](#step-gate)
+- Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Twin Drive](#twin-drive) · [Over Top](#over-top) · [Step Gate](#step-gate)
 - EQ: [Precision EQ](#precision-eq) · [Strip EQ](#strip-eq)
 
 ---
@@ -625,20 +625,28 @@ Every effect except the three EQs ends with the same five controls. They run one
 
 ---
 
-## Tri Squash
+## Over Top
 
-**What I reach for it for:** the "everything louder, everything closer" button for the main bus. Hit the pad on a breakdown and the reverb tails, hat ghosts and room noise all jump forward; let go and the mix drops back to normal. It's Live FX only, so it lives on pad A or B.
+**What I reach for it for:** the "everything louder, everything closer" move on the main mix. Hit the pad on a breakdown and the reverb tails, hat ghosts and room sound all jump forward; let go and the mix drops back to normal. It's Live FX only, so it lives on pad A or B.
 
-**Start here:** press near the middle of the pad. That's Depth around 50% with both directions on, an obvious squash without much change in level. Then slide up for more lift and right for more of everything.
+**Start here:** press near the middle of the pad. That's the classic setting, half blended in: obvious, but not wrecked. Then drag right for harder, up for brighter and fizzier, down for punchier.
 
-- **Depth (X)** — How much of it you hear. I think of it as a parallel compression fader: left is the dry mix, right is fully squashed. Past 70% transients get visibly flatter and quiet details get loud, so this is the one I ride.
-- **Up/Down (Y)** — Which way it squashes. Down at the bottom only pushes the loud parts down. That's tighter and punchier, more like a regular compressor on each band. Up at the top only lifts the quiet parts. That's the airy, everything-in-your-face sound, where the tails swell back up after every hit. The middle does both at full, which is the most extreme and the one I use most.
+- **Depth (X): how hard.** It's two moves in one. The left half blends from dry to fully squashed, like a parallel compression fader. The right half keeps it fully squashed and drives into it: the level detectors see up to 8 dB more, so more of every band is over the top threshold and pushed down hard. Center-right is my sweet spot; the far right is a brick of sound, great for a few bars.
+- **Shape (Y): which kind.** It moves four things at once, so every height on the pad sounds different:
+  - **Middle:** the classic setting. Both directions at full, normal speed. The densest, most "over the top" spot.
+  - **Down:** the upward lift fades out and it slows down (up to 4×), with a little more low end. That turns it into a punchy, pumping multiband compressor: the kick ducks everything and it breathes back. Good for glue on drums.
+  - **Up:** the downward push eases off and it speeds up (up to 4× faster), and the top gets brighter. Tails and noise explode, the highs fizz and flutter, and quiet details sound right in your ear.
 
-**How it works.** It splits the mix into lows (under 120 Hz), mids and highs (over 2.5 kHz) and gives each band a target level. A band louder than its target gets pushed down hard; a quieter one gets pulled up, by up to 24 dB. Each band follows its own level, so a loud kick doesn't stop the hats from being lifted. The level follower rises fast (3 ms) and falls slowly (120 ms), and that slow fall is the breathing you hear: after a hit, the lift swells back in. Anything under about −70 dB is left alone, so silence and noise floors don't get pumped up.
+**How it works.** It splits the mix into lows (under 120 Hz), mids and highs (over 2.5 kHz). Each band has two thresholds: above the upper one it's pushed down hard (10:1 on the lows up to as hard as it goes on the highs), and below the lower one it's pulled up (0.8 dB for every dB under, up to 30 dB). Between the two it's left alone. Then each band gets a big makeup boost. The result is that every band is herded into a narrow window of level, which is why everything comes out sounding the same loudness: dense and forward.
 
-**Why the crossovers matter.** Upward compression lifts quiet bands a lot, and near a crossover a quiet band is mostly leakage from its neighbor. With ordinary filters that leakage is out of phase, so lifting it *cancels* the neighbor. My first build did exactly that: a fading note got quieter. The Linkwitz-Riley crossovers keep neighboring bands in phase, so lifting one only ever adds.
+**Where the numbers come from.** The freeware plugin everyone knows for this sound isn't open source, so I couldn't read its code. The open-source stand-in for it is the multiband compressor in the Vital synth (GPLv3), so I studied that. The crossover points, thresholds, ratios, makeup gains and per-band attack and release times are Vital's defaults. The code is my own: copying GPL code would have put the whole project under the GPL.
 
-**Why no other controls.** As a Live FX, only X and Y ever move, and every other control sits at its default. So I left out the knobs you couldn't reach and picked the times, targets and ratios myself.
+**Where mine differs, and why:**
+- **No lift for very quiet sound.** Vital will lift silence by 30 dB. On the bento that means hiss every time you hold the pad, so sound under about −70 dB is left alone.
+- **Hits are caught straight away.** Holding a quiet band 30 dB up and then waiting 1–3 ms to react to a hit let the hit through as a spike; on hats they slammed into the output limiter. Mine reacts within a third of a millisecond.
+- **Gentler crossovers** (12 dB/octave, for CPU). They're the in-phase kind, so lifting a quiet band adds to its neighbors and never cancels them.
+
+**Why no other controls.** As a Live FX, only X and Y ever move, and every other control sits at its default. So I made each axis move several things at once, and a level trim measured over the whole pad keeps it from jumping in volume as you move.
 
 ---
 
