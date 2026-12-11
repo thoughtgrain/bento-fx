@@ -314,7 +314,7 @@ const mp_fx_desc mp_bandstack_desc =
 	sizeof(bandstack_state), 0,
 	bandstack_init, bandstack_reset, bandstack_process, 0,
 	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
-	k_choices, "Thoughtgrain", MP_CATEGORY_FILTER,
+	k_choices, "Thoughtgrain", MP_CATEGORY_EQ,
 };
 
 MP_FX_ENTRY(mp_bandstack_desc);

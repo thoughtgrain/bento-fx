@@ -56,7 +56,7 @@ You don't have to copy all 35. Each effect is its own folder, so take only the o
 |---|---|---|---|
 | [Kit Glitch](#kit-glitch) | Multi | Glitch / Chaos | Stutters, reverses, pitch jumps, gates and crush, from gentle to intense, on the grid or on every hit |
 | [Abyss Verb](#abyss-verb) | Reverb | Decay / Mix | Small rooms to vast halls; Decay sets the space's size too |
-| [Band Stack](#band-stack) | Filter | Shift / Mix | Eight-band level shaper: flat at 100%, telephone or radio when you pull bands down |
+| [Band Stack](#band-stack) | EQ | Shift / Mix | Eight-band level shaper: flat at 100%, telephone or radio when you pull bands down |
 | [Bloom Field](#bloom-field) | Delay & Loop | Freeze / Glitch | Listens for each new note: it blooms into a pad, and its first moment repeats |
 | [Clock Shift](#clock-shift) | Delay & Loop | Clock / Fdbk | Delay and micro-looper on one clock: slow it down and everything gets longer, lower and grainier |
 | [Comb Tine](#comb-tine) | Filter | Freq / Fdbk | Deep, lo-fi tuned stereo comb: ringing strings or hollow tubes |
@@ -1010,6 +1010,7 @@ audio/
 - **Grit Forge's level now holds as you turn Drive up.** Its compensation only suited full-scale input, so at ordinary levels Drive made it up to 9 dB louder; a measured trim keeps it within a few dB. Projects that use it will be quieter than before.
 - **Four new performance effects:** **Bloom Field** (a listening sampler: each note blooms into a pad and its start repeats), **Halo Rise** (shimmer reverb), **Swell Press** (a playable compressor: sag, bouncy or twitchy gain, swells, dynamic EQ) and **Worn Copy** (tape generations, failures and a tape stop).
 - **Five more new effects:** **Twin Drive** (an overdrive and a fuzz, chained either way, side by side or ring-multiplied), **Step Echo** (a delay whose clock steps through intervals, so echoes become melodies), **Clock Shift** (a delay and micro-looper on one clock you slow down and speed up), **Data Rot** (a codec breaking up: sparkly dropouts and lost packets) and **Echo Memory** (a delay that pulls fragments from the last 2.7 s, scattered, reversed or shifted). All five start somewhere you can hear.
+- **Band Stack moves to EQ** in the FX browser (it was under Filter), next to the other two EQs.
 - **New effect: Tri Squash**, a Live FX-only three-band upward and downward compressor: Depth on X, Up/Down on Y.
 - Usage guide: [`GUIDE.md`](GUIDE.md) goes through every control of every effect, with how I use it and why.
 - **Reverbs:** Freeze and Mod on all three; Great Hall feeds the stereo difference into its tail; Abyss Verb adds early reflections under 0.5 s; Iron Verb gets Air. Their cores run at 12 kHz.
