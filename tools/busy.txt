@@ -29,3 +29,8 @@ swellpress dyn=0.8 phys=-0.7 swell=0.5 eq=0.7 gate=0.5
 worncopy wow=1 flut=1 sat=1 fail=1 gens=10 hiss=1 width=1
 halorise decay=20 shim=1 rise=1 intv=2 mod=1 pre=100
 bloomfield frz=1 glt=1 err=1 tex=0.5 spread=1 oct=2 sus=1 sens=1 size=235
+twindrive drva=1 drvb=1 mode=3 blend=0.5
+stepecho fdbk=0.95 steps=2 glide=0.5 time=9
+clockshift clock=12 fdbk=0.9 time=1 glide=0.5
+datarot loss=1 speed=3 pkts=2 pamt=1 weight=0
+echomemory scan=1 spread=1 coll=1 modify=5 drift=1 time=20

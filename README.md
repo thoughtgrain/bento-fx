@@ -1,8 +1,8 @@
 # bento-fx
 
-Twenty-nine audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
+Thirty-four audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
 
-The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**, and every one fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
+The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**, and every one fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
 
 🎧 **Listen first:** [`audio/kit-glitch-demo.mp3`](audio/kit-glitch-demo.mp3) (Kit Glitch going from dry to wild) and [`audio/audition.mp3`](audio/audition.mp3) (the other effects, five seconds each; the order is in [`audio/audition-timeline.txt`](audio/audition-timeline.txt)).
 
@@ -34,7 +34,7 @@ You need bento firmware with plugin support (SDK 1.0 / plugin ABI 1.0).
    **Merge, don't replace:** your card's `Plugins` folder may already hold other plugins (1010music's own, for example). Copy these folders in next to them.
 3. Put the card back in the bento. The plugins show up in the FX browser, listed by category with **Thoughtgrain** as the creator.
 
-You don't have to copy all 29. Each effect is its own folder, so take only the ones you want.
+You don't have to copy all 34. Each effect is its own folder, so take only the ones you want.
 
 ## Live FX vs track insert
 
@@ -57,10 +57,13 @@ You don't have to copy all 29. Each effect is its own folder, so take only the o
 | [Abyss Verb](#abyss-verb) | Reverb | Decay / Mix | Small rooms to vast halls; Decay sets the space's size too |
 | [Band Stack](#band-stack) | Filter | Shift / Mix | Eight-band level shaper: flat at 100%, telephone or radio when you pull bands down |
 | [Bloom Field](#bloom-field) | Delay & Loop | Freeze / Glitch | Listens for each new note: it blooms into a pad, and its first moment repeats |
+| [Clock Shift](#clock-shift) | Delay & Loop | Clock / Fdbk | Delay and micro-looper on one clock: slow it down and everything gets longer, lower and grainier |
 | [Comb Tine](#comb-tine) | Filter | Freq / Fdbk | Deep, lo-fi tuned stereo comb: ringing strings or hollow tubes |
 | [Crease Filter](#crease-filter) | Filter | Fold / Freq | Wavefolder into a resonant 8-mode filter |
 | [Crumble](#crumble) | Multi | SRR / Bits | Lo-fi box: bits, sample rate, drive, ring mod, drop-outs, stutters |
+| [Data Rot](#data-rot) | Multi | Loss / Pkt Amt | A codec squeezed too hard: sparkly, watery dropouts, lost and stuck packets |
 | [Dusk LP](#dusk-lp) | Filter | Freq / Reso | 24 dB resonant low-pass with a tempo-synced LFO |
+| [Echo Memory](#echo-memory) | Delay & Loop | Scan / Collect | A delay with a 2.7 s memory: echoes pulled from anywhere in it, scattered, reversed or shifted |
 | [Freq Drift](#freq-drift) | Multi | Shift / Alt | Frequency shifter: from gentle phasing to metallic clang |
 | [Grain Shift](#grain-shift) | Multi | Tune / Fdbk | Granular pitch shifter, ±2 octaves, with feedback cascades |
 | [Great Hall](#great-hall) | Reverb | Size / Mix | Big-space reverb with early reflections, up to 20 s, and Freeze |
@@ -76,10 +79,12 @@ You don't have to copy all 29. Each effect is its own folder, so take only the o
 | [Punch Shaper](#punch-shaper) | Compressor | Attack / Sustain | Transient shaper: more or less snap, more or less body |
 | [Spiral Flange](#spiral-flange) | Multi | Speed / Fdbk | Barber-pole flanger that sweeps forever in one direction |
 | [Squeeze](#squeeze) | Compressor | Thresh / Makeup | Stereo compressor with a sidechain high-pass |
+| [Step Echo](#step-echo) | Delay & Loop | Fdbk / Int B | Delay whose clock steps through intervals, so the repeats come back as a melody |
 | [Step Gate](#step-gate) | Other | Depth / Length | 16-step rhythmic gate locked to the song |
 | [Strip EQ](#strip-eq) | EQ | Mid Hz / Mid | Mixing-desk EQ: shelves, sweepable mid, cuts |
 | [Swell Press](#swell-press) | Compressor | Dynamics / Swell | A compressor you play: compress, limit or sag; bouncy or twitchy gain; notes that swell in |
 | [Tape Wow](#tape-wow) | Multi | Depth / Speed | Tape wobble, band-limiting and hiss |
+| [Twin Drive](#twin-drive) | Amp/Cabinet | A Drive / B Fuzz | An overdrive and a fuzz: chained either way, side by side, or ring-multiplied |
 | [Vista Chorus](#vista-chorus) | Multi | Depth / Speed | Wide three-voice chorus that keeps the lows centered |
 | [Worn Copy](#worn-copy) | Multi | Wow / Failure | Tape copied until it falls apart: wow, flutter, saturation, failures, four machines, and a tape stop |
 
@@ -195,6 +200,23 @@ The pad waits 25 ms after the note starts (so the attack doesn't end up in it), 
 
 It records and plays at 24 kHz, so the pad and the repeats stop at about 11 kHz. Memory is the limit on Size: two pad recordings and two glitch recordings (one plays while the next records) take the whole 64 KB.
 
+### Clock Shift
+
+A delay and a micro-looper that share one clock. The memory is a line of cells written at the clock's rate, so the clock sets everything: halve it and every time in the line doubles and whatever's already in it drops an octave, like slowing a tape. Lower clocks are also grainier, since each cell averages more of the input.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Clock | 48k … 2k (13 steps: octaves, with fifths and fourths between) | 16k | **X.** The memory's clock. Down is longer, lower and grainier |
+| Glide | 0–100% | 30% | How fast the clock reaches a new step. 0 jumps; higher swoops like a tape slowing |
+| Time | 2–100% | 35% | The echo, as a share of the line: the line is 0.34 s at 48k, 1 s at 16k and 8 s at 2k, so lower clocks give longer echoes |
+| Fdbk | 0–100% | 45% | **Y.** Feedback, through Tone and a soft clip |
+| Loop | Off, On | Off | *On:* stops writing and plays the last Length of the line round and round, with a short crossfade at the seam |
+| Length | 2–100% | 25% | Loop length, as a share of the line |
+| Speed | Forward, Reverse, Half, Double, Half Rev | Forward | How the loop plays. Half and Double are an octave down and up |
+| Tone | 500 Hz–16 kHz | 6 kHz | Low-pass on the echoes |
+| Mix | 0–100% | 40% | Dry/wet |
+| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Clock, Glide, Time, Fdbk, Length, Tone, Mix |
+
 ### Comb Tine
 
 A deep, lo-fi comb filter tuned to a pitch. It's a feedback comb and a feed-forward comb on the same delay: the feedback makes the peaks at the pitch's harmonics ring, and the feed-forward digs the notches between them, so the whole spectrum is carved into teeth (at the defaults, peaks stand nearly 40 dB above the notches). **Plus** rings like a plucked string; **Minus** sounds hollow and an octave lower. Left and right can be detuned apart, and an LFO can bend the tuning.
@@ -257,6 +279,22 @@ The lo-fi box. In order: stutter (Freeze) → overdrive → sample-rate and bit 
 
 On the pad, **Y** is Bits.
 
+### Data Rot
+
+The sound of audio squeezed too hard: a low-bitrate MP3, a video call breaking up. It works the way a codec loses sound. Every frame it measures eight bands (120 Hz to 9 kHz) and drops the ones much quieter than the loudest, so which bands survive flickers from frame to frame. That flicker is the sparkle. The bands work on the middle of the stereo image; the sides follow their average.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Loss | 0–100% | 55% | **X.** How readily quieter bands get dropped. More Loss drops more |
+| Speed | 3–60 ms | 20 ms | Frame length. Short is a fizzy sparkle; long is a slow, watery flicker |
+| Bandwdth | 2–8 bands | 7 | How many bands are kept, from the bottom up. Lower is a lower bitrate |
+| Weight | Dark, Neutral, Bright | Neutral | Which bands it favors keeping |
+| Packets | Clean, Loss, Repeat | Loss | *Loss:* drops whole frames (a bad connection). *Repeat:* replays the last frame instead (a skipping CD) |
+| Pkt Amt | 0–100% | 15% | **Y.** How often Packets happens |
+| Inverse | Off, On | Off | *On:* plays only what was taken away |
+| Mix | 0–100% | 100% | Dry/wet |
+| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Loss, Speed, Bandwdth, Pkt Amt, Mix |
+
 ### Dusk LP
 
 A resonant 24 dB/octave low-pass with a built-in LFO. **Lag** offsets the right channel's LFO for movement across the stereo field; **Spread** pulls the two cutoffs apart.
@@ -274,6 +312,22 @@ A resonant 24 dB/octave low-pass with a built-in LFO. **Lag** offsets the right 
 | Keytrk | 0–100% | 0% | Cutoff follows the track's notes (inserts) |
 | Shape | Sine, Tri, Saw, Ramp, Square, S&H | Sine | The LFO's wave. S&H holds a new random value each cycle |
 | LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Reso, Drive, Spread, Depth, Speed, Lag |
+
+### Echo Memory
+
+A delay with a memory. Everything you play goes into the last 2.7 seconds of memory (8-bit mu-law at 24 kHz, the grain of an old sampler), and the echoes are fragments pulled from anywhere in it. Each fragment is Time long and overlaps the next by half, so they join smoothly. The two sides pick their fragments separately.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Time | 20–1000 ms | 300 ms | Fragment length, and the echo time when Scan is 0 |
+| Scan | 0–100% | 25% | **X.** How far back the fragments start. At 0 it's a plain delay of Time; up, it reaches back to the oldest moment it holds |
+| Spread | 0–100% | 30% | How far each fragment's start wanders at random, and how far the two sides drift apart |
+| Collect | 0–100% | 50% | **Y.** Writes the echoes back into the memory with what you play, so they echo again and the past builds on itself |
+| Modify | Off, Reverse, Oct Up, Oct Down, Stutter, Random | Off | How each fragment plays. Stutter plays each start twice; Random picks one of the four per fragment |
+| Drift | 0–100% | 20% | The Scan point wanders slowly on its own |
+| Tone | 800 Hz–11 kHz | 6 kHz | Low-pass on the echoes |
+| Mix | 0–100% | 40% | Dry/wet |
+| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Time, Scan, Spread, Collect, Drift, Tone, Mix |
 
 ### Freq Drift
 
@@ -558,6 +612,22 @@ A stereo-linked compressor. The detector listens to a high-passed copy of the in
 | Glue | 0–100% | 0% | Program-dependent release, as bus compressors have: quick peaks recover at Release, held reduction recovers up to four times slower, so a mix holds together instead of pumping |
 | LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Thresh, Makeup, Attack, Release, Knee, Glue, SC HPF, Mix |
 
+### Step Echo
+
+A delay whose clock steps through up to three intervals, so the repeats come back at new pitches. It works like a bucket-brigade delay when you change its clock: raise the clock a fifth and what's in the line plays a fifth up (and the delay gets shorter, as on the real thing). With feedback, each repeat that crosses a step picks up that step's change, so 0, +7, +12 turns one note into a rising arpeggio.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Time | 1/64 … 1/2 (13 values) | 1/8 | Delay time at Int A = 0. Times longer than 0.68 s halve until they fit |
+| Fdbk | 0–100% | 55% | **X.** Feedback, through Tone and a soft clip |
+| Int A, Int B, Int C | −12 to +12 semitones | 0, +7, +12 | The intervals the clock steps through. **Y** is Int B |
+| Steps | 1, 2, 3 | 2 | How many of A, B and C it cycles through. 1 holds A |
+| Rate | 1/64 … 1/2 (13 values) | 1/4 | How long each step lasts, in time with the song |
+| Glide | 0–100% | 10% | Slides the clock between steps. 0 jumps; 100% takes the whole step |
+| Tone | 800 Hz–12 kHz | 5 kHz | Low-pass in the loop |
+| Mix | 0–100% | 30% | Dry/wet |
+| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Fdbk, Int A, Int B, Int C, Glide, Tone, Mix, Steps |
+
 ### Step Gate
 
 A 16-step rhythmic gate (the classic trance gate). Each step has its own level, and Length, Attack and Release shape every pulse. While the song plays, the steps follow its position, so the pattern stays locked to the bar. Stopped, it runs on its own at the tempo.
@@ -637,6 +707,22 @@ An old tape machine: pitch wobble, a narrowed frequency band, and hiss. The wobb
 | Age | 0–100% | 0% | Wears the tape: soft saturation, a slow gain riding (up to 4 dB), and now and then a dropout of 30 to 150 ms (about every 2 s at full) |
 | LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Depth, Speed, Base, Width, Noise, Age, Mix |
 
+### Twin Drive
+
+Two different drives in one box. A is a smooth overdrive; B is a fuzz with its lows trimmed (so it stays tight) and its clipper pushed off-center (that's the sputtery edge). Both clippers are anti-aliased, and each drive is level-matched, so turning one up changes the tone more than the loudness.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| A Drive | 0–100% | 50% | **X.** Overdrive, up to 26 dB of gain into a soft clipper |
+| A Tone | 800 Hz–16 kHz | 5 kHz | Low-pass after the overdrive |
+| B Fuzz | 0–100% | 35% | **Y.** Fuzz, up to 38 dB of gain |
+| B Tone | 800 Hz–16 kHz | 3.5 kHz | Low-pass after the fuzz |
+| Mode | A > B, B > A, Parallel, Ring | A > B | The order. The two series orders sound quite different, since the second drive shapes the first. Parallel runs them side by side. Ring multiplies them, for a ring-mod snarl that follows your playing |
+| Blend | 0–100% | 70% | Series: how much of the second drive you hear (0% is the first alone). Parallel: A against B. Ring: the plain sum against the product |
+| Level | −12 to +12 dB | 0 dB | Output trim |
+| Mix | 0–100% | 100% | Dry/wet |
+| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: A Drive, A Tone, B Fuzz, B Tone, Blend, Level, Mix |
+
 ### Vista Chorus
 
 A wide stereo chorus for anything from subtle movement to a huge stereo image. The input is high-passed before the chorus, so the low end stays centered and tight. Three voices per side drift on slow LFOs, with the right side moving opposite to the left.
@@ -692,10 +778,13 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 | Abyss Verb | 37 KB | 6.9 KB |
 | Band Stack | none | 3.5 KB |
 | Bloom Field | 64 KB | 9.0 KB |
+| Clock Shift | 64 KB | 4.3 KB |
 | Comb Tine | 16 KB | 4.9 KB |
 | Crease Filter | none | 7.0 KB |
 | Crumble | 64 KB | 5.9 KB |
+| Data Rot | 11 KB | 4.8 KB |
 | Dusk LP | none | 5.4 KB |
+| Echo Memory | 64 KB | 5.8 KB |
 | Freq Drift | none | 5.4 KB |
 | Grain Shift | 64 KB | 4.7 KB |
 | Great Hall | 49 KB | 8.3 KB |
@@ -711,10 +800,12 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 | Punch Shaper | none | 4.4 KB |
 | Spiral Flange | 16 KB | 4.9 KB |
 | Squeeze | none | 3.7 KB |
+| Step Echo | 64 KB | 4.2 KB |
 | Step Gate | none | 4.5 KB |
 | Strip EQ | none | 3.5 KB |
 | Swell Press | none | 5.2 KB |
 | Tape Wow | 8 KB | 6.2 KB |
+| Twin Drive | none | 4.9 KB |
 | Vista Chorus | 4 KB | 4.4 KB |
 | Worn Copy | 64 KB | 8.5 KB |
 
@@ -764,6 +855,11 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Halo Rise | new | new | 29.6% |
 | Worn Copy | new | new | 25.6% |
 | Swell Press | new | new | 23.1% |
+| Echo Memory | new | new | 29.4% |
+| Data Rot | new | new | 28.5% |
+| Twin Drive | new | new | 27.9% |
+| Step Echo | new | new | 22.7% |
+| Clock Shift | new | new | 20.7% |
 
 **Crumble was the one over the line, so I rewrote it.** The old loop ran the grid, stutter, recording, ring mod and drop-outs every frame whether they were doing anything or not, about 90 instructions a frame before it even reached the crusher. Now I split each block into stretches at every grid point and wherever a stutter or drop-out starts or ends. Inside a stretch nothing changes, so each stage gets its own small loop, and only runs if it's active. mu-law is all integers now: `1 + 255|x|` as a float is already the G.711 log curve in its bit pattern, so I round that pattern to the step with a reciprocal multiply and turn it straight back, with no float conversions in between. The dither takes one random number a frame for both channels. Even so, mu-law costs about twice what Linear does, so it holds each value for at least two frames (SRR 2). Worst case is now 27.4% with mu-law and 24.8% with Linear at SRR 1, everything on, LFO included (it was 34.1% and 32.7%). The defaults, and any setting without Dither, Freeze or Drop, sound the same as before. Those three still behave the same way, but their random numbers come out in a different order.
 
@@ -864,6 +960,9 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
   - Grit Forge's ADAA cuts aliasing by about 10 dB at full drive.
   - Crumble's mu-law keeps quiet tails 15 dB cleaner than linear at the same bits.
   - Step Gate's swing lands within a frame.
+  - Step Echo's repeats land on their intervals (0, +7 and +12 measure as written); halving Clock Shift's clock drops the echo an octave, and its Half loop plays an octave down.
+  - Echo Memory at Scan 0 echoes on Time (300 ms and 500 ms both measure within 10 ms); Oct Up and Oct Down land an octave either side, and Reverse keeps the pitch.
+  - Twin Drive stays within about 4 dB of the dry level across both drives in every mode.
   - Sleep wakes in the same block a hit arrives, including one still in a reverb's pre-delay.
 
 ## What's in this repo
@@ -894,6 +993,7 @@ audio/
 - **EQ presets:** Band Stack, Precision EQ and Strip EQ get Preset and Amount controls: a curve laid on top of the knobs, level-matched, at no extra CPU.
 - **Grit Forge's level now holds as you turn Drive up.** Its compensation only suited full-scale input, so at ordinary levels Drive made it up to 9 dB louder; a measured trim keeps it within a few dB. Projects that use it will be quieter than before.
 - **Four new performance effects:** **Bloom Field** (a listening sampler: each note blooms into a pad and its start repeats), **Halo Rise** (shimmer reverb), **Swell Press** (a playable compressor: sag, bouncy or twitchy gain, swells, dynamic EQ) and **Worn Copy** (tape generations, failures and a tape stop).
+- **Five more new effects:** **Twin Drive** (an overdrive and a fuzz, chained either way, side by side or ring-multiplied), **Step Echo** (a delay whose clock steps through intervals, so echoes become melodies), **Clock Shift** (a delay and micro-looper on one clock you slow down and speed up), **Data Rot** (a codec breaking up: sparkly dropouts and lost packets) and **Echo Memory** (a delay that pulls fragments from the last 2.7 s, scattered, reversed or shifted). All five start somewhere you can hear.
 - Usage guide: [`GUIDE.md`](GUIDE.md) goes through every control of every effect, with how I use it and why.
 - **Reverbs:** Freeze and Mod on all three; Great Hall feeds the stereo difference into its tail; Abyss Verb adds early reflections under 0.5 s; Iron Verb gets Air. Their cores run at 12 kHz.
 - **Delays and glitch:** Kit Glitch's Trigger (Grid, Hits, Touch) and crossfaded repeats; Petal Echo's Age, Duck and Freeze; Hot Echo's Warm and Duck; Crumble's continuous Bits, mu-law Curve and Dither.
