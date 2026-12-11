@@ -34,7 +34,7 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **LFO Depth** — How far it moves the control: at 100% it sweeps half the control's range either way. I start around 20–30% and go up from there. Negative flips the direction, which matters for Saw and Ramp. On frequency-type controls (Hz, times) the sweep is in octaves, so 30% on a filter cutoff is a musical wobble rather than a jump to the top.
 - **LFO Rate** — 0.02 to 10 Hz, used when Sync is Off. Below 0.2 Hz is "slowly evolving," 0.5–3 Hz is "obviously moving," and above 5 Hz starts to sound like tremolo or vibrato.
 - **LFO Sync** — Locks the cycle to the song, from 4 bars down to a 16th. While the song plays, it lands in the same spot in the bar every time, so a modulated filter or gate repeats the same way each pass. I use 1 bar or 2 bars for sweeps and 1/4 or 1/8 for rhythmic movement.
-- **LFO Shape** — Sine and Tri for smooth sweeps. Saw (falling) and Ramp (rising) for builds and drops. Square to flip between two settings. S&H for a new random value every cycle, which is great on Size, Freq or Error-type controls for "something different every bar."
+- **LFO Shape** — Sine and Tri for smooth sweeps. Saw (falling) and Ramp (rising) for builds and drops. Square to flip between two settings. S&H for a new random value every cycle, which is great on Size, Freq or Error-type controls for "something different every bar." (Bloom Field and Worn Copy are sine only: they needed the room for their own controls.)
 
 **Why it's a block-rate LFO.** It moves the control once per 128-frame block (2.7 ms). Most effects already smooth their controls inside a block, so you hear a glide, not steps. It costs about 0.2% CPU.
 
@@ -91,8 +91,9 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **Error** — Mistakes: detuned and reversed grains in the pad, and repeats that go backwards, drop an octave, cut short, start elsewhere or get skipped. 15–30% adds life. 70%+ falls apart beautifully.
 - **Texture** — Left takes bits away (down to 4) for a lo-fi pad; right adds a gritty drive. The center is clean.
 - **Spread** — Pans each grain somewhere random, so the pad goes wide even from a mono source. 50% is a comfortable width; 100% feels like it's all around you.
+- **Hold** — Stops listening. Whatever pad and repeat it has right now stay, whatever you play on top. It's my favorite performance move: play a chord, Hold on, solo over it, Hold off.
 - **How it works, and why that matters:** 25 ms after a note starts (past its attack), it records the next 107 ms and plays it back as two crossfading 50 ms grains from random spots. That's why the pad has no audible loop point. It also means very short staccato notes give a thin pad, because there's not much body to record. Sustained notes bloom best.
-- **LFO** — Error on a slow sine makes the pad drift in and out of "broken." Freeze on a synced square gives a rhythmic pad pulse.
+- **LFO** — Error on a slow sine makes the pad drift in and out of "broken." Freeze on a fast synced sine gives a rhythmic pad pulse.
 
 ---
 
@@ -499,7 +500,8 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **Hiss** — Tape noise; Model and Gens scale it. It's in the wet, so Mix takes it away.
 - **Tone** — Moves the band down or up by up to an octave, for a darker or brighter machine.
 - **Width** — Lets the right channel wobble on its own. A little is natural stereo tape; a lot is a wide, wobbly image.
-- **Stop** — The motor stops over half a second and the pitch falls to nothing; turn it off and it spins back up, then slides back into time. The dry cuts out while it's stopped, so it works at any Mix. Map it to a pad or a knob for a transition into a drop.
+- **Stop** — The motor stops over Stop Tm and the pitch falls to nothing; turn it off and it spins back up, then slides back into time. The dry cuts out while it's stopped, so it works at any Mix. Map it to a pad or a knob for a transition into a drop.
+- **Stop Tm** — How long the stop (and spin-up) takes. 300–500 ms is the classic "power off"; 1 s+ is a slow wind-down.
 - **Mix** — Dry/wet. At 100% you get the full tape; lower blends.
 - **Why it's darker than you might expect:** the tape runs at 24 kHz, so even Reel tops out around 11 kHz. Real tape loses that range anyway.
 - **LFO** — Gens on a very slow sine (0.05 Hz): the copy gets worse and recovers over half a minute.

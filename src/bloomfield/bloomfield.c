@@ -8,7 +8,7 @@
 //
 //  Listening: a fast level follower against a slow one; a note starts when
 //  the fast one jumps past the slow one (Sens sets how big a jump, and how
-//  quiet a note still counts).
+//  quiet a note still counts). Hold stops it listening, so what it has stays.
 //
 //  Freeze: 25 ms after a note starts (past its attack), the next 107 ms are
 //  recorded, and a pad made from them fades in over Swell while the last
@@ -47,8 +47,8 @@
 #define kCatch		600u		// Wait after a note starts before the pad records (25 ms)
 #define kEdge		48.0f		// Fades at a repeat's ends (2 ms)
 
-enum { kMix, kFreeze, kGlitch, kSize, kSens, kOctave, kSwell, kSustain, kError, kTexture, kSpread,
-	kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kMix, kFreeze, kGlitch, kSize, kSens, kOctave, kSwell, kSustain, kError, kTexture, kSpread, kHold,
+	kMRate, kMSync, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -63,14 +63,16 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "err",    "Error",   0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "tex",    "Texture", -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "spread", "Spread",  0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
-	TG_MOD_PARAMS(9),
+	{ "hold",   "Hold",    0.0f,   1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
+	TG_MOD_PARAMS_SINE(9),			// No LFO Shape (sine only): the 16-control limit
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...)
 static const unsigned char k_mod_to[] = { kFreeze, kGlitch, kSize, kSwell, kSustain, kError, kTexture, kSpread, kMix };
 static const char* const k_mod_names[] = { "Off", "Freeze", "Glitch", "Size", "Swell", "Sustain", "Error", "Texture", "Spread", "Mix" };
 static const char* const k_octave_names[] = { "Down", "Off", "Up" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, k_octave_names, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const k_off_on[] = { "Off", "On" };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, k_octave_names, 0, 0, 0, 0, 0, k_off_on, TG_MOD_CHOICES_SINE(k_mod_names) };
 
 typedef struct
 {
@@ -218,7 +220,7 @@ static void bloomfield_process(void* state, const mp_fx_block* blk)
 {
 	bloomfield_state* st = (bloomfield_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, TG_MOD_SINE_ONLY | kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate, hr = 0.5f * sr;
 	unsigned* const buf = st->buf;
@@ -233,6 +235,7 @@ static void bloomfield_process(void* state, const mp_fx_block* blk)
 	}
 
 	float frz = p[kFreeze], glt = p[kGlitch];
+	unsigned holding = tg_choice(p[kHold]);
 	float err = p[kError];
 	unsigned oct = tg_choice(p[kOctave]);
 	float rate = (oct == 0u) ? 0.5f : ((oct == 2u) ? 2.0f : 1.0f);
@@ -296,7 +299,7 @@ static void bloomfield_process(void* state, const mp_fx_block* blk)
 		st->fast = (st->fast < level) ? level : st->fast - (st->fast - level) * fminf(fast_r, 1.0f);
 		st->slow += (st->fast - st->slow) * fminf(slow_c, 1.0f);
 		st->since += n;
-		if (refractory < st->since  &&  floor_lvl < st->fast  &&  jump * st->slow < st->fast)
+		if (!holding  &&  refractory < st->since  &&  floor_lvl < st->fast  &&  jump * st->slow < st->fast)
 		{
 			st->since = 0;
 			// The pad: record soon, into the slot no pad is playing from
