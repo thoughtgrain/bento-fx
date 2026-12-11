@@ -14,9 +14,10 @@
 //  1.2: Source picks what drives the envelope. Notes: the ADSR above.
 //  Input: the input's own level, followed with Attack and Release, for an
 //  auto-wah or a filter that opens on every hit, as a Live FX too.
-//  Keytrk moves the cutoff with the notes (C4 plays Freq as set). Poles: 2
-//  (12 dB/octave, as before) or 4 (24, a second stage in front, without
-//  resonance). Drive saturates the input and the resonance, as in Dusk LP.
+//  Keytrk moves the cutoff with the notes (C4 plays Freq as set). Drive
+//  saturates the input and the resonance, as in Dusk LP. (It's 12 dB/octave:
+//  the 24 dB Poles option went when the next SDK capped plugins at 16
+//  controls.)
 //  With no input and nothing ringing, it sleeps.
 //
 
@@ -24,7 +25,7 @@
 
 #define kMaxHold	8.0f		// Seconds an envelope may sustain without a note-off
 
-enum { kAttack, kDecay, kSustain, kRelease, kFreq, kReso, kType, kEnv, kSource, kKeytrk, kPoles, kDrive, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kAttack, kDecay, kSustain, kRelease, kFreq, kReso, kType, kEnv, kSource, kKeytrk, kDrive, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -38,18 +39,16 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "env",     "Env",     -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },	// Up to +-5 octaves
 	{ "src",     "Source",  0.0f,   1.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "key",     "Keytrk",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
-	{ "poles",   "Poles",   0.0f,   1.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "drive",   "Drive",   0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(9),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Freq, Reso, Type, Env, Drive, Attack, Decay, Sustain, Release
-static const unsigned char k_mod_to[] = { 4, 5, 6, 7, 11, 0, 1, 2, 3 };
+static const unsigned char k_mod_to[] = { kFreq, kReso, kType, kEnv, kDrive, kAttack, kDecay, kSustain, kRelease };
 static const char* const k_mod_names[] = { "Off", "Freq", "Reso", "Type", "Env", "Drive", "Attack", "Decay", "Sustain", "Release" };
 
 static const char* const k_source_names[] = { "Notes", "Input" };
-static const char* const k_poles_names[] = { "2", "4" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, k_source_names, 0, k_poles_names, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, k_source_names, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 enum { env_idle, env_attack, env_decay, env_sustain, env_release };
 
@@ -57,7 +56,6 @@ typedef struct
 {
 	float		sample_rate;
 	tg_svf		f[2];
-	tg_svf		pre[2];			// The front stage, with Poles at 4
 	float		g, k;
 	unsigned	primed;
 
@@ -219,10 +217,9 @@ static void morphfilter_process(void* state, const mp_fx_block* blk)
 	unsigned driven = (0.0f < drive);
 	float in_gain = 1.0f + 3.0f * drive, in_norm = 1.0f / sqrtf(in_gain);
 	float res_gain = 0.25f + 1.25f * drive, res_norm = 1.0f / res_gain;
-	unsigned four = tg_choice(p[kPoles]);
 
 	// Coefficients every 8 frames, state in locals
-	tg_svf fl = st->f[0], fr = st->f[1], pl = st->pre[0], pr = st->pre[1];
+	tg_svf fl = st->f[0], fr = st->f[1];
 	for (unsigned i0 = 0; i0 < frames; i0 += 8u)
 	{
 		unsigned n = (frames - i0 < 8u) ? frames - i0 : 8u;
@@ -230,9 +227,7 @@ static void morphfilter_process(void* state, const mp_fx_block* blk)
 		float k_mid = kk + dk * half;
 		float g_mid = gg + dg * half;
 		tg_svf_coef c = tg_svf_make(g_mid, k_mid);
-		tg_svf_coef c0 = tg_svf_make(g_mid, 1.414f);
 		float bp = w_bp * k_mid;
-		float bp0 = w_bp * 1.414f;
 		for (unsigned i = i0; i < i0 + n; i++)
 		{
 			float xl = blk->in_l[i], xr = blk->in_r[i];
@@ -240,14 +235,6 @@ static void morphfilter_process(void* state, const mp_fx_block* blk)
 			{
 				xl = tg_sat_soft(xl * in_gain) * in_norm;
 				xr = tg_sat_soft(xr * in_gain) * in_norm;
-			}
-			if (four)
-			{
-				// The front stage morphs the same way, without resonance
-				tg_svf_out o = tg_svf_tick(&pl, xl, &c0);
-				xl = w_lp * o.lp + bp0 * o.bp + w_hp * o.hp;
-				o = tg_svf_tick(&pr, xr, &c0);
-				xr = w_lp * o.lp + bp0 * o.bp + w_hp * o.hp;
 			}
 			tg_svf_out o = tg_svf_tick(&fl, xl, &c);
 			blk->out_l[i] = tg_safe(w_lp * o.lp + bp * o.bp + w_hp * o.hp);
@@ -262,10 +249,8 @@ static void morphfilter_process(void* state, const mp_fx_block* blk)
 		gg += dg * (float)n;
 		kk += dk * (float)n;
 	}
-	st->f[0] = fl; st->f[1] = fr; st->pre[0] = pl; st->pre[1] = pr;
-	tg_svf_flush(&st->pre[0]);
-	tg_svf_flush(&st->pre[1]);
-	st->peak = fabsf(fl.ic1) + fabsf(fl.ic2) + fabsf(fr.ic1) + fabsf(fr.ic2) + fabsf(pl.ic2) + fabsf(pr.ic2);
+	st->f[0] = fl; st->f[1] = fr;
+	st->peak = fabsf(fl.ic1) + fabsf(fl.ic2) + fabsf(fr.ic1) + fabsf(fr.ic2);
 	st->g = g;
 	st->k = k;
 	tg_svf_flush(&st->f[0]);

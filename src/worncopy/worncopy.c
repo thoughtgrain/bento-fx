@@ -23,8 +23,10 @@
 //  the pitch dives and comes back) and, past halfway, sputters (a bad
 //  contact chattering for a moment).
 //
-//  Stop: the motor stops, over Stop Tm, and the pitch falls to nothing;
-//  turn it off and it spins back up, then slides back into time. The dry
+//  Stop: the motor stops and the pitch falls to nothing, in 0.2 s (Quick),
+//  0.5 s (Normal) or 1.2 s (Slow); turn it off and it spins back up as
+//  fast, then slides back into time. (The stop time used to be its own
+//  control; it moved into Stop to keep the plugin at 16 controls.) The dry
 //  sound is cut while it's stopped, so it works at any Mix.
 //
 //  The wet path runs at half the sample rate, like the line (the band stops
@@ -38,7 +40,7 @@
 
 #define kLineFrames	16384u		// Half-rate stereo frames: 0.68 s at 48 kHz, 64 KB
 
-enum { kWow, kFlutter, kSaturate, kFailure, kModel, kGens, kHiss, kTone, kWidth, kStop, kStopTime, kMix,
+enum { kWow, kFlutter, kSaturate, kFailure, kModel, kGens, kHiss, kTone, kWidth, kStop, kMix,
 	kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
@@ -52,8 +54,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "hiss",  "Hiss",     0.0f,   1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "tone",  "Tone",     -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "width", "Width",    0.0f,   1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
-	{ "stop",  "Stop",     0.0f,   1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
-	{ "stime", "Stop Tm",  100.0f, 1200.0f, 500.0f, mp_unit_ms,      mp_curve_exp },
+	{ "stop",  "Stop",     0.0f,   3.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "mix",   "Mix",      0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(9),
 };
@@ -62,8 +63,10 @@ static const mp_param_desc k_params[kParamCount] =
 static const unsigned char k_mod_to[] = { kWow, kFlutter, kSaturate, kFailure, kGens, kHiss, kTone, kWidth, kMix };
 static const char* const k_mod_names[] = { "Off", "Wow", "Flutter", "Saturate", "Failure", "Gens", "Hiss", "Tone", "Width", "Mix" };
 static const char* const k_model_names[] = { "Cassette", "VHS", "Reel", "Microcass" };
-static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_model_names, 0, 0, 0, 0, k_off_on, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+// Stop: Off, or on with how long the motor takes to stop (and spin back up)
+static const char* const k_stop_names[] = { "Off", "Quick", "Normal", "Slow" };
+static const float k_stop_s[4] = { 0.5f, 0.2f, 0.5f, 1.2f };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_model_names, 0, 0, 0, 0, k_stop_names, 0, TG_MOD_CHOICES(k_mod_names) };
 
 // The machines: band edges, hiss, wow and flutter scale, drive scale
 typedef struct { float lp, hp, hiss, wow, flutter, drive; } model;
@@ -92,6 +95,7 @@ typedef struct
 	float		drop_left;			// Frames left in a dropout
 	float		sputter_left;		// ... in a sputter
 	float		speed;				// Stop: the motor's speed, 0..1
+	float		stop_s;				// Stop: how long the last stop took (seconds), for the spin-up
 	float		lag;				// ... how far behind it fell (frames)
 	float		xf;					// ... the slide back into time, 1 -> 0
 	float		dry;				// The dry level (cut while stopped)
@@ -118,6 +122,7 @@ static void worncopy_reset(void* state)
 	st->fphase[1] = 0.37f;
 	st->fail_g = st->fail_target = 1.0f;
 	st->speed = st->dry = 1.0f;
+	st->stop_s = 0.5f;
 	st->d[0] = st->d[1] = 0.004f * sr;
 }
 
@@ -160,6 +165,10 @@ static void worncopy_process(void* state, const mp_fx_block* blk)
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate;
 	unsigned stop_on = tg_choice(p[kStop]);
+	if (3u < stop_on)
+		stop_on = 3u;
+	if (stop_on)
+		st->stop_s = k_stop_s[stop_on];		// Kept for the spin-up after it's off
 	unsigned stopping = stop_on  ||  st->speed < 1.0f  ||  0.0f < st->lag  ||  st->dry < 1.0f;
 
 	// Asleep: no hiss, no input, nothing left in the line, not stopping
@@ -245,8 +254,8 @@ static void worncopy_process(void* state, const mp_fx_block* blk)
 		st->drop_left = st->sputter_left = 0.0f;
 	}
 
-	// Stop: the motor slows to 0 over Stop Tm, and spins back up as fast
-	float accel2 = 2.0f / (p[kStopTime] * 0.001f * sr);		// Per wet frame (every other frame)
+	// Stop: the motor slows to 0 over the chosen time, and spins back up as fast
+	float accel2 = 2.0f / (st->stop_s * sr);		// Per wet frame (every other frame)
 	float xf_step = 2.0f / (0.02f * sr);
 	float max_lag = 2.0f * (float)kLineFrames - 2.0f * base - 0.004f * sr - 64.0f;	// What the line holds behind the wobble and kinks
 	if (max_lag < 0.0f)

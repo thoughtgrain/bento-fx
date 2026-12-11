@@ -104,7 +104,7 @@ A few conventions that apply everywhere:
 - **Freeze** (the four reverbs, Petal Echo): holds what's in the effect and stops taking new input. It only holds while the effect is engaged; as a Live FX, letting go of the pad lets the tail ring out as usual.
 - **Sync** (Phase Blend, Spiral Flange): locks the LFO or sweep to the song, from 4 bars down to a 16th. While the song plays it sits at the same place in the bar every time; stopped, it runs on at the synced rate.
 - **The mod LFO** (every effect except the three EQs and Over Top): see [below](#the-mod-lfo).
-- **Preset** (the three EQs): a ready-made curve laid on top of the knobs, with Amount for how much. A plugin can't move its own knobs (the bento owns them), so the preset adds to them rather than setting them.
+- **Preset** (the three EQs): a ready-made curve laid on top of the knobs (Band Stack and Strip EQ also have Amount, for how much). A plugin can't move its own knobs (the bento owns them), so the preset adds to them rather than setting them.
 - **Sleep:** with no input above −80 dB for long enough that nothing is left ringing inside, an effect skips its work and passes the dry signal through, so silent tracks cost next to nothing. It wakes in the same block audio arrives. Tape Wow, Worn Copy and Needle Drop don't sleep while their noise controls are up, since the hiss is part of the sound.
 - **Safety limiter:** every output goes through a soft limiter that does nothing below 0.9 and never passes 1.5. That's why a screaming resonance or a +18 dB boost can't hurt your ears or knock the plugin offline (the bento turns off any plugin whose output goes non-finite).
 
@@ -134,7 +134,7 @@ Every effect except the EQs (Band Stack, Precision EQ, Strip EQ) has an LFO that
 |---|---|---|---|
 | LFO Rate | 0.02–10 Hz | 1 Hz | Speed, when Sync is Off |
 | LFO Sync | Off, 4 bar, 2 bar, 1 bar, 1/2, 1/4, 1/8, 1/16 | Off | One cycle per note value. While the song plays it sits at the same place in the bar every time |
-| LFO Shape | Sine, Tri, Saw, Ramp, Square, S&H | Sine | S&H holds a new random value each cycle |
+| LFO Shape | Sine, Tri, Saw, Ramp, Square, S&H | Sine | S&H holds a new random value each cycle. Bloom Field has no Shape (sine only), to stay at 16 controls |
 | LFO Depth | −100 to +100% | 0% | At 100% it swings the control half its range either way (in octaves for frequencies and other exponential controls), stopping at the range's ends. Negative flips it |
 | LFO Dest | Off, then the effect's own controls | Off | What it moves. Each effect's list is in its table below |
 
@@ -198,7 +198,7 @@ The pad waits 25 ms after the note starts (so the attack doesn't end up in it), 
 | Texture | −100–100% | 0% | Left: fewer bits, down to 4. Right: gritty drive |
 | Spread | 0–100% | 50% | Pans each grain somewhere random, for width (even from a mono source) |
 | Hold | Off, On | Off | Stops listening: what it has stays, whatever you play |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freeze, Glitch, Size, Swell, Sustain, Error, Texture, Spread, Mix |
+| LFO Rate, Sync, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freeze, Glitch, Size, Swell, Sustain, Error, Texture, Spread, Mix. Sine only (no Shape), to stay at 16 controls |
 
 It records and plays at 24 kHz, so the pad and the repeats stop at about 11 kHz. Memory is the limit on Size: two pad recordings and two glitch recordings (one plays while the next records) take the whole 64 KB.
 
@@ -240,8 +240,7 @@ A deep comb takes out everything between its teeth, so drums and bass get quiete
 | Mix | 0–100% | 100% | Dry/wet. Any dry signal fills the notches, so less than 100% softens the comb |
 | Keytrk | 0–100% | 0% | Tuning follows the track's notes (inserts) |
 | Low | 20 Hz–1 kHz | 20 Hz | Everything below this stays out of the comb and dry, so a kick keeps its weight while the top rings. At 20 Hz it's off |
-| Bits | 4–16 | 16 | Stores the comb's line at fewer bits, for grittier ringing |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Fdbk, LPF, Detune, Depth, Speed, Low, Bits, Mix |
+| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Fdbk, LPF, Detune, Depth, Speed, Low, Mix |
 
 ### Crease Filter
 
@@ -422,10 +421,9 @@ Under the hood: the input goes through a pre-delay and two diffusers into a four
 | Low Cut | 20 Hz–1 kHz | 150 Hz | Takes the lows out of what goes in, so the tail doesn't get muddy |
 | Pre | 0–150 ms | 20 ms | Pre-delay |
 | Mod | 0–100% | 40% | Moves two of the lines slowly, so long tails don't ring |
-| Width | 0–100% | 100% | Stereo spread of the tail |
 | Freeze | Off, On | Off | Holds the tail (no new input, no damping, no shimmer) while it's engaged |
 | Mix | 0–100% | 35% | Dry and wet |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Decay, Shimmer, Rise, Tone, Low Cut, Mod, Width, Size, Mix |
+| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Decay, Shimmer, Rise, Tone, Low Cut, Mod, Size, Mix |
 
 The network runs at 12 kHz like the other reverbs here, so the plain tail stops at about 5 kHz. The shimmer runs at 24 kHz and also goes straight to the output, so the halo keeps its sparkle up to about 10 kHz. As a Live FX it rings out after you let go, with the decay capped at 3 s.
 
@@ -481,7 +479,6 @@ A resonant filter that morphs smoothly from low-pass through band-pass to high-p
 | Env | −100% to +100% | 0% | Envelope amount, up to ±5 octaves. Negative closes the filter on each note |
 | Source | Notes, Input | Notes | What drives the envelope. Notes: the ADSR. Input: the input's own level, followed with Attack and Release, for an auto-wah or a filter that opens on every hit (works as a Live FX too) |
 | Keytrk | 0–100% | 0% | Cutoff follows the track's notes (inserts) |
-| Poles | 2, 4 | 2 | 12 dB/octave (as before) or 24, with a second stage in front |
 | Drive | 0–100% | 0% | Saturates the input and the resonance, as in Dusk LP |
 | LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Reso, Type, Env, Drive, Attack, Decay, Sustain, Release |
 
@@ -587,7 +584,6 @@ A four-band parametric EQ for detailed work. Bands 2 and 3 are bells. Band 1 can
 | 4 Freq / 4 Gain / 4 Q | same | 9 kHz / 0 / 0.7 | Band 4 |
 | Output | −18 to +12 dB | 0 dB | Output trim |
 | Preset | Off, Smile, Warm, Bright, Presence, Mud Cut, Air, Bass Boost, De-harsh | Warm | A curve laid on top of the knobs (a preset can't move them): its four gains add to the four bands' gains, at wherever each band's frequency is set. They're aimed at the default frequencies (80 Hz, 400 Hz, 2.5 kHz, 9 kHz). Off is the knobs alone |
-| Amount | 0–100% | 100% | How much of the preset |
 
 **New in 1.2:** frequency, gain and Q glide to where you set them (about 30 ms), so a fast sweep is smooth instead of stepping.
 
@@ -664,11 +660,10 @@ A delay whose clock steps through up to three intervals, so the repeats come bac
 
 ### Step Gate
 
-A 16-step rhythmic gate (the classic trance gate). Each step has its own level, and Length, Attack and Release shape every pulse. While the song plays, the steps follow its position, so the pattern stays locked to the bar. Stopped, it runs on its own at the tempo.
+A 16-step rhythmic gate (the classic trance gate). Pattern picks the 16 step levels from 16 built-in patterns, and Length, Attack and Release shape every pulse. While the song plays, the steps follow its position, so the pattern stays locked to the bar. Stopped, it runs on its own at the tempo.
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| Step 1 … Step 16 | 0–100% | a syncopated pattern | Each step's level. 0 is closed |
 | Depth | 0–100% | 85% | **X.** 0 is no gating; 100% is full silence between pulses |
 | Length | 5–100% | 60% | **Y.** How much of each step the gate stays open |
 | Attack | 0.5–100 ms | 2 ms | Fade-in of each pulse |
@@ -677,7 +672,7 @@ A 16-step rhythmic gate (the classic trance gate). Each step has its own level, 
 | Rotate | 0–15 | 0 | Shifts the pattern by steps |
 | Random | 0–100% | 0% | Swaps steps for random levels. The random set changes each cycle and repeats every 8 cycles (8 bars at 1/16), so it's the same every playthrough |
 | Swing | 50–75% | 50% | Lengthens the even steps and shortens the odd ones, still locked to the bar |
-| Pattern | Steps, Trance, Pulse, Offbeat, Gallop, Dotted, Build | Steps | The 16 Step knobs, or a built-in pattern |
+| Pattern | Classic, Trance, Pulse, Offbeat, Gallop, Dotted, Build, 16ths, 8ths, Stutter, Tresillo, Clave, Accent, Fade, Half, Broken | Classic | The 16 step levels. Classic is a syncopated pattern with softer ghost steps. Pulse is quarter notes, Half is half notes, Offbeat is the 8ths between beats. Tresillo (3-3-2) and Clave (son 3-2) are the Latin figures. Accent plays every 16th with the beats loud. Fade falls away over the bar, and Build rises into the next one |
 | Shape | Square, Down, Up, Tri | Square | Each pulse's outline inside Length. Down decays like a sidechain pump; Up swells |
 | LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Depth, Length, Attack, Release, Random, Swing |
 
@@ -791,8 +786,7 @@ The sound runs through a short delay line whose length moves, which bends the pi
 | Hiss | 0–100% | 30% | Tape noise (Model and Gens scale it) |
 | Tone | −100–100% | 0% | Moves the band down or up by up to an octave |
 | Width | 0–100% | 30% | Lets the right channel wobble on its own |
-| Stop | Off, On | Off | The motor stops over Stop Tm and the pitch falls to nothing; off again, it spins back up and slides back into time. The dry sound cuts out while it's stopped, so it works at any Mix |
-| Stop Tm | 100 ms–1.2 s | 500 ms | How long the stop (and the spin-up) takes |
+| Stop | Off, Quick, Normal, Slow | Off | The motor stops and the pitch falls to nothing, in 0.2 s (Quick), 0.5 s (Normal) or 1.2 s (Slow). Off again, it spins back up just as fast and slides back into time. The dry sound cuts out while it's stopped, so it works at any Mix |
 | Mix | 0–100% | 100% | Dry and wet (Hiss is in the wet) |
 | LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Wow, Flutter, Saturate, Failure, Gens, Hiss, Tone, Width, Mix |
 
@@ -1031,6 +1025,16 @@ audio/
 - **Grit Forge's level now holds as you turn Drive up.** Its compensation only suited full-scale input, so at ordinary levels Drive made it up to 9 dB louder; a measured trim keeps it within a few dB. Projects that use it will be quieter than before.
 - **Four new performance effects:** **Bloom Field** (a listening sampler: each note blooms into a pad and its start repeats), **Halo Rise** (shimmer reverb), **Swell Press** (a playable compressor: sag, bouncy or twitchy gain, swells, dynamic EQ) and **Worn Copy** (tape generations, failures and a tape stop).
 - **Five more new effects:** **Twin Drive** (an overdrive and a fuzz, chained either way, side by side or ring-multiplied), **Step Echo** (a delay whose clock steps through intervals, so echoes become melodies), **Clock Shift** (a delay and micro-looper on one clock you slow down and speed up), **Data Rot** (a codec breaking up: sparkly dropouts and lost packets) and **Echo Memory** (a delay that pulls fragments from the last 2.7 s, scattered, reversed or shifted). All five start somewhere you can hear.
+- **16 controls at most per plugin**, ready for the next SDK (which drops the limit from 32 to 16). Seven plugins were over:
+  - **Step Gate** (31 → 15): the 16 Step knobs are gone. Pattern now holds 16 patterns, and the first, Classic, is the old Step knobs' default pattern, so a new Step Gate sounds as it did.
+  - **Bloom Field:** its LFO loses Shape (sine only).
+  - **Comb Tine:** Bits is gone (always 16-bit), and so is the Bits LFO destination.
+  - **Halo Rise:** Width is gone (always full width), and so is the Width LFO destination.
+  - **Morph Filter:** Poles is gone (always 12 dB/octave).
+  - **Precision EQ:** the preset Amount is gone (a preset is always all the way in).
+  - **Worn Copy:** Stop Tm moves into Stop, which is now Off, Quick, Normal or Slow (0.2, 0.5 or 1.2 s).
+
+  Each removed control is now fixed at its old default (sine is the default LFO shape, and Normal is the old 500 ms stop), so every one of these sounds as it did when first loaded. Settings saved with the old controls won't carry over.
 - **Band Stack moves to EQ** in the FX browser (it was under Filter), next to the other two EQs.
 - **New effect: Over Top**, a Live FX-only "over the top" three-band upward and downward compressor modeled on Vital's open-source multiband compressor. X (Depth) blends in and then drives into it; Y (Shape) morphs from a slow, pumping downward squash, through the classic setting, to a fast, bright, fizzy lift.
 - Usage guide: [`GUIDE.md`](GUIDE.md) goes through every control of every effect, with how I use it and why.
