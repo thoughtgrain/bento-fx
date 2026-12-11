@@ -14,14 +14,14 @@ A few things hold for all of them, so I'll say them once:
 
 ## Contents
 
-- [The mod LFO (on every effect but the EQs)](#the-mod-lfo)
+- [The mod LFO (on every effect but the EQs and Tri Squash)](#the-mod-lfo)
 - Glitch and lo-fi: [Kit Glitch](#kit-glitch) · [Crumble](#crumble) · [Bloom Field](#bloom-field) · [Data Rot](#data-rot)
 - Reverbs: [Abyss Verb](#abyss-verb) · [Great Hall](#great-hall) · [Iron Verb](#iron-verb) · [Halo Rise](#halo-rise)
 - Delays: [Hot Echo](#hot-echo) · [Petal Echo](#petal-echo) · [Step Echo](#step-echo) · [Clock Shift](#clock-shift) · [Echo Memory](#echo-memory)
 - Filters: [Band Stack](#band-stack) · [Comb Tine](#comb-tine) · [Crease Filter](#crease-filter) · [Dusk LP](#dusk-lp) · [Morph Filter](#morph-filter)
 - Pitch and modulation: [Freq Drift](#freq-drift) · [Grain Shift](#grain-shift) · [Phase Blend](#phase-blend) · [Spiral Flange](#spiral-flange) · [Vista Chorus](#vista-chorus)
 - Tape and vinyl: [Tape Wow](#tape-wow) · [Worn Copy](#worn-copy) · [Needle Drop](#needle-drop)
-- Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Twin Drive](#twin-drive) · [Step Gate](#step-gate)
+- Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Twin Drive](#twin-drive) · [Tri Squash](#tri-squash) · [Step Gate](#step-gate)
 - EQ: [Precision EQ](#precision-eq) · [Strip EQ](#strip-eq)
 
 ---
@@ -622,6 +622,23 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **LFO** — Blend on a slow sine in Ring mode gives you a snarl that comes and goes. A Tone on a synced triangle is an auto-wah-ish sweep.
 
 **Why it doesn't fizz.** Both clippers are anti-aliased: instead of clipping each sample, they clip the average over the step between samples (the antiderivative trick). That stops the high harmonics from folding back down as inharmonic fizz, which matters most at the high gains the fuzz runs at.
+
+---
+
+## Tri Squash
+
+**What I reach for it for:** the "everything louder, everything closer" button for the main bus. Hit the pad on a breakdown and the reverb tails, hat ghosts and room noise all jump forward; let go and the mix drops back to normal. It's Live FX only, so it lives on pad A or B.
+
+**Start here:** press near the middle of the pad. That's Depth around 50% with both directions on, an obvious squash without much change in level. Then slide up for more lift and right for more of everything.
+
+- **Depth (X)** — How much of it you hear. I think of it as a parallel compression fader: left is the dry mix, right is fully squashed. Past 70% transients get visibly flatter and quiet details get loud, so this is the one I ride.
+- **Up/Down (Y)** — Which way it squashes. Down at the bottom only pushes the loud parts down. That's tighter and punchier, more like a regular compressor on each band. Up at the top only lifts the quiet parts. That's the airy, everything-in-your-face sound, where the tails swell back up after every hit. The middle does both at full, which is the most extreme and the one I use most.
+
+**How it works.** It splits the mix into lows (under 120 Hz), mids and highs (over 2.5 kHz) and gives each band a target level. A band louder than its target gets pushed down hard; a quieter one gets pulled up, by up to 24 dB. Each band follows its own level, so a loud kick doesn't stop the hats from being lifted. The level follower rises fast (3 ms) and falls slowly (120 ms), and that slow fall is the breathing you hear: after a hit, the lift swells back in. Anything under about −70 dB is left alone, so silence and noise floors don't get pumped up.
+
+**Why the crossovers matter.** Upward compression lifts quiet bands a lot, and near a crossover a quiet band is mostly leakage from its neighbor. With ordinary filters that leakage is out of phase, so lifting it *cancels* the neighbor. My first build did exactly that: a fading note got quieter. The Linkwitz-Riley crossovers keep neighboring bands in phase, so lifting one only ever adds.
+
+**Why no other controls.** As a Live FX, only X and Y ever move, and every other control sits at its default. So I left out the knobs you couldn't reach and picked the times, targets and ratios myself.
 
 ---
 
