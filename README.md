@@ -134,7 +134,7 @@ Every effect except the EQs (Band Stack, Precision EQ, Strip EQ) has an LFO that
 |---|---|---|---|
 | LFO Rate | 0.02–10 Hz | 1 Hz | Speed, when Sync is Off |
 | LFO Sync | Off, 4 bar, 2 bar, 1 bar, 1/2, 1/4, 1/8, 1/16 | Off | One cycle per note value. While the song plays it sits at the same place in the bar every time |
-| LFO Shape | Sine, Tri, Saw, Ramp, Square, S&H | Sine | S&H holds a new random value each cycle. Bloom Field and Worn Copy have no Shape (sine only), to stay at 16 controls |
+| LFO Shape | Sine, Tri, Saw, Ramp, Square, S&H | Sine | S&H holds a new random value each cycle. Bloom Field has no Shape (sine only), to stay at 16 controls |
 | LFO Depth | −100 to +100% | 0% | At 100% it swings the control half its range either way (in octaves for frequencies and other exponential controls), stopping at the range's ends. Negative flips it |
 | LFO Dest | Off, then the effect's own controls | Off | What it moves. Each effect's list is in its table below |
 
@@ -786,10 +786,9 @@ The sound runs through a short delay line whose length moves, which bends the pi
 | Hiss | 0–100% | 30% | Tape noise (Model and Gens scale it) |
 | Tone | −100–100% | 0% | Moves the band down or up by up to an octave |
 | Width | 0–100% | 30% | Lets the right channel wobble on its own |
-| Stop | Off, On | Off | The motor stops over Stop Tm and the pitch falls to nothing; off again, it spins back up and slides back into time. The dry sound cuts out while it's stopped, so it works at any Mix |
-| Stop Tm | 100 ms–1.2 s | 500 ms | How long the stop (and the spin-up) takes |
+| Stop | Off, Quick, Normal, Slow | Off | The motor stops and the pitch falls to nothing, in 0.2 s (Quick), 0.5 s (Normal) or 1.2 s (Slow). Off again, it spins back up just as fast and slides back into time. The dry sound cuts out while it's stopped, so it works at any Mix |
 | Mix | 0–100% | 100% | Dry and wet (Hiss is in the wet) |
-| LFO Rate, Sync, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Wow, Flutter, Saturate, Failure, Gens, Hiss, Tone, Width, Mix. Sine only (no Shape), to stay at 16 controls |
+| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Wow, Flutter, Saturate, Failure, Gens, Hiss, Tone, Width, Mix |
 
 The tape runs at 24 kHz (stored and processed), so even Reel stops at about 11 kHz. With Hiss up it never sleeps, the same as Tape Wow.
 
@@ -1033,9 +1032,9 @@ audio/
   - **Halo Rise:** Width is gone (always full width), and so is the Width LFO destination.
   - **Morph Filter:** Poles is gone (always 12 dB/octave).
   - **Precision EQ:** the preset Amount is gone (a preset is always all the way in).
-  - **Worn Copy:** its LFO loses Shape (sine only).
+  - **Worn Copy:** Stop Tm moves into Stop, which is now Off, Quick, Normal or Slow (0.2, 0.5 or 1.2 s).
 
-  Each removed control is now fixed at its old default (sine is the default LFO shape), so every one of these sounds as it did when first loaded. Settings saved with the old controls won't carry over.
+  Each removed control is now fixed at its old default (sine is the default LFO shape, and Normal is the old 500 ms stop), so every one of these sounds as it did when first loaded. Settings saved with the old controls won't carry over.
 - **Band Stack moves to EQ** in the FX browser (it was under Filter), next to the other two EQs.
 - **New effect: Over Top**, a Live FX-only "over the top" three-band upward and downward compressor modeled on Vital's open-source multiband compressor. X (Depth) blends in and then drives into it; Y (Shape) morphs from a slow, pumping downward squash, through the classic setting, to a fast, bright, fizzy lift.
 - Usage guide: [`GUIDE.md`](GUIDE.md) goes through every control of every effect, with how I use it and why.
