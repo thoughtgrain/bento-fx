@@ -2,7 +2,7 @@
 
 Thirty-five audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
 
-The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Every plugin but one works both as a **Live FX** on the X/Y pad and as a **track insert** (Tri Squash is pad-only), and every one fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only three-band squash (**Tri Squash**), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
+The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Every plugin but one works both as a **Live FX** on the X/Y pad and as a **track insert** (Over Top is pad-only), and every one fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only "over the top" three-band squash (**Over Top**), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
 
 🎧 **Listen first:** [`audio/kit-glitch-demo.mp3`](audio/kit-glitch-demo.mp3) (Kit Glitch going from dry to wild) and [`audio/audition.mp3`](audio/audition.mp3) (the other effects, five seconds each; the order is in [`audio/audition-timeline.txt`](audio/audition-timeline.txt)).
 
@@ -42,7 +42,7 @@ You don't have to copy all 35. Each effect is its own folder, so take only the o
 - The effect runs only while you touch or hold the pad. The pad moves two controls, X and Y (listed for each effect below), and every other control stays at its default. I picked defaults that sound good as a Live FX.
 - When you let go (without Hold), X and Y spring back to the middle of their range.
 - The delays and reverbs ring out after you let go instead of cutting off. While they ring out, I cap their feedback and shorten long reverbs to 3 s, so the tail always ends.
-- **Tri Squash is Live FX only.** It doesn't show up in the Track FX list, since its two controls are made for the pad.
+- **Over Top is Live FX only.** It doesn't show up in the Track FX list, since its two controls are made for the pad.
 - Live FX get no note information, so anything that follows notes (Morph Filter's note envelope, Keytrk, Kit Glitch's Hits trigger, LFO restart on notes) only works as an insert. Morph Filter's **Source: Input** follows the audio instead, so it works as a Live FX too.
 
 **As a track insert** (Mixer → select the track → **Track FX** → pick the effect → **Load**):
@@ -74,6 +74,7 @@ You don't have to copy all 35. Each effect is its own folder, so take only the o
 | [Iron Verb](#iron-verb) | Reverb | Size / Mix | Bright, dense early-digital plate character |
 | [Morph Filter](#morph-filter) | Filter | Freq / Type | Low-pass → band-pass → high-pass morph with an ADSR or an envelope follower |
 | [Needle Drop](#needle-drop) | Multi | Wear / Crackle | A record player: crackle, hiss, rumble, wow and a worn, narrowing tone |
+| [Over Top](#over-top) | Compressor | Depth / Shape | Pad only. "Over the top" three-band upward and downward squash: X is how hard, Y is which kind |
 | [Petal Echo](#petal-echo) | Delay & Loop | Fdbk / Time | Stereo tempo delay with drive, ping-pong, wow, skew and tilt |
 | [Phase Blend](#phase-blend) | Multi | Speed / Fdbk | Phaser that blends four and six stages |
 | [Precision EQ](#precision-eq) | EQ | 2 Freq / 2 Gain | Four-band parametric EQ |
@@ -85,7 +86,6 @@ You don't have to copy all 35. Each effect is its own folder, so take only the o
 | [Strip EQ](#strip-eq) | EQ | Mid Hz / Mid | Mixing-desk EQ: shelves, sweepable mid, cuts |
 | [Swell Press](#swell-press) | Compressor | Dynamics / Swell | A compressor you play: compress, limit or sag; bouncy or twitchy gain; notes that swell in |
 | [Tape Wow](#tape-wow) | Multi | Depth / Speed | Tape wobble, band-limiting and hiss |
-| [Tri Squash](#tri-squash) | Compressor | Depth / Up/Down | Pad only. Three-band upward and downward squash: loud parts down, quiet parts up, dense and in your face |
 | [Twin Drive](#twin-drive) | Amp/Cabinet | A Drive / B Fuzz | An overdrive and a fuzz: chained either way, side by side, or ring-multiplied |
 | [Vista Chorus](#vista-chorus) | Multi | Depth / Speed | Wide three-voice chorus that keeps the lows centered |
 | [Worn Copy](#worn-copy) | Multi | Wow / Failure | Tape copied until it falls apart: wow, flutter, saturation, failures, four machines, and a tape stop |
@@ -103,7 +103,7 @@ A few conventions that apply everywhere:
 - **Keytrk** (Comb Tine, Dusk LP, Morph Filter): moves the tuning or cutoff with the notes on the track. C4 plays the knob's value as set; 100% follows the keyboard exactly. Inserts only.
 - **Freeze** (the four reverbs, Petal Echo): holds what's in the effect and stops taking new input. It only holds while the effect is engaged; as a Live FX, letting go of the pad lets the tail ring out as usual.
 - **Sync** (Phase Blend, Spiral Flange): locks the LFO or sweep to the song, from 4 bars down to a 16th. While the song plays it sits at the same place in the bar every time; stopped, it runs on at the synced rate.
-- **The mod LFO** (every effect except the three EQs and Tri Squash): see [below](#the-mod-lfo).
+- **The mod LFO** (every effect except the three EQs and Over Top): see [below](#the-mod-lfo).
 - **Preset** (the three EQs): a ready-made curve laid on top of the knobs, with Amount for how much. A plugin can't move its own knobs (the bento owns them), so the preset adds to them rather than setting them.
 - **Sleep:** with no input above −80 dB for long enough that nothing is left ringing inside, an effect skips its work and passes the dry signal through, so silent tracks cost next to nothing. It wakes in the same block audio arrives. Tape Wow, Worn Copy and Needle Drop don't sleep while their noise controls are up, since the hiss is part of the sound.
 - **Safety limiter:** every output goes through a soft limiter that does nothing below 0.9 and never passes 1.5. That's why a screaming resonance or a +18 dB boost can't hurt your ears or knock the plugin offline (the bento turns off any plugin whose output goes non-finite).
@@ -504,6 +504,38 @@ A record player in a box. The input goes through a short delay whose length wand
 
 While any of the surface controls is up it never sleeps, since a record keeps hissing between songs. Turn Crackle, Hiss and Rumble to zero if you want it silent with nothing playing.
 
+### Over Top
+
+**Live FX only.** "Over the top" compression: three bands, each pushed down when it's loud and pulled up when it's quiet, all at once. Tails, breaths and room sound jump forward, transients flatten, and everything gets dense and bright.
+
+The well-known freeware plugin of this style has no public source, so I built this one on the open-source stand-in for it: the multiband compressor in the Vital synth (GPLv3). I read how it works and used its numbers; the code is my own.
+
+- **Bands:** split at 120 Hz and 2.5 kHz (Linkwitz-Riley).
+- **Two thresholds per band:**
+
+  | Band | Pushed down above | Pulled up below |
+  |---|---|---|
+  | Lows | −28 dB, at 10:1 | −35 dB |
+  | Mids | −25 dB, at 7:1 | −36 dB |
+  | Highs | −30 dB, as hard as it goes | −35 dB |
+
+  Below the lower threshold, the lift is 0.8 dB for every dB, up to 30 dB.
+- **Makeup:** +16.3/+11.7/+16.3 dB.
+- **Timing:** each band has its own attack (2.8/1.4/0.7 ms) and release (40/28/15 ms) on a mean-square level.
+
+Where mine differs:
+
+- **Noise floor:** sound under −70 dB isn't lifted, so the bento's noise floor doesn't hiss while you hold the pad.
+- **Hits:** a sudden hit is caught within a third of a millisecond, so a band lifted in a quiet moment doesn't spike.
+- **Crossovers:** gentler 12 dB/octave slopes, for CPU.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Depth | 0–100% | 60% | **X: how hard.** The first half blends from dry to fully squashed. The second half drives into it (up to +8 dB into the level detectors), so the far right is smashed |
+| Shape | 0–100% | 50% | **Y: which kind.** 50% is the classic setting: both directions at full speed. Down from there, the lift fades out and it slows (to 4×): a punchy, pumping squash with more low end. Up from there, the push eases off and it speeds up (to 4× faster): tails explode, the highs fizz, and the top gets brighter |
+
+A measured trim, read from a 5×5 grid over the pad, keeps the level near the dry signal wherever you press. There's no mod LFO: as a Live FX only X and Y move, so there'd be no way to set it.
+
 ### Petal Echo
 
 A stereo tempo-synced delay that evolves: drive on the way in, ping-pong width, wow, left/right skew, and a tilt filter that darkens or thins each repeat.
@@ -709,17 +741,6 @@ An old tape machine: pitch wobble, a narrowed frequency band, and hiss. The wobb
 | Age | 0–100% | 0% | Wears the tape: soft saturation, a slow gain riding (up to 4 dB), and now and then a dropout of 30 to 150 ms (about every 2 s at full) |
 | LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Depth, Speed, Base, Width, Noise, Age, Mix |
 
-### Tri Squash
-
-**Live FX only.** Three-band compression that works in both directions at once: in each band, anything louder than its target gets pushed down (8:1) and anything quieter gets pulled up (3:1, by up to 24 dB). Tails, breaths and room sound come forward, and everything ends up dense, bright and loud-sounding. The bands split at 120 Hz and 2.5 kHz with in-phase crossovers, so lifting a quiet band adds to its neighbors instead of cancelling them. Sound under about −70 dB isn't lifted, so silence stays silent.
-
-| Control | Range | Default | What it does |
-|---|---|---|---|
-| Depth | 0–100% | 60% | **X.** How much of the squash you hear, from none to all of it (parallel compression). A small trim keeps the level roughly even as it goes up |
-| Up/Down | 0–100% | 50% | **Y.** Which half: 0% only pushes loud parts down, 100% only lifts quiet parts up, and 50% does both at full |
-
-There's no mod LFO: as a Live FX only X and Y move, so there'd be no way to set it.
-
 ### Twin Drive
 
 Two different drives in one box. A is a smooth overdrive; B is a fuzz with its lows trimmed (so it stays tight) and its clipper pushed off-center (that's the sputtery edge). Both clippers are anti-aliased, and each drive is level-matched, so turning one up changes the tone more than the loudness.
@@ -807,6 +828,7 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 | Iron Verb | 31 KB | 7.2 KB |
 | Morph Filter | none | 5.1 KB |
 | Needle Drop | 8 KB | 5.2 KB |
+| Over Top | none | 3.0 KB |
 | Petal Echo | 64 KB | 7.0 KB |
 | Phase Blend | none | 4.3 KB |
 | Precision EQ | none | 3.9 KB |
@@ -818,7 +840,6 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 | Strip EQ | none | 3.5 KB |
 | Swell Press | none | 5.2 KB |
 | Tape Wow | 8 KB | 6.2 KB |
-| Tri Squash | none | 2.4 KB |
 | Twin Drive | none | 4.9 KB |
 | Vista Chorus | 4 KB | 4.4 KB |
 | Worn Copy | 64 KB | 8.5 KB |
@@ -874,7 +895,7 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Twin Drive | new | new | 27.9% |
 | Step Echo | new | new | 22.7% |
 | Clock Shift | new | new | 20.7% |
-| Tri Squash | new | new | 24.2% |
+| Over Top | new | new | 24.7% |
 
 **Crumble was the one over the line, so I rewrote it.** The old loop ran the grid, stutter, recording, ring mod and drop-outs every frame whether they were doing anything or not, about 90 instructions a frame before it even reached the crusher. Now I split each block into stretches at every grid point and wherever a stutter or drop-out starts or ends. Inside a stretch nothing changes, so each stage gets its own small loop, and only runs if it's active. mu-law is all integers now: `1 + 255|x|` as a float is already the G.711 log curve in its bit pattern, so I round that pattern to the step with a reciprocal multiply and turn it straight back, with no float conversions in between. The dither takes one random number a frame for both channels. Even so, mu-law costs about twice what Linear does, so it holds each value for at least two frames (SRR 2). Worst case is now 27.4% with mu-law and 24.8% with Linear at SRR 1, everything on, LFO included (it was 34.1% and 32.7%). The defaults, and any setting without Dither, Freeze or Drop, sound the same as before. Those three still behave the same way, but their random numbers come out in a different order.
 
@@ -977,7 +998,7 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
   - Step Gate's swing lands within a frame.
   - Step Echo's repeats land on their intervals (0, +7 and +12 measure as written); halving Clock Shift's clock drops the echo an octave, and its Half loop plays an octave down.
   - Echo Memory at Scan 0 echoes on Time (300 ms and 500 ms both measure within 10 ms); Oct Up and Oct Down land an octave either side, and Reverse keeps the pitch.
-  - Tri Squash lifts a decaying note's tail by 12 dB and holds its attack 8 dB down (Depth 100%, Up/Down 50%), and its bands sum back flat.
+  - Over Top: its bands sum back flat to 0.2 dB. Across the pad it changes character, not just amount: at full Depth, a plucked note's tail comes up 15 dB against its attack at the bottom of the pad, 22 dB in the middle and 14 dB at the top, where the highs are 4 dB brighter. The drum mix's crest factor drops from 17 to 12–15 dB, with no peaks into the limiter.
   - Twin Drive stays within about 4 dB of the dry level across both drives in every mode.
   - Sleep wakes in the same block a hit arrives, including one still in a reverb's pre-delay.
 
@@ -1011,7 +1032,7 @@ audio/
 - **Four new performance effects:** **Bloom Field** (a listening sampler: each note blooms into a pad and its start repeats), **Halo Rise** (shimmer reverb), **Swell Press** (a playable compressor: sag, bouncy or twitchy gain, swells, dynamic EQ) and **Worn Copy** (tape generations, failures and a tape stop).
 - **Five more new effects:** **Twin Drive** (an overdrive and a fuzz, chained either way, side by side or ring-multiplied), **Step Echo** (a delay whose clock steps through intervals, so echoes become melodies), **Clock Shift** (a delay and micro-looper on one clock you slow down and speed up), **Data Rot** (a codec breaking up: sparkly dropouts and lost packets) and **Echo Memory** (a delay that pulls fragments from the last 2.7 s, scattered, reversed or shifted). All five start somewhere you can hear.
 - **Band Stack moves to EQ** in the FX browser (it was under Filter), next to the other two EQs.
-- **New effect: Tri Squash**, a Live FX-only three-band upward and downward compressor: Depth on X, Up/Down on Y.
+- **New effect: Over Top**, a Live FX-only "over the top" three-band upward and downward compressor modeled on Vital's open-source multiband compressor. X (Depth) blends in and then drives into it; Y (Shape) morphs from a slow, pumping downward squash, through the classic setting, to a fast, bright, fizzy lift.
 - Usage guide: [`GUIDE.md`](GUIDE.md) goes through every control of every effect, with how I use it and why.
 - **Reverbs:** Freeze and Mod on all three; Great Hall feeds the stereo difference into its tail; Abyss Verb adds early reflections under 0.5 s; Iron Verb gets Air. Their cores run at 12 kHz.
 - **Delays and glitch:** Kit Glitch's Trigger (Grid, Hits, Touch) and crossfaded repeats; Petal Echo's Age, Duck and Freeze; Hot Echo's Warm and Duck; Crumble's continuous Bits, mu-law Curve and Dither.
