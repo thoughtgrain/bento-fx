@@ -33,7 +33,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "schp", "SC HPF",  20.0f,  500.0f,  20.0f,  mp_unit_hz,      mp_curve_exp },
 	{ "mix",  "Mix",     0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
 	{ "knee", "Knee",    0.0f,   12.0f,   6.0f,   mp_unit_db,      mp_curve_linear },
-	{ "auto", "Auto",    0.0f,   1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "auto", "Auto",    0.0f,   1.0f,    1.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "glue", "Glue",    0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(8),
 };

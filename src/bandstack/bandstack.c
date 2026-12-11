@@ -28,7 +28,7 @@
 
 #define kBands	8
 
-enum { kB1, kB2, kB3, kB4, kB5, kB6, kB7, kB8, kShift, kMix, kFocus, kParamCount };
+enum { kB1, kB2, kB3, kB4, kB5, kB6, kB7, kB8, kShift, kMix, kFocus, kPreset, kAmount, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -43,7 +43,42 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "shift", "Shift", -1.0f, 1.0f, 0.0f, mp_unit_none,   mp_curve_linear },	// Octaves
 	{ "mix",   "Mix",   0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
 	{ "focus", "Focus", 0.0f, 1.0f, 0.5f, mp_unit_percent, mp_curve_linear },
+	{ "preset", "Preset", 0.0f, 7.0f, 1.0f, mp_unit_choice, mp_curve_linear },
+	{ "pamt",  "Amount", 0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
 };
+
+// Presets: a shape laid on top of the knobs (the bento owns the knobs, so a
+// preset can't move them). Each band's level is the knob's times the
+// preset's, so pulling a knob down still works on top of it; Amount blends
+// from no preset (0) to all of it (100%).
+static const char* const k_preset_names[] =
+	{ "Off", "Radio", "Phone", "Megaphone", "Bass Cut", "Dark", "Scoop", "Lo-Fi" };
+static const float k_presets[][kBands] =
+{
+	//   60     115    215    400    750    1.4k   2.6k   5k
+	{ 1.0f,  1.0f,  1.0f,  1.0f,  1.0f,  1.0f,  1.0f,  1.0f  },	// Off
+	{ 0.05f, 0.15f, 0.5f,  0.9f,  1.0f,  1.0f,  0.6f,  0.2f  },	// Radio
+	{ 0.0f,  0.0f,  0.1f,  0.7f,  1.0f,  1.0f,  0.4f,  0.05f },	// Phone
+	{ 0.0f,  0.0f,  0.05f, 0.4f,  1.0f,  1.0f,  0.8f,  0.1f  },	// Megaphone
+	{ 0.1f,  0.3f,  0.7f,  1.0f,  1.0f,  1.0f,  1.0f,  1.0f  },	// Bass Cut
+	{ 1.0f,  1.0f,  1.0f,  1.0f,  0.9f,  0.6f,  0.3f,  0.1f  },	// Dark
+	{ 1.0f,  1.0f,  0.8f,  0.45f, 0.35f, 0.5f,  0.9f,  1.0f  },	// Scoop
+	{ 0.2f,  0.5f,  0.9f,  1.0f,  1.0f,  0.8f,  0.4f,  0.15f },	// Lo-Fi
+};
+// Each preset's level make-up (dB): about three-quarters of what it takes away
+static const float k_makeup[] = { 0.0f, 7.0f, 11.5f, 10.0f, 3.5f, 1.0f, 0.75f, 6.0f };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, k_preset_names, 0 };
+
+// The knobs with the preset applied (into eff)
+static void apply_preset(float* eff)
+{
+	unsigned i = tg_choice(eff[kPreset]);
+	if (i == 0u  ||  7u < i)
+		return;
+	float a = tg_clamp(eff[kAmount], 0.0f, 1.0f);
+	for (unsigned b = 0; b < kBands; b++)
+		eff[kB1 + b] *= 1.0f + a * (k_presets[i][b] - 1.0f);
+}
 
 // Centers in Hz; the first is a low-pass, the last a high-pass
 static const float k_centers[kBands] = { 60.0f, 115.0f, 215.0f, 400.0f, 750.0f, 1400.0f, 2600.0f, 5000.0f };
@@ -59,6 +94,10 @@ typedef struct
 	float		shift, focus;
 	unsigned	primed;
 	float		peak;			// How much is still in the filters
+	unsigned	mk_band;		// The band carrying the preset's make-up gain (kBands: none)
+	float		mk_db;			// ... and the gain it carries
+	float		knob[kBands + 2u];	// The band knobs, Preset and Amount last block
+	float		lv[kBands];		// The band levels with the preset applied
 	unsigned	quiet, hold;
 } bandstack_state;
 
@@ -116,6 +155,7 @@ static void bandstack_reset(void* state)
 	memset(st, 0, sizeof(*st));
 	st->sample_rate = sr;
 	st->hold = hold;
+	st->mk_band = kBands;
 }
 
 static void bandstack_init(void* state, const mp_init_info* info)
@@ -123,6 +163,20 @@ static void bandstack_init(void* state, const mp_init_info* info)
 	((bandstack_state*)state)->sample_rate = info->sample_rate;
 	((bandstack_state*)state)->hold = tg_hold_blocks(0.1f, info->sample_rate);
 	bandstack_reset(state);
+}
+
+// What's still sounding, for sleeping: the output's last samples plus the
+// first and last bands' states (only if they're on; an off band's state is
+// stale). The bands run in series, so anything ringing earlier in the chain
+// reaches the output, and the sleep test waits for that to stay quiet.
+static float tail_peak(const bandstack_state* st, const mp_fx_block* blk, unsigned frames)
+{
+	float pk = fabsf(blk->out_l[frames - 1u]) + fabsf(blk->out_r[frames - 1u]);
+	if (st->on[0])
+		pk += fabsf(st->s[0][0].z1) + fabsf(st->s[0][1].z1);
+	if (st->on[kBands - 1u])
+		pk += fabsf(st->s[kBands - 1u][0].z1) + fabsf(st->s[kBands - 1u][1].z1);
+	return pk;
 }
 
 static void bandstack_process(void* state, const mp_fx_block* blk)
@@ -139,10 +193,65 @@ static void bandstack_process(void* state, const mp_fx_block* blk)
 		return;
 	}
 
+	// The band levels with the preset applied, worked out only when a
+	// band knob, the preset or Amount has moved (usually none has)
 	unsigned all = (!st->primed  ||  p[kShift] != st->shift  ||  p[kFocus] != st->focus);
+	unsigned redone = 0;					// Bits: bands recomputed this block
+	unsigned moved = all  ||  p[kPreset] != st->knob[kBands]  ||  p[kAmount] != st->knob[kBands + 1u];
+	for (unsigned b = 0; b < kBands  &&  !moved; b++)
+		moved = (p[kB1 + b] != st->knob[b]);
+	if (moved)
+	{
+		float eff[kParamCount];
+		memcpy(eff, p, sizeof(eff));
+		apply_preset(eff);
+		for (unsigned b = 0; b < kBands; b++)
+		{
+			st->knob[b] = p[kB1 + b];
+			st->lv[b] = eff[kB1 + b];
+			if (all  ||  st->lv[b] != st->level[b])
+			{
+				set_band(st, b, st->lv[b], p[kShift], p[kFocus]);
+				redone |= 1u << b;
+			}
+		}
+		st->knob[kBands] = p[kPreset];
+		st->knob[kBands + 1u] = p[kAmount];
+	}
+
+	// The preset's level make-up rides on the first band that's on: its
+	// numerator scaled, which is a plain gain on everything, for no extra
+	// work per sample. The band that carried it last time is put back
+	// first. Only when something changed: a recomputed band, a new level.
+	unsigned pi = tg_choice(p[kPreset]);
+	float mk_db = (pi <= 7u) ? tg_clamp(p[kAmount], 0.0f, 1.0f) * k_makeup[pi] : 0.0f;
+	if (!redone  &&  mk_db == st->mk_db)
+		goto bands_set;						// Nothing changed (which band is first only changes with a recompute)
+	unsigned first = kBands;
 	for (unsigned b = 0; b < kBands; b++)
-		if (all  ||  p[kB1 + b] != st->level[b])
-			set_band(st, b, p[kB1 + b], p[kShift], p[kFocus]);
+		if (st->on[b])
+		{
+			first = b;
+			break;
+		}
+	unsigned want = (first < kBands  &&  mk_db != 0.0f) ? first : kBands;
+	if (want == st->mk_band  &&  mk_db == st->mk_db  &&  (want == kBands  ||  !(redone & (1u << want))))
+		goto bands_set;
+	if (st->mk_band < kBands  &&  !(redone & (1u << st->mk_band)))
+		set_band(st, st->mk_band, st->lv[st->mk_band], p[kShift], p[kFocus]);
+	st->mk_band = kBands;
+	st->mk_db = mk_db;
+	if (want < kBands)
+	{
+		if (!(redone & (1u << first)))
+			set_band(st, first, st->lv[first], p[kShift], p[kFocus]);
+		float g = tg_db(mk_db);
+		st->f[first].b0 *= g;
+		st->f[first].b1 *= g;
+		st->f[first].b2 *= g;
+		st->mk_band = first;
+	}
+bands_set:
 	st->shift = p[kShift];
 	st->focus = p[kFocus];
 	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
@@ -171,9 +280,7 @@ static void bandstack_process(void* state, const mp_fx_block* blk)
 		else
 			tg_bq_bands(st->f, st->s, st->on, kBands, blk->out_l, blk->out_r, frames);
 		tg_ramp_end(&st->mix, p[kMix]);
-		st->peak = fabsf(blk->out_l[frames - 1u]) + fabsf(blk->out_r[frames - 1u]);
-		for (unsigned b = 0; b < kBands; b++)
-			st->peak += fabsf(st->s[b][0].z1) + fabsf(st->s[b][1].z1);
+		st->peak = tail_peak(st, blk, frames);
 		return;
 	}
 
@@ -196,9 +303,7 @@ static void bandstack_process(void* state, const mp_fx_block* blk)
 		}
 	}
 	tg_ramp_end(&st->mix, p[kMix]);
-	st->peak = fabsf(blk->out_l[frames - 1u]) + fabsf(blk->out_r[frames - 1u]);
-	for (unsigned b = 0; b < kBands; b++)
-		st->peak += fabsf(st->s[b][0].z1) + fabsf(st->s[b][1].z1);
+	st->peak = tail_peak(st, blk, frames);
 }
 
 const mp_fx_desc mp_bandstack_desc =
@@ -209,7 +314,7 @@ const mp_fx_desc mp_bandstack_desc =
 	sizeof(bandstack_state), 0,
 	bandstack_init, bandstack_reset, bandstack_process, 0,
 	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
-	0, "Thoughtgrain", MP_CATEGORY_FILTER,
+	k_choices, "Thoughtgrain", MP_CATEGORY_FILTER,
 };
 
 MP_FX_ENTRY(mp_bandstack_desc);

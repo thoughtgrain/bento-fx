@@ -89,6 +89,7 @@ You don't have to copy all 29. Each effect is its own folder, so take only the o
 
 A few conventions that apply everywhere:
 
+- **Defaults are starting points you can hear.** Every effect changes the sound the moment you add it, without jumping much in level, and as a Live FX everything but X and Y stays at these settings. The EQs start on a preset; set Preset to Off for a flat start.
 - **Mix** blends dry and wet. On the delays and reverbs, the dry signal stays at full level up to 50% and the wet reaches full level at 50%, so 50% means "both at full".
 - **Speed in steps** (Dusk LP, Comb Tine) means sequencer steps (16th notes) per LFO cycle, so 16 = one bar. It follows the tempo.
 - **Phase** (Dusk LP, Comb Tine, Freq Drift): *Off* lets the LFO run free. 0/90/180/270 restart it at that point on every note (inserts only).
@@ -96,6 +97,7 @@ A few conventions that apply everywhere:
 - **Freeze** (the four reverbs, Petal Echo): holds what's in the effect and stops taking new input. It only holds while the effect is engaged; as a Live FX, letting go of the pad lets the tail ring out as usual.
 - **Sync** (Phase Blend, Spiral Flange): locks the LFO or sweep to the song, from 4 bars down to a 16th. While the song plays it sits at the same place in the bar every time; stopped, it runs on at the synced rate.
 - **The mod LFO** (every effect except the three EQs): see [below](#the-mod-lfo).
+- **Preset** (the three EQs): a ready-made curve laid on top of the knobs, with Amount for how much. A plugin can't move its own knobs (the bento owns them), so the preset adds to them rather than setting them.
 - **Sleep:** with no input above −80 dB for long enough that nothing is left ringing inside, an effect skips its work and passes the dry signal through, so silent tracks cost next to nothing. It wakes in the same block audio arrives. Tape Wow, Worn Copy and Needle Drop don't sleep while their noise controls are up, since the hiss is part of the sound.
 - **Safety limiter:** every output goes through a soft limiter that does nothing below 0.9 and never passes 1.5. That's why a screaming resonance or a +18 dB boost can't hurt your ears or knock the plugin offline (the bento turns off any plugin whose output goes non-finite).
 
@@ -145,7 +147,7 @@ One reverb from small rooms to vast halls. **Decay** sets both how long it rings
 | Gain | 0–100% | 50% | How much treble above Freq survives each pass. 100% keeps it bright; lower is darker |
 | HPF | 20 Hz–2 kHz | 60 Hz | High-pass on what goes into the reverb (keeps kicks and bass out of the tail) |
 | LPF | 500 Hz–20 kHz | 12 kHz | Low-pass on what goes in (the reverb itself stops at about 5 kHz, so settings above 4.5 kHz all sound the same) |
-| Mix | 0–100% | 30% | **Y.** Dry/wet |
+| Mix | 0–100% | 40% | **Y.** Dry/wet |
 | Mod | 0–100% | 25% | Slowly moves two of the delay lines, which smooths the metallic ring long tails can get |
 | Freeze | Off, On | Off | Holds the tail: no loss, no new input (see the conventions above) |
 | LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Gain, HPF, LPF, Mix, Mod |
@@ -162,6 +164,8 @@ Eight bands, each with its own level: a low shelf at 60 Hz, six bells (115 Hz to
 | Shift | −1 to +1 octave | 0 | **X.** Moves every band down or up together |
 | Mix | 0–100% | 100% | **Y.** Dry/wet |
 | Focus | 0–100% | 50% | How narrow the six bells are (Q 0.7 to 2.8; 50% is 1.4, as before). Low for broad tone shaping, high to pick out single bands |
+| Preset | Off, Radio, Phone, Megaphone, Bass Cut, Dark, Scoop, Lo-Fi | Radio | A ready-made shape laid on top of the band knobs (the bento owns the knobs, so a preset can't move them): each band's level is the knob's times the preset's, and the preset makes up most of the level it takes away. Pull a knob down and it still cuts on top. Off is the knobs alone |
+| Amount | 0–100% | 100% | How much of the preset: 0 is none, 100% all of it |
 
 *Tip:* telephone voice: 60, 115, 215 and 5k at 0–5%, and 2.6k at 30%.
 
@@ -224,7 +228,7 @@ A wavefolder between a high-pass and a resonant filter, with distortion at the e
 | In Lvl | −12 to +18 dB | 0 dB | Level into the folder; more level means more folds |
 | HP | 20 Hz–2 kHz | 20 Hz | High-pass before the folder (folding lows makes mud) |
 | Fold | 0–100% | 30% | **X.** Fold amount; 0 is clean |
-| Out Lvl | −24 to +6 dB | −3 dB | Level into the filter |
+| Out Lvl | −24 to +6 dB | −7 dB | Level into the filter |
 | Freq | 20 Hz–20 kHz | 3 kHz | **Y.** Filter cutoff |
 | Reso | 0–100% | 20% | Filter resonance |
 | Type | LP 4, LP 2, BP 2, HP 2, LP Notch, Notch, Two Notch, Off | LP 4 | Filter mode. *LP Notch* is a low-pass with a notch an octave above; *Two Notch* puts notches at Freq and an octave up |
@@ -239,9 +243,9 @@ The lo-fi box. In order: stutter (Freeze) → overdrive → sample-rate and bit 
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| Bits | 1–16 | 16 | Bit depth, now continuous (6.5 sits between 6 and 7 bits), so it sweeps smoothly. 16 is clean; 4 and below is crunchy |
+| Bits | 1–16 | 6 | Bit depth, now continuous (6.5 sits between 6 and 7 bits), so it sweeps smoothly. 16 is clean; 4 and below is crunchy |
 | Drive | 0–100% | 0% | Overdrive before the crushing |
-| SRR | 1–64 | 1 | **X.** Sample-rate reduction: each sample is held this many frames |
+| SRR | 1–64 | 4 | **X.** Sample-rate reduction: each sample is held this many frames |
 | Drop | 0–100% | 0% | How often the audio cuts out, and for how long (1 to 4 32nds) |
 | Rate | 1 Hz–5 kHz | 220 Hz | Ring-mod frequency |
 | Ring | 0–100% | 0% | Ring-mod depth |
@@ -319,7 +323,7 @@ A reverb for big spaces: early reflections, pre-delay and long, smooth tails. Th
 | Size | 0.5–20 s | 4 s | **X.** Decay time |
 | LPF | 1–20 kHz | 9 kHz | Low-pass on the reverb (it stops at about 5.4 kHz, so settings above that all sound the same) |
 | HPF | 20 Hz–1 kHz | 80 Hz | High-pass on the reverb |
-| Mix | 0–100% | 30% | **Y.** Dry/wet |
+| Mix | 0–100% | 40% | **Y.** Dry/wet |
 | Mod | 0–100% | 30% | Slowly moves the two longest delay lines, which breaks up metallic ringing on long tails |
 | Freeze | Off, On | Off | Holds the tail (see the conventions above) |
 | LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Size, Damp, LPF, HPF, Early, Mod, Mix |
@@ -332,7 +336,7 @@ Distortion with character. In order: overdrive → blend toward the full-wave re
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| Drive | 0–100% | 40% | **X.** Overdrive (gain up to about 40×, with level compensation) |
+| Drive | 0–100% | 40% | **X.** Overdrive (gain up to about 40×). The level is matched as you turn it, so at ordinary levels it stays within a few dB: Drive changes the tone, not the volume. Very hot input comes out a little quieter, as distortion does |
 | Rect | 0–100% | 0% | **Y.** Blend toward the rectified signal |
 | HPF | −100% to +100% | 0% | High-pass from 20 Hz up to 2.5 kHz. Negative puts it **before** the distortion (tighter, less mud); positive puts it **after** (thinner) |
 | LPF | 200 Hz–20 kHz | 12 kHz | Output low-pass (tames fizz) |
@@ -381,7 +385,7 @@ A warm, saturated tempo-synced delay. The saturator sits in the feedback loop wi
 | Fdbk | 0–120% | 50% | **X.** Feedback. Over 100% swells |
 | HPF | 20 Hz–2 kHz | 120 Hz | High-pass in the loop |
 | LPF | 500 Hz–20 kHz | 6 kHz | Low-pass in the loop |
-| Mix | 0–100% | 35% | Dry/wet |
+| Mix | 0–100% | 40% | Dry/wet |
 | Warm | 0–100% | 25% | Bends one side of the wave more than the other in the loop: even harmonics, like a driven tube stage, building with each repeat |
 | Duck | 0–100% | 0% | Dips the echoes while you play (by up to 18 dB) and brings them up in the gaps |
 | LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Fdbk, LPF, HPF, Width, Warm, Duck, Mix |
@@ -399,7 +403,7 @@ A bright, dense character reverb in the spirit of early digital plates, with wid
 | Width | 0–100% | 100% | Stereo width: 0 is mono |
 | Diffuse | 0–100% | 70% | How much the attack is smeared before the tank. Low keeps discrete echoes at the start |
 | Low Cut | 20 Hz–1 kHz | 100 Hz | High-pass inside the tank |
-| Mix | 0–100% | 30% | **Y.** Dry/wet |
+| Mix | 0–100% | 40% | **Y.** Dry/wet |
 | Air | 0–100% | 30% | Puts back the top the reverb's lower internal rate leaves out: lifts the tail's band above 3 kHz and adds harmonics up past 12 kHz |
 | Mod | 0–100% | 30% | Slowly moves the allpasses where each branch starts, which keeps long tails from ringing |
 | Freeze | Off, On | Off | Holds the tank (see the conventions above) |
@@ -494,6 +498,8 @@ A four-band parametric EQ for detailed work. Bands 2 and 3 are bells. Band 1 can
 | 4 Type | Bell, High Shelf, Low-pass | Bell | Band 4's shape |
 | 4 Freq / 4 Gain / 4 Q | same | 9 kHz / 0 / 0.7 | Band 4 |
 | Output | −18 to +12 dB | 0 dB | Output trim |
+| Preset | Off, Smile, Warm, Bright, Presence, Mud Cut, Air, Bass Boost, De-harsh | Warm | A curve laid on top of the knobs (a preset can't move them): its four gains add to the four bands' gains, at wherever each band's frequency is set. They're aimed at the default frequencies (80 Hz, 400 Hz, 2.5 kHz, 9 kHz). Off is the knobs alone |
+| Amount | 0–100% | 100% | How much of the preset |
 
 **New in 1.2:** frequency, gain and Q glide to where you set them (about 30 ms), so a fast sweep is smooth instead of stepping.
 
@@ -548,7 +554,7 @@ A stereo-linked compressor. The detector listens to a high-passed copy of the in
 | SC HPF | 20–500 Hz | 20 Hz | High-pass on the detector only. Raise it to stop the kick from pumping everything |
 | Mix | 0–100% | 100% | Blend in the uncompressed sound (parallel compression) |
 | Knee | 0–12 dB | 6 dB | How gradually compression starts. 0 is a hard knee; 6 dB is the old fixed knee |
-| Auto | Off, On | Off | Adds back about the gain the compressor takes, so the level holds as you push Thresh down |
+| Auto | Off, On | On | Adds back about the gain the compressor takes, so the level holds as you push Thresh down |
 | Glue | 0–100% | 0% | Program-dependent release, as bus compressors have: quick peaks recover at Release, held reduction recovers up to four times slower, so a mix holds together instead of pumping |
 | LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Thresh, Makeup, Attack, Release, Knee, Glue, SC HPF, Mix |
 
@@ -588,6 +594,8 @@ A quick mixing-desk EQ: low and high shelves, a sweepable mid, high- and low-cut
 | LPF | 1–20 kHz | 20 kHz | High cut (off at 20 kHz) |
 | Gain | −18 to +12 dB | 0 dB | Output trim |
 | Drive | 0–100% | 0% | A console channel's soft saturation before the trim: unity for quiet signals, rounding the peaks as it goes up |
+| Preset | Off, Smile, Warm, Bright, Air, Loudness, Clean, Radio, Telephone | Smile | A curve laid on top of the knobs (a preset can't move them): its gains add to Low, Mid and High at the knobs' frequencies, its high- and low-pass narrow the band (the tighter of the preset's and the knob's wins), and it makes up most of the level it adds or takes. Off is the knobs alone |
+| Amount | 0–100% | 100% | How much of the preset: it scales the gains and slides the filters toward the preset's corners |
 
 **New in 1.2:** the bands glide to where you set them (about 30 ms), so a fast sweep is smooth instead of stepping.
 
@@ -599,7 +607,7 @@ Dynamics sets the slope above Sens. 0 does nothing, 50% is a limiter (infinite r
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| Dynamics | 0–100% | 35% | **X.** Compression (0–50%), limiting (50%), sag (50–100%) |
+| Dynamics | 0–100% | 50% | **X.** Compression (0–50%), limiting (50%), sag (50–100%) |
 | Sens | −48–0 dB | −24 dB | Where it starts working (the threshold) |
 | Attack | 0.1–100 ms | 8 ms | How fast it clamps down |
 | Release | 10 ms–2 s | 200 ms | How fast it lets go (up to 4× slower in sag) |
@@ -735,7 +743,7 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Grain Shift | 74% | 36% | 29.1% |
 | Petal Echo | 70% | 22% | 26.3% |
 | Vista Chorus | 69% | 34% | 27.4% |
-| Band Stack | 60% | 39% | 29.9% |
+| Band Stack | 60% | 39% | 29.8% |
 | Phase Blend | 56% | 20% | 21.6% |
 | Crease Filter | 55% | 38% | 27.0% |
 | Tape Wow | 54% | 25% | 28.9% |
@@ -743,9 +751,9 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Crumble | 49% | 26% | 27.4% |
 | Comb Tine | 45% | 15% | 21.0% |
 | Grit Forge | 39% | 23% | 27.9% |
-| Strip EQ | 39% | 24% | 29.4% |
+| Strip EQ | 39% | 24% | 29.9% |
 | Kit Glitch | 36% | 26% | 26.8% |
-| Precision EQ | 32% | 19% | 20.4% |
+| Precision EQ | 32% | 19% | 21.1% |
 | Punch Shaper | 31% | 18% | 24.9% |
 | Squeeze | 30% | 14% | 15.0% |
 | Dusk LP | 19% | 13% | 24.3% |
@@ -882,6 +890,9 @@ audio/
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
 - **New effect: Needle Drop**, a record player: crackle, hiss, rumble, wow, wear, width and speed.
+- **Every effect is heard the moment you add it.** Effects whose defaults did nothing now start somewhere useful: Crumble at 6 bits with SRR 4, and the three EQs on a preset (Band Stack: Radio, Precision EQ: Warm, Strip EQ: Smile). Subtle ones are a little stronger: Swell Press's Dynamics 50%, Squeeze's Auto on, and Mix 40% on Abyss Verb, Great Hall, Iron Verb and Hot Echo. Ones that jumped in level don't: Crease Filter's Out Lvl −7 dB. Saved projects keep their own settings.
+- **EQ presets:** Band Stack, Precision EQ and Strip EQ get Preset and Amount controls: a curve laid on top of the knobs, level-matched, at no extra CPU.
+- **Grit Forge's level now holds as you turn Drive up.** Its compensation only suited full-scale input, so at ordinary levels Drive made it up to 9 dB louder; a measured trim keeps it within a few dB. Projects that use it will be quieter than before.
 - **Four new performance effects:** **Bloom Field** (a listening sampler: each note blooms into a pad and its start repeats), **Halo Rise** (shimmer reverb), **Swell Press** (a playable compressor: sag, bouncy or twitchy gain, swells, dynamic EQ) and **Worn Copy** (tape generations, failures and a tape stop).
 - Usage guide: [`GUIDE.md`](GUIDE.md) goes through every control of every effect, with how I use it and why.
 - **Reverbs:** Freeze and Mod on all three; Great Hall feeds the stereo difference into its tail; Abyss Verb adds early reflections under 0.5 s; Iron Verb gets Air. Their cores run at 12 kHz.

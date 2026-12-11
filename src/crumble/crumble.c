@@ -29,9 +29,9 @@ enum { kBits, kDrive, kSRR, kDrop, kRate, kRing, kFreeze, kFTime, kCurve, kDithe
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "br",   "Bits",   1.0f,   16.0f,   16.0f,  mp_unit_none,    mp_curve_linear },
+	{ "br",   "Bits",   1.0f,   16.0f,   6.0f,  mp_unit_none,    mp_curve_linear },
 	{ "over", "Drive",  0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "srr",  "SRR",    1.0f,   64.0f,   1.0f,   mp_unit_none,    mp_curve_exp },	// Hold each sample this many frames
+	{ "srr",  "SRR",    1.0f,   64.0f,   4.0f,   mp_unit_none,    mp_curve_exp },	// Hold each sample this many frames
 	{ "drop", "Drop",   0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "rate", "Rate",   1.0f,   5000.0f, 220.0f, mp_unit_hz,      mp_curve_exp },
 	{ "dep",  "Ring",   0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },

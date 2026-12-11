@@ -72,6 +72,24 @@ static void gritforge_init(void* state, const mp_init_info* info)
 	gritforge_reset(state);
 }
 
+// Level trim by Drive (dB at 0, 10%, ... 100%), so turning Drive up changes
+// the tone more than the loudness. Measured on pink noise at -18 and -12
+// dBFS and on a drum mix, averaged: the saturator's own compensation,
+// 1 / (1 + 1.5 Drive), was only right for full-scale input, so at ordinary
+// levels Drive made it up to 9 dB louder. Very hot input still comes out a
+// bit quieter, as distortion does.
+static const float k_trim_db[11] = { 0.0f, -1.6f, -5.2f, -7.7f, -9.0f, -9.3f, -9.2f, -8.9f, -8.6f, -8.1f, -7.7f };
+
+static float drive_trim(float drv)
+{
+	float x = tg_clamp(drv, 0.0f, 1.0f) * 10.0f;
+	unsigned i = (unsigned)x;
+	if (9u < i)
+		i = 9u;
+	float f = x - (float)i;
+	return tg_db(k_trim_db[i] + (k_trim_db[i + 1u] - k_trim_db[i]) * f);
+}
+
 static void gritforge_process(void* state, const mp_fx_block* blk)
 {
 	gritforge_state* st = (gritforge_state*)state;
@@ -101,10 +119,10 @@ static void gritforge_process(void* state, const mp_fx_block* blk)
 	st->primed = 1;
 
 	// The output: dry (1 - Mix) plus wet (Mix times the drive's level
-	// compensation, 1 / (1 + 1.5 Drive)), both ramped
+	// compensation, 1 / (1 + 1.5 Drive), and the measured trim), both ramped
 	float dry = 1.0f - mix, dry_step = -mix_step;
-	float wet = mix / (1.0f + 1.5f * drv);
-	float wet_step = (p[kMix] / (1.0f + 1.5f * p[kDrive]) - wet) / (float)frames;
+	float wet = mix * drive_trim(drv) / (1.0f + 1.5f * drv);
+	float wet_step = (p[kMix] * drive_trim(p[kDrive]) / (1.0f + 1.5f * p[kDrive]) - wet) / (float)frames;
 
 	// Bias: up to 0.8 into the saturator; its own output there is taken back off
 	float bias = 0.8f * p[kBias];

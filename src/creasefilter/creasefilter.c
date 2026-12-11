@@ -35,7 +35,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "inlev",  "In Lvl",  -12.0f, 18.0f,    0.0f,    mp_unit_db,      mp_curve_linear },
 	{ "hp",     "HP",      20.0f,  2000.0f,  20.0f,   mp_unit_hz,      mp_curve_exp },
 	{ "fold",   "Fold",    0.0f,   1.0f,     0.3f,    mp_unit_percent, mp_curve_linear },
-	{ "outlev", "Out Lvl", -24.0f, 6.0f,     -3.0f,   mp_unit_db,      mp_curve_linear },
+	{ "outlev", "Out Lvl", -24.0f, 6.0f,     -7.0f,   mp_unit_db,      mp_curve_linear },
 	{ "freq",   "Freq",    20.0f,  20000.0f, 3000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "reso",   "Reso",    0.0f,   1.0f,     0.2f,    mp_unit_percent, mp_curve_linear },
 	{ "type",   "Type",    0.0f,   7.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },

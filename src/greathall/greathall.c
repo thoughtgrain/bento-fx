@@ -41,7 +41,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "size",  "Size",  0.5f,   20.0f,    4.0f,     mp_unit_none,    mp_curve_exp },	// Decay, seconds
 	{ "lpf",   "LPF",   1000.0f, 20000.0f, 9000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "hpf",   "HPF",   20.0f,  1000.0f,  80.0f,    mp_unit_hz,      mp_curve_exp },
-	{ "mix",   "Mix",   0.0f,   1.0f,     0.3f,     mp_unit_percent, mp_curve_linear },
+	{ "mix",   "Mix",   0.0f,   1.0f,     0.4f,     mp_unit_percent, mp_curve_linear },
 	{ "mod",   "Mod",   0.0f,   1.0f,     0.3f,     mp_unit_percent, mp_curve_linear },
 	{ "freeze", "Freeze", 0.0f, 1.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
 	TG_MOD_PARAMS(7),

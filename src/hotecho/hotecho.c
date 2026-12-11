@@ -33,7 +33,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "fdbk",  "Fdbk",  0.0f,   1.2f,     0.5f,    mp_unit_percent, mp_curve_linear },
 	{ "hpf",   "HPF",   20.0f,  2000.0f,  120.0f,  mp_unit_hz,      mp_curve_exp },
 	{ "lpf",   "LPF",   500.0f, 20000.0f, 6000.0f, mp_unit_hz,      mp_curve_exp },
-	{ "mix",   "Mix",   0.0f,   1.0f,     0.35f,   mp_unit_percent, mp_curve_linear },
+	{ "mix",   "Mix",   0.0f,   1.0f,     0.4f,   mp_unit_percent, mp_curve_linear },
 	{ "warm",  "Warm",  0.0f,   1.0f,     0.25f,   mp_unit_percent, mp_curve_linear },
 	{ "duck",  "Duck",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(7),
