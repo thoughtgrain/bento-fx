@@ -18,7 +18,7 @@
 
 #include "../tg_dsp.h"
 
-enum { kLowGain, kLowFreq, kMidGain, kMidFreq, kMidQ, kHighGain, kHighFreq, kHPF, kLPF, kGain, kDrive, kParamCount };
+enum { kLowGain, kLowFreq, kMidGain, kMidFreq, kMidQ, kHighGain, kHighFreq, kHPF, kLPF, kGain, kDrive, kPreset, kAmount, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -33,7 +33,51 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "lpf",   "LPF",    1000.0f, 20000.0f, 20000.0f, mp_unit_hz,   mp_curve_exp },
 	{ "gain",  "Gain",   -18.0f,  12.0f,    0.0f,     mp_unit_db,   mp_curve_linear },
 	{ "drive", "Drive",  0.0f,    1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
+	{ "preset", "Preset", 0.0f,   8.0f,     1.0f,     mp_unit_choice, mp_curve_linear },
+	{ "pamt",  "Amount", 0.0f,    1.0f,     1.0f,     mp_unit_percent, mp_curve_linear },
 };
+
+// Presets: a curve laid on top of the knobs (the bento owns the knobs, so a
+// preset can't move them). Its gains add to Low, Mid and High at the knobs'
+// frequencies, and its high- and low-pass narrow the band (whichever of the
+// preset's and the knob's is tighter wins). Amount scales it all: 0 is the
+// knobs alone, 100% the full preset.
+typedef struct { float low, mid, high, hpf, lpf, makeup; } eq_preset;
+static const char* const k_preset_names[] =
+	{ "Off", "Smile", "Warm", "Bright", "Air", "Loudness", "Clean", "Radio", "Telephone" };
+static const eq_preset k_presets[] =
+{
+	// Low   Mid    High   HPF     LPF       Level (makes up most of the level the curve adds or takes)
+	{  0.0f,  0.0f,  0.0f,  20.0f, 20000.0f,  0.0f },	// Off
+	{  4.0f, -2.0f,  4.0f,  20.0f, 20000.0f, -2.0f },	// Smile: fuller lows and highs, a little less middle
+	{  3.0f,  1.0f, -3.0f,  20.0f, 20000.0f, -1.5f },	// Warm
+	{ -1.0f,  0.0f,  5.0f,  20.0f, 20000.0f,  0.0f },	// Bright
+	{  0.0f,  0.0f,  6.0f,  20.0f, 20000.0f, -0.5f },	// Air
+	{  6.0f,  0.0f,  4.0f,  20.0f, 20000.0f, -3.5f },	// Loudness: the old hi-fi button
+	{  0.0f,  0.0f,  0.0f,  80.0f, 20000.0f,  0.0f },	// Clean: rumble out below 80 Hz
+	{ -3.0f,  3.0f, -6.0f, 150.0f,  5000.0f,  3.5f },	// Radio
+	{ -6.0f,  5.0f, -6.0f, 400.0f,  3400.0f,  3.5f },	// Telephone
+};
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, k_preset_names, 0 };
+
+// The knobs with the preset applied (into eff)
+static void apply_preset(float* eff)
+{
+	unsigned i = tg_choice(eff[kPreset]);
+	if (i == 0u  ||  8u < i)
+		return;
+	const eq_preset* pr = &k_presets[i];
+	float a = tg_clamp(eff[kAmount], 0.0f, 1.0f);
+	eff[kLowGain] = tg_clamp(eff[kLowGain] + a * pr->low, -15.0f, 15.0f);
+	eff[kMidGain] = tg_clamp(eff[kMidGain] + a * pr->mid, -15.0f, 15.0f);
+	eff[kHighGain] = tg_clamp(eff[kHighGain] + a * pr->high, -15.0f, 15.0f);
+	// The filters slide from wide open toward the preset's corner, in octaves
+	if (20.0f < pr->hpf)
+		eff[kHPF] = fmaxf(eff[kHPF], 20.0f * tg_pow2(a * tg_log2(pr->hpf / 20.0f)));
+	if (pr->lpf < 20000.0f)
+		eff[kLPF] = fminf(eff[kLPF], 20000.0f * tg_pow2(a * tg_log2(pr->lpf / 20000.0f)));
+	eff[kGain] += a * pr->makeup;
+}
 
 #define kSmoothed	kGain			// Params before Gain are smoothed (Gain ramps on its own)
 // Which of them are frequencies (smoothed on an octave scale)
@@ -92,7 +136,10 @@ static void stripeq_init(void* state, const mp_init_info* info)
 static void stripeq_process(void* state, const mp_fx_block* blk)
 {
 	stripeq_state* st = (stripeq_state*)state;
-	const float* p = blk->params;
+	float eff[kParamCount];
+	memcpy(eff, blk->params, sizeof(eff));
+	apply_preset(eff);
+	const float* p = eff;
 	unsigned frames = blk->frames;
 
 	// Glide the settings toward the knobs (about 30 ms) and recompute while
@@ -157,7 +204,7 @@ const mp_fx_desc mp_stripeq_desc =
 	sizeof(stripeq_state), 0,
 	stripeq_init, stripeq_reset, stripeq_process, 0,
 	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
-	0, "Thoughtgrain", MP_CATEGORY_EQ,
+	k_choices, "Thoughtgrain", MP_CATEGORY_EQ,
 };
 
 MP_FX_ENTRY(mp_stripeq_desc);

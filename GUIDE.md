@@ -5,6 +5,7 @@ The [README](README.md) tells you what every control *is*: its range, its defaul
 A few things hold for all of them, so I'll say them once:
 
 - **Live FX vs insert.** As a Live FX, only the two X/Y controls move; everything else sits at its default. So when I say "the default is a good Live FX," that's on purpose. Anything that follows notes (Keytrk, Phase restarts, Kit Glitch's Hits trigger, Morph Filter's note envelope) needs the effect on a track insert, because Live FX don't get notes.
+- **Every effect is set up to be heard the moment you add it**, without a big jump in level. The EQs start on a preset; set it to Off for a flat start.
 - **Mix on delays and reverbs** keeps the dry at full level up to 50% and brings the wet to full by 50%. So 50% isn't "half and half," it's "both at full." For a send-style sound on an insert, I park these at 20–35%.
 - **Sleep.** Every effect stops working through silence and passes the dry signal, so leaving one on an empty track costs almost nothing. Tape Wow, Worn Copy and Needle Drop stay awake while their noise is up, because the hiss is part of the sound.
 - **CPU.** Every effect stays under 30% of its budget in its heaviest setting, so you can stack them without the bento switching any off. Code space is the real limit: about 11 effects loaded in one project at once. They all live on the card, so swap them per project.
@@ -59,7 +60,7 @@ Every effect except the three EQs ends with the same five controls. They run one
 
 **What I reach for it for:** lo-fi on purpose. Sampler grit, broken digital, a toy keyboard, a phone line.
 
-**Start here:** Bits 8, SRR 4, Drive 20%. That's a classic 8-bit sampler. Then try Curve on mu-law for a darker, quieter-tail crunch.
+**Start here:** the defaults, Bits 6 and SRR 4, are an obvious lo-fi crunch. Bits 8 with Drive 20% is a classic 8-bit sampler. Then try Curve on mu-law for a darker, quieter-tail crunch.
 
 - **Bits** — Continuous, so you can sweep it smoothly. 12 sounds "vintage sampler." 8 is obviously crunchy. Below 5 it turns into buzz and fizz. Because it's continuous, it's lovely on the LFO.
 - **Drive** — Overdrive *before* the crusher. A little pushes the signal up into more of the quantizer's steps, so it crunches more evenly. A lot gives you a fuzz-into-bitcrusher sound.
@@ -100,7 +101,7 @@ Every effect except the three EQs ends with the same five controls. They run one
 
 **What I reach for it for:** general-purpose space, from small rooms to huge halls, all on one knob.
 
-**Start here:** Decay 2.5 s, Mix 25%. Then move Decay to set the size.
+**Start here:** the defaults (Decay 2.5 s, Mix 40%) are a clear medium room. Move Decay to set the size, and drop Mix to about 25% to tuck it behind a busy mix.
 
 - **Pre** — Pre-delay. 10–30 ms keeps the dry attack clear of the reverb, so a vocal or snare stays articulate. 60 ms+ is an obvious gap, a slap before the wash.
 - **Decay (X)** — Time to fall 60 dB, and it sets the size of the space too: short decays sound like rooms, long ones like halls. Under 0.5 s you also get early reflections, which make it sound like a real small room.
@@ -118,7 +119,7 @@ Every effect except the three EQs ends with the same five controls. They run one
 
 **What I reach for it for:** big, cinematic spaces with a defined front (early reflections) and long tails.
 
-**Start here:** Size 4 s, Early 40%, Damp 45%, Mix 25%.
+**Start here:** the defaults: Size 4 s, Early 40%, Damp 45%, Mix 40%. Drop Mix to about 25% to sit it further back.
 
 - **Pre** — Pre-delay. In a big hall, 20–40 ms is realistic.
 - **Early** — Level of the early reflections (six taps in the first 50 ms). That's what gives a sense of walls. Up for "standing in the room," down for "just the tail."
@@ -136,7 +137,7 @@ Every effect except the three EQs ends with the same five controls. They run one
 
 **What I reach for it for:** bright, dense, early-digital plate character. Snares, vocals, anything that should sparkle.
 
-**Start here:** Size 80%, Fdbk 70%, Bright 60%, Air 30%, Mix 25%.
+**Start here:** the defaults: Size 80%, Fdbk 70%, Bright 60%, Air 30%, Mix 40%. Drop Mix to about 25% on a busy mix.
 
 - **Size (X)** — Scales every tank length. Small (30–50%) is a boxy, metallic chamber, which is great for weird drums. Large is a plate.
 - **Fdbk** — The decay: 70% is about 3 s, 95% about 13 s.
@@ -180,7 +181,7 @@ Every effect except the three EQs ends with the same five controls. They run one
 
 **What I reach for it for:** dub, saturated tape-ish echoes, and runaway feedback swells.
 
-**Start here:** Time 1/8, Fdbk 50%, Ping On, Mix 30%.
+**Start here:** the defaults: Time 1/8, Fdbk 50%, Ping On, Mix 40%.
 
 - **Time (Y)** — Note-value delay time. Changing it glides like tape, so turning it while echoes are running pitch-bends them, which is a great dub move. Times over about 660 ms halve to fit.
 - **Ping** — Off: one echo, placed by Width. On: echoes bounce left and right.
@@ -219,11 +220,13 @@ Every effect except the three EQs ends with the same five controls. They run one
 
 **What I reach for it for:** quick tone shaping and "telephone/radio/walkie-talkie" filtering, without fiddling with Q and gain.
 
-**Start here:** everything at 100% (flat). Pull the outer bands down to hear a radio.
+**Start here:** it opens on the Radio preset, so you hear it straight away. Try the other presets, then shape on top with the band knobs; set Preset to Off for a flat start.
 
 - **60 … 5k (eight levels)** — Each band's level. Flat is all at 100%. It's subtractive, so you shape by *removing*: pull down 60, 120, 2.5k and 5k for an AM radio.
 - **Shift (X)** — Moves every band up or down an octave together. Sweeping it while bands are pulled down slides the whole "radio" around, a lovely, vocal-like movement.
 - **Mix (Y)** — Dry/wet.
+- **Preset** — A ready-made shape laid on top of the band knobs. The bento owns the knobs, so a preset can't move them; instead each band's level is the knob's times the preset's. That means pulling a knob down still cuts, on top of the preset. Each preset also makes up most of the level it takes away, so Phone doesn't suddenly go quiet. Radio and Lo-Fi are the most useful all-rounders; Megaphone is great on vocals; Bass Cut and Dark are gentle fixes.
+- **Amount** — Blends from no preset (0) to all of it (100%). Riding it is a smooth way into a telephone effect.
 - **Focus** — How narrow the bands are. Low is broad, gentle tone shaping. High picks out single bands, so with most bands down and Focus high you get resonant, whistly peaks.
 
 ---
@@ -453,7 +456,7 @@ Every effect except the three EQs ends with the same five controls. They run one
 
 **What I reach for it for:** a straightforward, clean compressor for buses and tracks.
 
-**Start here:** Thresh −18 dB, Ratio 4:1, Attack 10 ms, Release 150 ms, Auto On.
+**Start here:** the defaults (Thresh −18 dB, Ratio 4:1, Attack 10 ms, Release 150 ms, Auto on) are a solid all-rounder.
 
 - **Thresh (X)** — Where compression starts. Turn it down until the peaks sound controlled, then back off a little.
 - **Attack** — Fast (under 5 ms) catches transients and flattens punch. Slower (10–30 ms) lets the hit through and clamps the body, which makes it *more* punchy.
@@ -473,7 +476,7 @@ Every effect except the three EQs ends with the same five controls. They run one
 
 **What I reach for it for:** compression as a performance effect. Sag, bounce, twitch, volume swells, and a tone that changes with how hard you play.
 
-**Start here:** Dynamics 35%, Sens −24 dB, Physics 0. That's a gentle, normal compressor. Then try Swell 40% on a guitar or synth: every note fades in like a volume pedal.
+**Start here:** the defaults: Dynamics 50% (a limiter), Sens −24 dB, Physics 0. That's a firm, ordinary compressor. Then try Swell 40% on a guitar or synth: every note fades in like a volume pedal.
 
 - **Dynamics (X)** — One knob for three behaviors. 0–50% is compression getting harder, up to a limiter at 50%. Past 50% is **sag**: it over-compresses, so the harder you hit the quieter it gets, and the release slows down, like a pedal on a dying battery. Sag is great on drums for a squashed, breathing, "pumped" feel, and on bass for a soft, spongy attack. The level it takes at Sens comes back automatically, so this knob changes the feel more than the volume.
 - **Sens** — The threshold. Lower means it works on more of the signal.
@@ -513,7 +516,7 @@ Every effect except the three EQs ends with the same five controls. They run one
 
 **Start here:** Drive 40%, Rect 0, HPF −30% (before the distortion), LPF 8 kHz.
 
-- **Drive (X)** — Overdrive, level-compensated, so turning it up adds dirt more than volume.
+- **Drive (X)** — Overdrive. The level is matched as you turn it (measured at ordinary mix levels), so it adds dirt, not volume. Very hot input comes out a little quieter, which is just what distortion does.
 - **Rect (Y)** — Blends toward the rectified signal: an octave-up, gated fuzz character.
 - **HPF** — The sign matters. Negative puts the high-pass *before* the distortion: tighter, less mud, the trick for distorting bass or kicks. Positive puts it after: thinner.
 - **LPF** — Output low-pass; it tames fizz. 6–8 kHz is amp-like.
@@ -548,13 +551,14 @@ Every effect except the three EQs ends with the same five controls. They run one
 
 **What I reach for it for:** surgical EQ. Four bands with full control.
 
-**Start here:** flat. Boost a band, sweep its frequency to find the problem or the sweet spot, then cut or boost to taste.
+**Start here:** it opens on the Warm preset. For surgical work, set Preset to Off: boost a band, sweep its frequency to find the problem or the sweet spot, then cut or boost to taste.
 
 - **Band 1 (Type, Freq, Gain, Q)** — Bell, Low Shelf or High-pass. As a High-pass it's a low cut; Q shapes the corner.
 - **Bands 2 and 3** — Bells. Band 2 is on X (Freq) and Y (Gain) as a Live FX, which makes it a sweepable resonant boost to perform with.
 - **Band 4** — Bell, High Shelf or Low-pass.
 - **Q** — Low is broad and musical; high (4+) is narrow for notching out a ring or a hum.
 - **Output** — Trim after the EQ.
+- **Preset / Amount** — A curve laid on top of your knobs: its four gains add to the four bands' gains wherever each band's frequency is set. They're aimed at the default frequencies (80 Hz, 400 Hz, 2.5 kHz, 9 kHz), so move a band and its part of the preset moves with it. Presence and De-harsh are the ones I use most on vocals; Mud Cut on anything boxy. Amount scales the whole curve.
 
 ---
 
@@ -562,7 +566,7 @@ Every effect except the three EQs ends with the same five controls. They run one
 
 **What I reach for it for:** mixing-desk EQ: fast, musical, with shelves and a sweepable mid. It's my default "fix the tone" EQ.
 
-**Start here:** flat, HPF around 40 Hz on anything that isn't bass or kick.
+**Start here:** it opens on the Smile preset (a little more low end and top). For a clean start, set Preset to Off, then HPF around 40 Hz on anything that isn't bass or kick.
 
 - **Low / Low Hz** — Low shelf. A little boost at 80–100 Hz for weight; a cut for clarity.
 - **Mid / Mid Hz / Mid Q** — The sweepable bell: Mid Hz on X, Mid on Y as a Live FX, so it's a performable "wah." Cut 300–500 Hz for less boxiness; boost 2–4 kHz for presence.
@@ -570,6 +574,7 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **HPF / LPF** — Low and high cuts.
 - **Gain** — Output trim.
 - **Drive** — Soft console saturation before the trim: unity for quiet signals, rounding the peaks as it goes up. A little on every track adds glue.
+- **Preset / Amount** — A curve laid on top of your knobs: its gains add to Low, Mid and High at the knobs' frequencies, its filters narrow the band (whichever of the preset's and yours is tighter wins), and it keeps the level about even. Radio and Telephone are full effects on their own; Clean just takes out rumble below 80 Hz; Loudness is the old hi-fi button. Amount slides the whole thing in, filters included, which makes a lovely "into the phone" transition.
 
 ---
 

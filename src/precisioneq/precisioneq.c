@@ -21,7 +21,7 @@ enum
 	kFreq2, kGain2, kQ2,
 	kFreq3, kGain3, kQ3,
 	kType4, kFreq4, kGain4, kQ4,
-	kOutput, kParamCount
+	kOutput, kPreset, kAmount, kParamCount
 };
 
 static const mp_param_desc k_params[kParamCount] =
@@ -41,17 +41,51 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "gain4", "4 Gain", -18.0f,  18.0f,    0.0f,     mp_unit_db,     mp_curve_linear },
 	{ "q4",    "4 Q",    0.2f,    16.0f,    0.7f,     mp_unit_none,   mp_curve_exp },
 	{ "out",   "Output", -18.0f,  12.0f,    0.0f,     mp_unit_db,     mp_curve_linear },
+	{ "preset", "Preset", 0.0f,   8.0f,     2.0f,     mp_unit_choice, mp_curve_linear },
+	{ "pamt",  "Amount", 0.0f,    1.0f,     1.0f,     mp_unit_percent, mp_curve_linear },
 };
+
+// Presets: a curve laid on top of the knobs (the bento owns the knobs, so a
+// preset can't move them). Its four gains add to the four bands' gains, at
+// whatever frequency each band is set to (80 Hz, 400 Hz, 2.5 kHz and 9 kHz
+// by default, where these curves are aimed). Amount scales it: 0 is the
+// knobs alone, 100% the full preset.
+static const char* const k_preset_names[] =
+	{ "Off", "Smile", "Warm", "Bright", "Presence", "Mud Cut", "Air", "Bass Boost", "De-harsh" };
+static const float k_presets[][4] =
+{
+	{  0.0f,  0.0f,  0.0f,  0.0f },		// Off
+	{  4.0f, -2.0f,  0.0f,  4.0f },		// Smile
+	{  3.0f,  1.0f, -2.0f, -3.0f },		// Warm
+	{ -1.0f,  0.0f,  2.0f,  5.0f },		// Bright
+	{  0.0f, -1.0f,  4.0f,  1.0f },		// Presence: forward, for vocals and leads
+	{  0.0f, -5.0f,  0.0f,  0.0f },		// Mud Cut
+	{  0.0f,  0.0f,  1.0f,  6.0f },		// Air
+	{  6.0f,  0.0f,  0.0f,  0.0f },		// Bass Boost
+	{  0.0f,  0.0f, -5.0f, -1.0f },		// De-harsh: takes the edge off
+};
+
+// The knobs with the preset applied (into eff)
+static void apply_preset(float* eff)
+{
+	unsigned i = tg_choice(eff[kPreset]);
+	if (i == 0u  ||  8u < i)
+		return;
+	float a = tg_clamp(eff[kAmount], 0.0f, 1.0f);
+	static const unsigned char k_gains[4] = { kGain1, kGain2, kGain3, kGain4 };
+	for (unsigned b = 0; b < 4; b++)
+		eff[k_gains[b]] = tg_clamp(eff[k_gains[b]] + a * k_presets[i][b], -18.0f, 18.0f);
+}
 
 // How each param glides: 0 not at all (the types, and Output, which ramps
 // on its own), 1 linearly (gains), 2 on an octave scale (frequencies, Q)
-static const unsigned char k_glide[kParamCount] = { 0, 2, 1, 2,  2, 1, 2,  2, 1, 2,  0, 2, 1, 2,  0 };
+static const unsigned char k_glide[kParamCount] = { 0, 2, 1, 2,  2, 1, 2,  2, 1, 2,  0, 2, 1, 2,  0,  0, 0 };
 
 static const char* const k_low_types[] = { "Bell", "Low Shelf", "High-pass" };
 static const char* const k_high_types[] = { "Bell", "High Shelf", "Low-pass" };
 static const char* const* const k_choices[kParamCount] =
 {
-	k_low_types, 0, 0, 0,  0, 0, 0,  0, 0, 0,  k_high_types, 0, 0, 0,  0
+	k_low_types, 0, 0, 0,  0, 0, 0,  0, 0, 0,  k_high_types, 0, 0, 0,  0,  k_preset_names, 0
 };
 
 typedef struct
@@ -107,7 +141,10 @@ static void precisioneq_init(void* state, const mp_init_info* info)
 static void precisioneq_process(void* state, const mp_fx_block* blk)
 {
 	precisioneq_state* st = (precisioneq_state*)state;
-	const float* p = blk->params;
+	float eff[kParamCount];
+	memcpy(eff, blk->params, sizeof(eff));
+	apply_preset(eff);
+	const float* p = eff;
 	unsigned frames = blk->frames;
 
 	// Glide the settings toward the knobs (about 30 ms) and recompute while

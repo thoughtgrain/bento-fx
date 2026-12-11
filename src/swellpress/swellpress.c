@@ -34,7 +34,7 @@ enum { kDynamics, kSens, kAttack, kRelease, kPhysics, kSwell, kEQ, kEQFreq, kGat
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "dyn",   "Dynamics", 0.0f,   1.0f,    0.35f,  mp_unit_percent, mp_curve_linear },
+	{ "dyn",   "Dynamics", 0.0f,   1.0f,    0.5f,  mp_unit_percent, mp_curve_linear },
 	{ "sens",  "Sens",     -48.0f, 0.0f,    -24.0f, mp_unit_db,      mp_curve_linear },
 	{ "atk",   "Attack",   0.1f,   100.0f,  8.0f,   mp_unit_ms,      mp_curve_exp },
 	{ "rel",   "Release",  10.0f,  2000.0f, 200.0f, mp_unit_ms,      mp_curve_exp },
