@@ -15,13 +15,13 @@ A few things hold for all of them, so I'll say them once:
 ## Contents
 
 - [The mod LFO (on every effect but the EQs)](#the-mod-lfo)
-- Glitch and lo-fi: [Kit Glitch](#kit-glitch) · [Crumble](#crumble) · [Bloom Field](#bloom-field)
+- Glitch and lo-fi: [Kit Glitch](#kit-glitch) · [Crumble](#crumble) · [Bloom Field](#bloom-field) · [Data Rot](#data-rot)
 - Reverbs: [Abyss Verb](#abyss-verb) · [Great Hall](#great-hall) · [Iron Verb](#iron-verb) · [Halo Rise](#halo-rise)
-- Delays: [Hot Echo](#hot-echo) · [Petal Echo](#petal-echo)
+- Delays: [Hot Echo](#hot-echo) · [Petal Echo](#petal-echo) · [Step Echo](#step-echo) · [Clock Shift](#clock-shift) · [Echo Memory](#echo-memory)
 - Filters: [Band Stack](#band-stack) · [Comb Tine](#comb-tine) · [Crease Filter](#crease-filter) · [Dusk LP](#dusk-lp) · [Morph Filter](#morph-filter)
 - Pitch and modulation: [Freq Drift](#freq-drift) · [Grain Shift](#grain-shift) · [Phase Blend](#phase-blend) · [Spiral Flange](#spiral-flange) · [Vista Chorus](#vista-chorus)
 - Tape and vinyl: [Tape Wow](#tape-wow) · [Worn Copy](#worn-copy) · [Needle Drop](#needle-drop)
-- Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Step Gate](#step-gate)
+- Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Twin Drive](#twin-drive) · [Step Gate](#step-gate)
 - EQ: [Precision EQ](#precision-eq) · [Strip EQ](#strip-eq)
 
 ---
@@ -94,6 +94,26 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **Hold** — Stops listening. Whatever pad and repeat it has right now stay, whatever you play on top. It's my favorite performance move: play a chord, Hold on, solo over it, Hold off.
 - **How it works, and why that matters:** 25 ms after a note starts (past its attack), it records the next 107 ms and plays it back as two crossfading 50 ms grains from random spots. That's why the pad has no audible loop point. It also means very short staccato notes give a thin pad, because there's not much body to record. Sustained notes bloom best.
 - **LFO** — Error on a slow sine makes the pad drift in and out of "broken." Freeze on a synced square gives a rhythmic pad pulse.
+
+---
+
+## Data Rot
+
+**What I reach for it for:** the sound of a stream falling apart. A pad that sounds like it's coming through a bad video call, drums with that watery low-bitrate shimmer, or a breakdown where the signal keeps dropping out.
+
+**Start here:** the defaults (Loss 55%, Speed 20 ms, a few lost packets) are an obvious "bad MP3" on almost anything. Push Loss toward 80% for the full underwater sound, then pull Bandwdth down to 4 or 5 to sound like a really cheap stream.
+
+- **Loss (X)** — The main knob. Every frame, each of the eight bands is compared with the loudest one, and anything too far below it is dropped. Loss sets how far below counts as "too far," so more Loss drops more. Below 30% it's a faint sparkle on the highs. 50–70% is the classic low-bitrate warble. Past 85% only the loudest band or two survive, which turns chords into a thin, whistling outline.
+- **Speed** — How long each frame lasts. This is the "texture" knob. 3–8 ms flickers so fast it becomes a fizzy, chirpy sparkle. 15–30 ms is the familiar codec warble. 40–60 ms is slow and swimmy, with each frame's choice clearly audible. The chirps come from the band gains changing at each frame's edge, so shorter frames mean more edges.
+- **Bandwdth** — How many bands are kept, from the bottom up. 8 is everything; 4 or 5 sounds like a stream that's dropped to its lowest quality, because the top bands are gone entirely. It's a great LFO destination on a slow S&H: the bitrate "renegotiates" every bar.
+- **Weight** — Tilts which bands it'd rather keep. Dark keeps the low end solid and lets the top flicker, which is kinder on drums. Bright does the opposite and gets thin and sizzly fast. Neutral just goes by level.
+- **Packets** — What happens to whole frames. Loss drops them to silence, which is the bad-connection dropout. Repeat replays the previous frame instead, so it sounds like a skipping CD or a frozen call. Clean turns this off so you only get the band flicker.
+- **Pkt Amt (Y)** — How often Packets happens. 10–20% is "occasionally glitchy." 50% is broken. I ride this one live on a breakdown, since it goes from fine to falling apart in one move.
+- **Inverse** — Plays only what was taken away. With Loss up, it's a ghostly, airy version of the sound made from everything the codec threw out. It's surprisingly nice on pads at a lower Mix.
+- **Mix** — I keep it at 100%. The effect already passes the kept bands through untouched, so lowering Mix mostly just fills the holes back in.
+- **LFO** — Loss on a slow sine gives you a signal that drifts in and out of quality. Speed on S&H changes the texture every cycle.
+
+**Why it only rots the middle.** The bands work on the mono middle of the stereo image, and the sides just follow their average gain. That saved enough CPU to keep it under 30%, and it's close to what real codecs do anyway: they spend the fewest bits on the stereo difference.
 
 ---
 
@@ -213,6 +233,64 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **Duck** — Echoes dip while you play.
 - **Freeze** — Loops what's there forever with no new input, so it's a built-in looper. Turn it on, play over the loop, turn it off.
 - **LFO** — Skew on a slow S&H shifts the stereo rhythm every bar.
+
+---
+
+## Step Echo
+
+**What I reach for it for:** turning one note into a melody. Every repeat can come back at a new pitch, so a single stab becomes an arpeggio that climbs (or falls) as it fades.
+
+**Start here:** the default alternates between the original pitch and a fifth up, every beat. Play short, separated notes and you'll hear it straight away. Then set Steps to 3 for 0, +7, +12: one note becomes a rising arpeggio.
+
+- **Time** — The echo time at Int A = 0, as a note value. 1/8 or 1/16 gives the busiest melodies, since there are more repeats per step. Longer times halve to fit in memory.
+- **Fdbk (X)** — How many repeats you get, and so how long the melody runs. Around 50% you hear three or four steps; 80%+ keeps it climbing for bars. A soft clip in the loop keeps the high settings musical.
+- **Int A, Int B, Int C** — The intervals, in semitones. This is how it works: the delay is a line of cells moving at a clock rate, and each interval re-clocks it. Raise the clock a fifth and everything already in the line plays a fifth up, and the delay gets shorter by the same ratio. With feedback, each repeat that passes through a step picks up that step's shift on top of what it already had. So intervals stack: +7 every step climbs in fifths. Octaves and fifths stay musical; try −5 and +5 for a swaying feel, or +12, −12 for octave jumps.
+- **Int B (Y)** — On the pad, Y sweeps the second interval, so you can play the melody's shape live.
+- **Steps** — How many intervals it cycles through. 1 holds Int A, which makes it a plain pitch-shifted delay. 2 alternates. 3 runs the full sequence.
+- **Rate** — How long each step lasts, in time with the song. 1/4 is my starting point. 1/16 makes every repeat land on a different step, which gets wild fast.
+- **Glide** — Slides between steps. At 0 it jumps; 10% gives a slight scoop into each new pitch, like a real BBD being re-clocked. Up near 100% it's always sliding, which is a lovely seasick effect.
+- **Tone** — Darkens every repeat. Each pass through the loop goes through it again, so the later steps get softer and further away.
+- **Mix** — 30% by default. Since it's a delay, the dry stays at full level up to 50%.
+- **LFO** — Int B on a slow S&H gives a different melody every cycle. Glide on a sine wobbles between stepped and smeared.
+
+---
+
+## Clock Shift
+
+**What I reach for it for:** slowing a delay right down until it turns into something dark and grainy, then catching a moment of it in a loop and playing it backwards.
+
+**Start here:** the default, Clock 16k with 35% Time, is a clean, slightly soft echo. Grab the pad and pull Clock (X) down: the echo gets longer and drops in pitch, like a tape slowing down. Then set Loop On and try each Speed.
+
+- **Clock (X)** — The heart of it. Everything (delay and loop) lives in one line of memory written at this rate. Halve the clock and every time in the line doubles, and whatever's already in it plays an octave lower. The steps go in octaves with fifths and fourths between, so moves stay in tune. Lower clocks are grainier too, because each cell averages more of the input, so 2k–4k is a murky, lo-fi place.
+- **Glide** — How fast the clock gets to a new step. At 0 it jumps (with a click of pitch). 30% is a quick tape swoop. Up high, each move becomes a slow dive or rise, which is the sound I'm usually after.
+- **Time** — The echo, as a share of the line. Since the line's length follows the clock, so does the echo: at 48k the whole line is 0.34 s, at 16k about 1 s, at 2k a full 8 s. So the same Time setting gives a slapback at the top and a huge, slow echo at the bottom.
+- **Fdbk (Y)** — Repeats, through Tone and a soft clip. With a low clock and high feedback it builds into a dark, smeared wash.
+- **Loop** — On stops the writing and plays the last Length of the line round and round. It's always listening, so you just switch it on at the right moment and the last bit you played is caught. A short crossfade hides the seam.
+- **Length** — How much of the line loops. Short (5–10%) stutters; 25–50% catches a phrase. Like Time, it's a share of the line, so the clock changes how long it is.
+- **Speed** — How the loop plays: forward, reverse, half (octave down), double (octave up) or half reversed. Change Clock while looping and the loop changes pitch along with it, which is the trick I use most.
+- **Tone** — Low-pass on the echoes. Pairs with low clocks: the lower you go, the darker it already is.
+- **Mix** — 40%; the dry stays at full up to 50%.
+- **LFO** — Clock on a slow sine with Glide around 50% is a warped-record wobble. Clock on S&H gives jumps between octaves every cycle.
+
+---
+
+## Echo Memory
+
+**What I reach for it for:** echoes that don't just repeat. It remembers the last 2.7 seconds of what I played and builds the echoes out of fragments from anywhere in there, so the past comes back scattered, shuffled and sometimes backwards.
+
+**Start here:** the defaults reach a little way back with a bit of scatter. Play a phrase and you'll hear bits of it come back, not quite in order. Then turn Collect up past 70% and let it build on itself.
+
+- **Time** — Each fragment's length. At Scan 0 it's also the echo time, so it behaves exactly like a plain delay there. Short fragments (30–80 ms) get granular and fizzy. 200–500 ms keeps phrases recognizable.
+- **Scan (X)** — How far back into the memory the fragments start. 0 is "just Time ago." All the way up reaches the oldest moment it holds, almost 3 seconds back. Sweeping it live is like scrubbing through what you just played.
+- **Spread** — How much each fragment's start wanders at random, and how far apart the two sides wander. 0 keeps it orderly; 50%+ shuffles the past into a cloud. Because the two sides pick their fragments separately, Spread is also what makes it wide.
+- **Collect (Y)** — Feedback, but for the memory. It writes the echoes back in alongside what you play, so fragments of fragments come back too. 30% is a gentle trail. 80%+ keeps everything layering up into a dense, shifting bed. As a Live FX it's capped while ringing out, so the tail still ends.
+- **Modify** — How each fragment plays. Reverse is the obvious one and sounds great with longer Times. Oct Up and Oct Down shift each fragment by an octave. Stutter plays each start twice. Random picks one of those four for every fragment, which is my favorite with Collect up: things come back reversed, then an octave down, then stuttered.
+- **Drift** — Lets the Scan point wander slowly on its own, so even with your hands off it the echoes keep shifting around in time.
+- **Tone** — Darkens the echoes. With Collect high, every generation passes through it again, so older layers fade into the background.
+- **Mix** — 40%; the dry stays at full up to 50%.
+- **LFO** — Scan on a slow triangle sweeps back and forth through the memory. Modify isn't on the list, but Spread on S&H gives a new amount of chaos each cycle.
+
+**Why 8-bit.** To fit 2.7 seconds into 64 KB, the memory stores each sample as 8-bit mu-law (the same curve as a phone line or an old sampler). Quiet sounds keep their detail and loud ones get a little grit. With Collect up, that grit builds generation by generation, which suits the "decaying memory" idea.
 
 ---
 
@@ -524,6 +602,26 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **Mix** — Parallel distortion: 30–50% keeps the clean body under the grit.
 - **Bias** — Pushes the wave off-center into the saturator: even harmonics, and at the top a sputtering, dying-fuzz edge.
 - **LFO** — Bias on a slow sine: the fuzz sputters in and out.
+
+---
+
+## Twin Drive
+
+**What I reach for it for:** dirt with options. Two very different drives, an overdrive and a fuzz, and four ways to combine them. It covers everything from a warm push to a sputtering, ring-modulated snarl.
+
+**Start here:** the default runs the overdrive into a bit of fuzz. It's an obvious grit without a big jump in level. Switch Mode to B > A and listen to how different the same two drives sound in the other order.
+
+- **A Drive (X)** — The overdrive: up to 26 dB of gain into a smooth soft clipper. Low settings warm things up and thicken them; high settings are a full, compressed drive. Each drive has a measured level trim, so turning it up changes the tone much more than the loudness.
+- **A Tone** — A low-pass after the overdrive. Pull it down to 2–3 kHz for a darker, amp-like sound.
+- **B Fuzz (Y)** — The fuzz: up to 38 dB of gain into a clipper pushed off-center. That off-center push is what makes it sputter and break up unevenly, like a starved fuzz pedal. The lows are trimmed before it (below about 150 Hz), so it stays tight instead of farting out on bass.
+- **B Tone** — A low-pass after the fuzz. Fuzz gets harsh quickly, so this is the one I reach for first.
+- **Mode** — A > B runs the overdrive into the fuzz: the fuzz gets a hotter, smoother signal and sounds thicker. B > A runs the fuzz into the overdrive, which rounds off the fuzz's spiky edges. Parallel runs both side by side. Ring multiplies the two, so they intermodulate: a metallic snarl that follows your playing, great on bass and synth leads.
+- **Blend** — What it balances depends on Mode. In the series modes, it's how much of the second drive you hear (0% is the first drive alone). In Parallel it's A against B. In Ring it's the plain sum against the product, so lower Blend keeps it recognizable.
+- **Level** — Output trim, for when you want it louder or quieter than the dry.
+- **Mix** — 100% by default. 50–70% keeps the dry's attack under the drive, which works well on drums.
+- **LFO** — Blend on a slow sine in Ring mode gives you a snarl that comes and goes. A Tone on a synced triangle is an auto-wah-ish sweep.
+
+**Why it doesn't fizz.** Both clippers are anti-aliased: instead of clipping each sample, they clip the average over the step between samples (the antiderivative trick). That stops the high harmonics from folding back down as inharmonic fizz, which matters most at the high gains the fuzz runs at.
 
 ---
 
