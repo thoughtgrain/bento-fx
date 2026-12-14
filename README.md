@@ -1,8 +1,8 @@
 # bento-fx
 
-Thirty-five audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
+Thirty-six audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
 
-The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Every plugin but one works both as a **Live FX** on the X/Y pad and as a **track insert** (Over Top is pad-only), and every one fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only "over the top" three-band squash (**Over Top**), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
+The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Every plugin but one works both as a **Live FX** on the X/Y pad and as a **track insert** (Over Top is pad-only), and every one fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only "over the top" three-band squash (**Over Top**), a resonant filterbank (**Ring Bank**), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
 
 🎧 **Listen first:** [`audio/kit-glitch-demo.mp3`](audio/kit-glitch-demo.mp3) (Kit Glitch going from dry to wild) and [`audio/audition.mp3`](audio/audition.mp3) (the other effects, five seconds each; the order is in [`audio/audition-timeline.txt`](audio/audition-timeline.txt)).
 
@@ -34,7 +34,7 @@ You need bento firmware with plugin support (SDK 1.0 / plugin ABI 1.0).
    **Merge, don't replace:** your card's `Plugins` folder may already hold other plugins (1010music's own, for example). Copy these folders in next to them.
 3. Put the card back in the bento. The plugins show up in the FX browser, listed by category with **Thoughtgrain** as the creator.
 
-You don't have to copy all 35. Each effect is its own folder, so take only the ones you want.
+You don't have to copy all 36. Each effect is its own folder, so take only the ones you want.
 
 ## Live FX vs track insert
 
@@ -79,6 +79,7 @@ You don't have to copy all 35. Each effect is its own folder, so take only the o
 | [Phase Blend](#phase-blend) | Multi | Speed / Fdbk | Phaser that blends four and six stages |
 | [Precision EQ](#precision-eq) | EQ | 2 Freq / 2 Gain | Four-band parametric EQ |
 | [Punch Shaper](#punch-shaper) | Compressor | Attack / Sustain | Transient shaper: more or less snap, more or less body |
+| [Ring Bank](#ring-bank) | Filter | Reso / Sweep | Resonant filterbank: seven ringing bands that sing at the top, with a sweepable multimode contour |
 | [Spiral Flange](#spiral-flange) | Multi | Speed / Fdbk | Barber-pole flanger that sweeps forever in one direction |
 | [Squeeze](#squeeze) | Compressor | Thresh / Makeup | Stereo compressor with a sidechain high-pass |
 | [Step Echo](#step-echo) | Delay & Loop | Fdbk / Int B | Delay whose clock steps through intervals, so the repeats come back as a melody |
@@ -134,7 +135,7 @@ Every effect except the EQs (Band Stack, Precision EQ, Strip EQ) has an LFO that
 |---|---|---|---|
 | LFO Rate | 0.02–10 Hz | 1 Hz | Speed, when Sync is Off |
 | LFO Sync | Off, 4 bar, 2 bar, 1 bar, 1/2, 1/4, 1/8, 1/16 | Off | One cycle per note value. While the song plays it sits at the same place in the bar every time |
-| LFO Shape | Sine, Tri, Saw, Ramp, Square, S&H | Sine | S&H holds a new random value each cycle. Bloom Field has no Shape (sine only), to stay at 16 controls |
+| LFO Shape | Sine, Tri, Saw, Ramp, Square, S&H | Sine | S&H holds a new random value each cycle. Ring Bank adds Env, an envelope follower. Bloom Field has no Shape (sine only), to stay at 16 controls |
 | LFO Depth | −100 to +100% | 0% | At 100% it swings the control half its range either way (in octaves for frequencies and other exponential controls), stopping at the range's ends. Negative flips it |
 | LFO Dest | Off, then the effect's own controls | Off | What it moves. Each effect's list is in its table below |
 
@@ -609,6 +610,21 @@ A transient shaper: turn each hit's attack up or down, and the body after it, wi
 
 *Tip:* snappier drums: Attack +8, Sustain −6. Roomier drums: Attack −6, Sustain +8.
 
+### Ring Bank
+
+A resonant filterbank: seven bandpass filters side by side, each with its own level, that ring as you raise the resonance and sing on their own at the top of it. The bands sit about 1.1 octaves apart, at 60, 130, 280, 600, 1.3k, 2.8k and 6k. Each one keeps its peak at 0 dB, so Reso makes the bands narrower and longer-ringing rather than louder, and a makeup holds the level steady as they narrow.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| 60 … 6k (7 knobs) | 0–100% | 50% | Each band's level. 50% is 0 dB, 100% boosts it 12 dB, 0 takes it out |
+| Reso | 0–100% | 50% | **X.** Narrows every band (Q 1 to 32). Over its top half it also feeds the output back in through a soft clip, and from about 80% the bank sings on its own, at a steady level. As a Live FX it stops short of singing when you let go, so the ring dies away. The 6k band rings but won't sing: the loop's one-sample delay pulls it off its center |
+| Contour | Manual, Low, Band, High, Notch | Manual | A shape over the levels. Manual is just the levels. Low and High pass everything below or above Sweep, Band is a peak about two bands wide, and Notch is a dip |
+| Sweep | 0–100% | 50% | **Y.** Moves the Contour along the bank, like a cutoff. In Manual it slides the shape you set up or down by up to three bands (50% leaves it). The bands don't move, the levels do, so it sweeps in audible steps, like hardware filterbanks |
+| Mix | 0–100% | 100% | Dry/wet |
+| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Shape has one more choice here, **Env**: an envelope follower on the input. Loud moves the Dest up (down with negative Depth), by the whole range at 100%. It rises in a few milliseconds, and Rate sets how fast it falls (1 Hz is about a second). Dest can be: Sweep, Reso, Mix, or any of the seven bands |
+
+The bands run at 24 kHz, after a small half-band filter so nothing above 12 kHz folds down into the 6k band.
+
 ### Spiral Flange
 
 A barber-pole flanger: the sweep keeps rising (or falling) and never turns around. Three delay taps sweep the same way, a third of a cycle apart, each fading in at the start of its sweep and out at the end, so together they sound like one endless sweep.
@@ -827,6 +843,7 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 | Phase Blend | none | 4.3 KB |
 | Precision EQ | none | 3.9 KB |
 | Punch Shaper | none | 4.4 KB |
+| Ring Bank | none | 5.5 KB |
 | Spiral Flange | 16 KB | 4.9 KB |
 | Squeeze | none | 3.7 KB |
 | Step Echo | 64 KB | 4.2 KB |
@@ -890,6 +907,7 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Step Echo | new | new | 22.7% |
 | Clock Shift | new | new | 20.7% |
 | Over Top | new | new | 24.7% |
+| Ring Bank | new | new | 27.4% |
 
 **Crumble was the one over the line, so I rewrote it.** The old loop ran the grid, stutter, recording, ring mod and drop-outs every frame whether they were doing anything or not, about 90 instructions a frame before it even reached the crusher. Now I split each block into stretches at every grid point and wherever a stutter or drop-out starts or ends. Inside a stretch nothing changes, so each stage gets its own small loop, and only runs if it's active. mu-law is all integers now: `1 + 255|x|` as a float is already the G.711 log curve in its bit pattern, so I round that pattern to the step with a reciprocal multiply and turn it straight back, with no float conversions in between. The dither takes one random number a frame for both channels. Even so, mu-law costs about twice what Linear does, so it holds each value for at least two frames (SRR 2). Worst case is now 27.4% with mu-law and 24.8% with Linear at SRR 1, everything on, LFO included (it was 34.1% and 32.7%). The defaults, and any setting without Dither, Freeze or Drop, sound the same as before. Those three still behave the same way, but their random numbers come out in a different order.
 
@@ -1037,6 +1055,7 @@ audio/
   Each removed control is now fixed at its old default (sine is the default LFO shape, and Normal is the old 500 ms stop), so every one of these sounds as it did when first loaded. Settings saved with the old controls won't carry over.
 - **Band Stack moves to EQ** in the FX browser (it was under Filter), next to the other two EQs.
 - **New effect: Over Top**, a Live FX-only "over the top" three-band upward and downward compressor modeled on Vital's open-source multiband compressor. X (Depth) blends in and then drives into it; Y (Shape) morphs from a slow, pumping downward squash, through the classic setting, to a fast, bright, fizzy lift.
+- **New effect: Ring Bank**, a resonant filterbank. Seven ringing bandpass bands (60 Hz to 6 kHz) with their own levels, Reso on X (it sings near the top), and a Low, Band, High or Notch contour that Sweep (Y) moves along the bank. Its LFO has an extra Env shape, an envelope follower.
 - Usage guide: [`GUIDE.md`](GUIDE.md) goes through every control of every effect, with how I use it and why.
 - **Reverbs:** Freeze and Mod on all three; Great Hall feeds the stereo difference into its tail; Abyss Verb adds early reflections under 0.5 s; Iron Verb gets Air. Their cores run at 12 kHz.
 - **Delays and glitch:** Kit Glitch's Trigger (Grid, Hits, Touch) and crossfaded repeats; Petal Echo's Age, Duck and Freeze; Hot Echo's Warm and Duck; Crumble's continuous Bits, mu-law Curve and Dither.
