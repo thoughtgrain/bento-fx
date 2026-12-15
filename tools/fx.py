@@ -72,7 +72,14 @@ def qemu_count(src_dir, n, sets):
     elf = os.path.join(tempfile.gettempdir(), f"fxbench_{desc}.elf")
     defs = [f'-DPLUGIN="{src_dir}/{d}/{d}.c"', f"-DDESC=mp_{desc}_desc"]
     if sets:
-        defs.append("-DSETS=" + ",".join(f'{{"{k}",{float(v)}f}}' for k, v in sets))
+        # xsweep=N moves X across its range every N blocks (a pad slide), for
+        # pad effects whose cost depends on movement
+        sweep = [v for k, v in sets if k == "xsweep"]
+        sets = [(k, v) for k, v in sets if k != "xsweep"]
+        if sweep:
+            defs.append(f"-DXSWEEP={int(float(sweep[0]))}")
+        if sets:
+            defs.append("-DSETS=" + ",".join(f'{{"{k}",{float(v)}f}}' for k, v in sets))
     subprocess.run(["arm-none-eabi-gcc", *ARM, "-O2", "-std=gnu99", "-ffunction-sections", "-fdata-sections", "-w",
                     "-I", os.path.join(SDK, "include"), *defs,
                     os.path.join(TOOLS, "bench.c"), os.path.join(TOOLS, "startup.c"), "-T", os.path.join(TOOLS, "link.ld"),

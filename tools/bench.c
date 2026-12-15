@@ -45,6 +45,14 @@ int main(void)
 			l[i] = n; r[i] = -0.7f * n;
 		}
 		tr.song_ticks = (unsigned long long)(beats * 960.0);
+#ifdef XSWEEP
+		if (0 <= d->x_param)	// A slide across the pad, back and forth
+		{
+			int ph = b % (2 * XSWEEP);
+			float t = (float)(ph < XSWEEP ? ph : 2 * XSWEEP - ph) / (float)XSWEEP;
+			pr[d->x_param] = mp_param_from_normalized(&d->params[d->x_param], t);
+		}
+#endif
 		mp_fx_block blk = { l, r, l, r, 128, pr, 0, &tr, 1, NULL, 0 };
 		unsigned t0 = SYST_CVR;
 		d->process(state, &blk);
