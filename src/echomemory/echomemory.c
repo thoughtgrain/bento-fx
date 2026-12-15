@@ -32,15 +32,14 @@
 
 #define kMem		65536u			// Memory, bytes = samples (2.73 s at 24 kHz)
 
-enum { kTime, kScan, kSpread, kCollect, kModify, kDrift, kTone, kMix,
-	kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kScan, kCollect, kTime, kSpread, kModify, kDrift, kTone, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "time",   "Time",    20.0f,  1000.0f,  300.0f,  mp_unit_ms,      mp_curve_exp },
 	{ "scan",   "Scan",    0.0f,   1.0f,     0.25f,   mp_unit_percent, mp_curve_linear },
-	{ "spread", "Spread",  0.0f,   1.0f,     0.3f,    mp_unit_percent, mp_curve_linear },
 	{ "coll",   "Collect", 0.0f,   1.0f,     0.5f,    mp_unit_percent, mp_curve_linear },
+	{ "time",   "Time",    20.0f,  1000.0f,  300.0f,  mp_unit_ms,      mp_curve_exp },
+	{ "spread", "Spread",  0.0f,   1.0f,     0.3f,    mp_unit_percent, mp_curve_linear },
 	{ "modify", "Modify",  0.0f,   5.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "drift",  "Drift",   0.0f,   1.0f,     0.2f,    mp_unit_percent, mp_curve_linear },
 	{ "tone",   "Tone",    800.0f, 11000.0f, 6000.0f, mp_unit_hz,      mp_curve_exp },
@@ -199,7 +198,7 @@ static void echomemory_process(void* state, const mp_fx_block* blk)
 {
 	echomemory_state* st = (echomemory_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	float hr = 0.5f * st->sample_rate;
 

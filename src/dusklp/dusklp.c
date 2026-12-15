@@ -21,28 +21,28 @@
 
 #include "../tg_dsp.h"
 
-enum { kSpeed, kDepth, kPhase, kLag, kFreq, kReso, kSpread, kDrive, kKeytrk, kShape, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kFreq, kReso, kDrive, kKeytrk, kSpeed, kDepth, kShape, kPhase, kLag, kSpread, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "speed",  "Speed",  0.125f, 64.0f,    4.0f,    mp_unit_none,    mp_curve_exp },	// Steps per LFO cycle
-	{ "depth",  "Depth",  -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
-	{ "phase",  "Phase",  0.0f,   4.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
-	{ "lag",    "Lag",    0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "freq",   "Freq",   20.0f,  20000.0f, 1200.0f, mp_unit_hz,      mp_curve_exp },
 	{ "reso",   "Reso",   0.0f,   1.0f,     0.3f,    mp_unit_percent, mp_curve_linear },
-	{ "spread", "Spread", -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "drive",  "Drive",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "key",    "Keytrk", 0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
+	{ "speed",  "Speed",  0.125f, 64.0f,    4.0f,    mp_unit_none,    mp_curve_exp },	// Steps per LFO cycle
+	{ "depth",  "Depth",  -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "shape",  "Shape",  0.0f,   5.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
+	{ "phase",  "Phase",  0.0f,   4.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
+	{ "lag",    "Lag",    0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
+	{ "spread", "Spread", -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(7),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Freq, Reso, Drive, Spread, Depth, Speed, Lag
-static const unsigned char k_mod_to[] = { 4, 5, 7, 6, 1, 0, 3 };
+static const unsigned char k_mod_to[] = { kFreq, kReso, kDrive, kSpread, kDepth, kSpeed, kLag };
 static const char* const k_mod_names[] = { "Off", "Freq", "Reso", "Drive", "Spread", "Depth", "Speed", "Lag" };
 
-static const char* const* const k_choices[kParamCount] = { 0, 0, k_tg_phase_names, 0, 0, 0, 0, 0, 0, k_tg_lfo_names, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_tg_lfo_names, k_tg_phase_names, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -84,7 +84,7 @@ static void dusklp_process(void* state, const mp_fx_block* blk)
 {
 	dusklp_state* st = (dusklp_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	// Asleep: no input, nothing left ringing

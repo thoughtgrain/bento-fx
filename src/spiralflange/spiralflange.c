@@ -26,14 +26,14 @@
 #define kTaps			3
 #define kSub			16u			// Frames between tap updates
 
-enum { kSpeed, kDepth, kTune, kFeedback, kLPF, kSync, kThru, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kSpeed, kFeedback, kDepth, kTune, kLPF, kSync, kThru, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "speed", "Speed", -1.0f,  1.0f,     0.25f,   mp_unit_percent, mp_curve_linear },
+	{ "fdbk",  "Fdbk",  -0.9f,  0.9f,     0.5f,    mp_unit_percent, mp_curve_linear },
 	{ "depth", "Depth", 0.0f,   1.0f,     0.7f,    mp_unit_percent, mp_curve_linear },
 	{ "tune",  "Tune",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
-	{ "fdbk",  "Fdbk",  -0.9f,  0.9f,     0.5f,    mp_unit_percent, mp_curve_linear },
 	{ "lpf",   "LPF",   500.0f, 20000.0f, 8000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "sync",  "Sync",  0.0f,   7.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "thru",  "Thru-0", 0.0f,  1.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
@@ -41,7 +41,7 @@ static const mp_param_desc k_params[kParamCount] =
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Tune, Fdbk, Depth, Speed, LPF
-static const unsigned char k_mod_to[] = { 2, 3, 1, 0, 4 };
+static const unsigned char k_mod_to[] = { kTune, kFeedback, kDepth, kSpeed, kLPF };
 static const char* const k_mod_names[] = { "Off", "Tune", "Fdbk", "Depth", "Speed", "LPF" };
 
 static const char* const k_off_on[] = { "Off", "On" };
@@ -97,7 +97,7 @@ static void spiralflange_process(void* state, const mp_fx_block* blk)
 {
 	spiralflange_state* st = (spiralflange_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	// Asleep: no input, and the feedback has died away

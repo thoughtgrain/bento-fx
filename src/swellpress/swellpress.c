@@ -29,29 +29,28 @@
 
 #include "../tg_dsp.h"
 
-enum { kDynamics, kSens, kAttack, kRelease, kPhysics, kSwell, kEQ, kEQFreq, kGate, kOutput, kMix,
-	kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kDynamics, kSwell, kSens, kAttack, kRelease, kPhysics, kGate, kEQ, kEQFreq, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kOutput, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "dyn",   "Dynamics", 0.0f,   1.0f,    0.5f,  mp_unit_percent, mp_curve_linear },
+	{ "swell", "Swell",    0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },	// 0 = off
 	{ "sens",  "Sens",     -48.0f, 0.0f,    -24.0f, mp_unit_db,      mp_curve_linear },
 	{ "atk",   "Attack",   0.1f,   100.0f,  8.0f,   mp_unit_ms,      mp_curve_exp },
 	{ "rel",   "Release",  10.0f,  2000.0f, 200.0f, mp_unit_ms,      mp_curve_exp },
 	{ "phys",  "Physics",  -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "swell", "Swell",    0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },	// 0 = off
+	{ "gate",  "Gate",     0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "eq",    "Dyn EQ",   -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "eqf",   "EQ Freq",  200.0f, 5000.0f, 1000.0f, mp_unit_hz,     mp_curve_exp },
-	{ "gate",  "Gate",     0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "out",   "Output",   -12.0f, 12.0f,   0.0f,   mp_unit_db,      mp_curve_linear },
 	{ "mix",   "Mix",      0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(9),
+	{ "out",   "Output",   -12.0f, 12.0f,   0.0f,   mp_unit_db,      mp_curve_linear },
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...)
 static const unsigned char k_mod_to[] = { kDynamics, kSens, kPhysics, kSwell, kEQ, kEQFreq, kGate, kOutput, kMix };
 static const char* const k_mod_names[] = { "Off", "Dynamics", "Sens", "Physics", "Swell", "Dyn EQ", "EQ Freq", "Gate", "Output", "Mix" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names), 0 };
 
 typedef struct
 {
@@ -105,7 +104,7 @@ static void swellpress_process(void* state, const mp_fx_block* blk)
 {
 	swellpress_state* st = (swellpress_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate;
 

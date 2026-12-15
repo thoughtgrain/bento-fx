@@ -47,12 +47,10 @@
 #define kCatch		600u		// Wait after a note starts before the pad records (25 ms)
 #define kEdge		48.0f		// Fades at a repeat's ends (2 ms)
 
-enum { kMix, kFreeze, kGlitch, kSize, kSens, kOctave, kSwell, kSustain, kError, kTexture, kSpread, kHold,
-	kMRate, kMSync, kMDepth, kMDest, kParamCount };
+enum { kFreeze, kGlitch, kSize, kSens, kOctave, kSwell, kSustain, kError, kTexture, kHold, kMix, kMDest, kMDepth, kMRate, kMSync, kSpread, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "mix",    "Mix",     0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
 	{ "frz",    "Freeze",  0.0f,   1.0f,    0.7f,   mp_unit_percent, mp_curve_linear },
 	{ "glt",    "Glitch",  0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "size",   "Size",    20.0f,  235.0f,  120.0f, mp_unit_ms,      mp_curve_exp },
@@ -62,9 +60,10 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "sus",    "Sustain", 0.0f,   1.0f,    0.8f,   mp_unit_percent, mp_curve_linear },
 	{ "err",    "Error",   0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "tex",    "Texture", -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "spread", "Spread",  0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
 	{ "hold",   "Hold",    0.0f,   1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "mix",    "Mix",     0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS_SINE(9),			// No LFO Wave (sine only): the 16-control limit
+	{ "spread", "Spread",  0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...)
@@ -72,7 +71,7 @@ static const unsigned char k_mod_to[] = { kFreeze, kGlitch, kSize, kSwell, kSust
 static const char* const k_mod_names[] = { "Off", "Freeze", "Glitch", "Size", "Swell", "Sustain", "Error", "Texture", "Spread", "Mix" };
 static const char* const k_octave_names[] = { "Down", "Off", "Up" };
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, k_octave_names, 0, 0, 0, 0, 0, k_off_on, TG_MOD_CHOICES_SINE(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_octave_names, 0, 0, 0, 0, k_off_on, 0, TG_MOD_CHOICES_SINE(k_mod_names), 0 };
 
 typedef struct
 {
@@ -220,7 +219,7 @@ static void bloomfield_process(void* state, const mp_fx_block* blk)
 {
 	bloomfield_state* st = (bloomfield_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, TG_MOD_SINE_ONLY | kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, TG_MOD_SINE_ONLY | kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate, hr = 0.5f * sr;
 	unsigned* const buf = st->buf;

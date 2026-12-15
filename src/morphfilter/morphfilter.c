@@ -25,21 +25,21 @@
 
 #define kMaxHold	8.0f		// Seconds an envelope may sustain without a note-off
 
-enum { kAttack, kDecay, kSustain, kRelease, kFreq, kReso, kType, kEnv, kSource, kKeytrk, kDrive, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kFreq, kType, kReso, kDrive, kEnv, kSource, kKeytrk, kAttack, kDecay, kSustain, kRelease, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
+	{ "freq",    "Freq",    20.0f,  20000.0f, 800.0f,  mp_unit_hz,      mp_curve_exp },
+	{ "type",    "Type",    0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },	// 0 low-pass, 50% band-pass, 100% high-pass
+	{ "reso",    "Reso",    0.0f,   1.0f,     0.4f,    mp_unit_percent, mp_curve_linear },
+	{ "drive",   "Drive",   0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
+	{ "env",     "Env",     -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },	// Up to +-5 octaves
+	{ "src",     "Source",  0.0f,   1.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
+	{ "key",     "Keytrk",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "attack",  "Attack",  0.5f,   5000.0f,  5.0f,    mp_unit_ms,      mp_curve_exp },
 	{ "decay",   "Decay",   5.0f,   10000.0f, 300.0f,  mp_unit_ms,      mp_curve_exp },
 	{ "sustain", "Sustain", 0.0f,   1.0f,     0.3f,    mp_unit_percent, mp_curve_linear },
 	{ "release", "Release", 5.0f,   10000.0f, 300.0f,  mp_unit_ms,      mp_curve_exp },
-	{ "freq",    "Freq",    20.0f,  20000.0f, 800.0f,  mp_unit_hz,      mp_curve_exp },
-	{ "reso",    "Reso",    0.0f,   1.0f,     0.4f,    mp_unit_percent, mp_curve_linear },
-	{ "type",    "Type",    0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },	// 0 low-pass, 50% band-pass, 100% high-pass
-	{ "env",     "Env",     -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },	// Up to +-5 octaves
-	{ "src",     "Source",  0.0f,   1.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
-	{ "key",     "Keytrk",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
-	{ "drive",   "Drive",   0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(9),
 };
 
@@ -48,7 +48,7 @@ static const unsigned char k_mod_to[] = { kFreq, kReso, kType, kEnv, kDrive, kAt
 static const char* const k_mod_names[] = { "Off", "Freq", "Reso", "Type", "Env", "Drive", "Attack", "Decay", "Sustain", "Release" };
 
 static const char* const k_source_names[] = { "Notes", "Input" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, k_source_names, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, k_source_names, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 enum { env_idle, env_attack, env_decay, env_sustain, env_release };
 
@@ -137,7 +137,7 @@ static void morphfilter_process(void* state, const mp_fx_block* blk)
 {
 	morphfilter_state* st = (morphfilter_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	int last = tg_last_note(blk);

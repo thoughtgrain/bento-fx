@@ -54,22 +54,22 @@
 #define kLines		8
 #define kModMax		18.0f		// Mod depth at 100%, ticks either way (1.5 ms)
 
-enum { kSize, kDecay, kPre, kBloom, kMod, kSpeed, kTone, kHPF, kWidth, kFreeze, kMix,
-	kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kDecay, kBloom, kSize, kPre, kMod, kSpeed, kTone, kHPF, kFreeze, kMix,
+	kMDest, kMDepth, kMRate, kMSync, kMShape, kWidth, kParamCount };
 
 #define CLOUD_PARAMS(pre_max) \
-	{ "size",  "Size",   0.0f,   1.0f,    0.6f,   mp_unit_percent, mp_curve_linear }, \
 	{ "dec",   "Decay",  0.3f,   60.0f,   6.0f,   mp_unit_none,    mp_curve_exp }, \
-	{ "pre",   "Pre",    0.0f,   pre_max, 20.0f,  mp_unit_ms,      mp_curve_linear }, \
 	{ "bloom", "Bloom",  0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear }, \
+	{ "size",  "Size",   0.0f,   1.0f,    0.6f,   mp_unit_percent, mp_curve_linear }, \
+	{ "pre",   "Pre",    0.0f,   pre_max, 20.0f,  mp_unit_ms,      mp_curve_linear }, \
 	{ "mod",   "Mod",    0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear }, \
 	{ "speed", "Speed",  0.05f,  3.0f,    0.5f,   mp_unit_hz,      mp_curve_exp }, \
 	{ "tone",  "Tone",   0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear }, \
 	{ "hpf",   "HPF",    20.0f,  1000.0f, 120.0f, mp_unit_hz,      mp_curve_exp }, \
-	{ "width", "Width",  0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear }, \
 	{ "freeze", "Freeze", 0.0f,  1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear }, \
 	{ "mix",   "Mix",    0.0f,   1.0f,    0.35f,  mp_unit_percent, mp_curve_linear }, \
-	TG_MOD_PARAMS(8)
+	TG_MOD_PARAMS(8), \
+	{ "width", "Width",  0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear }
 
 static const mp_param_desc k_params_lite[kParamCount] = { CLOUD_PARAMS(150.0f) };
 
@@ -92,7 +92,7 @@ static const char* const k_mod_names[] = { "Off", "Size", "Decay", "Bloom", "Mod
 
 static const char* const k_off_on[] = { "Off", "On" };
 static const char* const* const k_choices[kParamCount] =
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, 0, TG_MOD_CHOICES(k_mod_names) };
+	{ 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, 0, TG_MOD_CHOICES(k_mod_names), 0 };
 
 // Each line's length as a share of the longest (no simple ratios between them)
 static const float k_rel[kLines] = { 0.381f, 0.447f, 0.519f, 0.601f, 0.683f, 0.771f, 0.879f, 1.0f };
@@ -493,7 +493,7 @@ static void cloud_process_lite(void* state, const mp_fx_block* blk)
 {
 	cloud_state* st = (cloud_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params_lite, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params_lite, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	cloud_process_p(state, blk, p, tick_checked_lite, tick_fast_lite);
 }
 

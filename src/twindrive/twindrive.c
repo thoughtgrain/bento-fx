@@ -26,14 +26,13 @@
 
 #include "../tg_dsp.h"
 
-enum { kDriveA, kToneA, kDriveB, kToneB, kMode, kBlend, kLevel, kMix,
-	kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kDriveA, kDriveB, kToneA, kToneB, kMode, kBlend, kLevel, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "drva",  "A Drive", 0.0f,    1.0f,     0.5f,    mp_unit_percent, mp_curve_linear },
-	{ "tonea", "A Tone",  800.0f,  16000.0f, 5000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "drvb",  "B Fuzz",  0.0f,    1.0f,     0.35f,   mp_unit_percent, mp_curve_linear },
+	{ "tonea", "A Tone",  800.0f,  16000.0f, 5000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "toneb", "B Tone",  800.0f,  16000.0f, 3500.0f, mp_unit_hz,      mp_curve_exp },
 	{ "mode",  "Mode",    0.0f,    3.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "blend", "Blend",   0.0f,    1.0f,     0.7f,    mp_unit_percent, mp_curve_linear },
@@ -114,7 +113,7 @@ static void twindrive_process(void* state, const mp_fx_block* blk)
 {
 	twindrive_state* st = (twindrive_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate;
 

@@ -31,15 +31,14 @@
 #define kCells		16384u				// Stereo cells (one 32-bit word each)
 #define kFade		128.0f				// The loop's seam crossfade, in cells
 
-enum { kClock, kGlide, kTime, kFeedback, kLoop, kLength, kSpeed, kTone, kMix,
-	kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kClock, kFeedback, kGlide, kTime, kLoop, kLength, kSpeed, kTone, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "clock",  "Clock",  0.0f,   12.0f,    5.0f,    mp_unit_choice,  mp_curve_linear },	// 16k
+	{ "fdbk",   "Fdbk",   0.0f,   1.0f,     0.45f,   mp_unit_percent, mp_curve_linear },
 	{ "glide",  "Glide",  0.0f,   1.0f,     0.3f,    mp_unit_percent, mp_curve_linear },
 	{ "time",   "Time",   0.02f,  1.0f,     0.35f,   mp_unit_percent, mp_curve_exp },
-	{ "fdbk",   "Fdbk",   0.0f,   1.0f,     0.45f,   mp_unit_percent, mp_curve_linear },
 	{ "loop",   "Loop",   0.0f,   1.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "length", "Length", 0.02f,  1.0f,     0.25f,   mp_unit_percent, mp_curve_exp },
 	{ "speed",  "Speed",  0.0f,   4.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
@@ -125,7 +124,7 @@ static void clockshift_process(void* state, const mp_fx_block* blk)
 {
 	clockshift_state* st = (clockshift_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate;
 	unsigned loop_on = blk->engaged  &&  tg_choice(p[kLoop]);

@@ -48,23 +48,22 @@
 #define kWindow		1500.0f		// The shifter's head spacing, ticks (62 ms)
 #define kModMax		6.0f		// Mod depth at 100%, ticks
 
-enum { kDecay, kSize, kShimmer, kRise, kInterval, kTone, kLowCut, kPre, kMod, kFreeze, kMix,
-	kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kShimmer, kDecay, kRise, kInterval, kSize, kTone, kLowCut, kPre, kFreeze, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kMod, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "decay",  "Decay",    0.5f,  20.0f,   5.0f,   mp_unit_none,    mp_curve_exp },	// Seconds
-	{ "size",   "Size",     0.4f,  1.0f,    0.85f,  mp_unit_percent, mp_curve_linear },
 	{ "shim",   "Shimmer",  0.0f,  1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
+	{ "decay",  "Decay",    0.5f,  20.0f,   5.0f,   mp_unit_none,    mp_curve_exp },	// Seconds
 	{ "rise",   "Rise",     0.0f,  1.0f,    0.6f,   mp_unit_percent, mp_curve_linear },
 	{ "intv",   "Interval", 0.0f,  3.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "size",   "Size",     0.4f,  1.0f,    0.85f,  mp_unit_percent, mp_curve_linear },
 	{ "tone",   "Tone",     1000.0f, 11000.0f, 6000.0f, mp_unit_hz,  mp_curve_exp },
 	{ "lowc",   "Low Cut",  20.0f, 1000.0f, 150.0f, mp_unit_hz,      mp_curve_exp },
 	{ "pre",    "Pre",      0.0f,  150.0f,  20.0f,  mp_unit_ms,      mp_curve_linear },
-	{ "mod",    "Mod",      0.0f,  1.0f,    0.4f,   mp_unit_percent, mp_curve_linear },
 	{ "freeze", "Freeze",   0.0f,  1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "mix",    "Mix",      0.0f,  1.0f,    0.35f,  mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(8),
+	{ "mod",    "Mod",      0.0f,  1.0f,    0.4f,   mp_unit_percent, mp_curve_linear },
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...)
@@ -73,7 +72,7 @@ static const char* const k_mod_names[] = { "Off", "Decay", "Shimmer", "Rise", "T
 static const char* const k_interval_names[] = { "Octave", "Fifth", "Oct+Fifth", "Down Oct" };
 static const float k_ratios[4] = { 2.0f, 1.4983071f, 2.9966142f, 0.5f };
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_interval_names, 0, 0, 0, 0, k_off_on, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, k_interval_names, 0, 0, 0, 0, k_off_on, 0, TG_MOD_CHOICES(k_mod_names), 0 };
 
 // The network's lengths at Size 100% (ticks at 12 kHz, 80 to 121 ms), and
 // the diffusers'
@@ -184,7 +183,7 @@ static void halorise_process(void* state, const mp_fx_block* blk)
 {
 	halorise_state* st = (halorise_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate, cr = st->core_rate;
 	unsigned freeze = blk->engaged  &&  tg_choice(p[kFreeze]);

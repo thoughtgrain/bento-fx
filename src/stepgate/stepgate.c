@@ -27,23 +27,20 @@
 
 #define kSteps	16
 
-enum
-{
-	kDepth, kLength, kAttack, kRelease, kRate, kRotate, kRandom, kSwing, kPattern, kShape, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount
-};
+enum { kDepth, kLength, kPattern, kRate, kShape, kSwing, kRotate, kRandom, kAttack, kRelease, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "depth",  "Depth",   0.0f, 1.0f,   0.85f, mp_unit_percent, mp_curve_linear },
 	{ "length", "Length",  0.05f, 1.0f,  0.6f,  mp_unit_percent, mp_curve_linear },	// Of a step
-	{ "atk",    "Attack",  0.5f, 100.0f, 2.0f,  mp_unit_ms,      mp_curve_exp },
-	{ "rel",    "Release", 1.0f, 500.0f, 25.0f, mp_unit_ms,      mp_curve_exp },
+	{ "pat",    "Pattern", 0.0f, 15.0f,  0.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "rate",   "Rate",    0.0f, 3.0f,   1.0f,  mp_unit_choice,  mp_curve_linear },
+	{ "shape",  "Shape",   0.0f, 3.0f,   0.0f,  mp_unit_choice,  mp_curve_linear },
+	{ "swing",  "Swing",   0.5f, 0.75f,  0.5f,  mp_unit_percent, mp_curve_linear },
 	{ "rotate", "Rotate",  0.0f, 15.0f,  0.0f,  mp_unit_int,     mp_curve_linear },
 	{ "random", "Random",  0.0f, 1.0f,   0.0f,  mp_unit_percent, mp_curve_linear },
-	{ "swing",  "Swing",   0.5f, 0.75f,  0.5f,  mp_unit_percent, mp_curve_linear },
-	{ "pat",    "Pattern", 0.0f, 15.0f,  0.0f,  mp_unit_choice,  mp_curve_linear },
-	{ "shape",  "Shape",   0.0f, 3.0f,   0.0f,  mp_unit_choice,  mp_curve_linear },
+	{ "atk",    "Attack",  0.5f, 100.0f, 2.0f,  mp_unit_ms,      mp_curve_exp },
+	{ "rel",    "Release", 1.0f, 500.0f, 25.0f, mp_unit_ms,      mp_curve_exp },
 	TG_MOD_PARAMS(6),
 };
 
@@ -81,8 +78,7 @@ static const char* const k_shape_names[] = { "Square", "Down", "Up", "Tri" };
 static const char* const k_rate_names[] = { "1/32", "1/16", "1/8", "1/4" };
 static const float k_rate_steps[] = { 0.5f, 1.0f, 2.0f, 4.0f };		// In 16ths
 static const char* const* const k_choices[kParamCount] =
-{
-	0, 0, 0, 0, k_rate_names, 0, 0, 0, k_pattern_names, k_shape_names, TG_MOD_CHOICES(k_mod_names) };
+{ 0, 0, k_pattern_names, k_rate_names, k_shape_names, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -142,7 +138,7 @@ static void stepgate_process(void* state, const mp_fx_block* blk)
 {
 	stepgate_state* st = (stepgate_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	const mp_transport* tr = blk->transport;
 	unsigned frames = blk->frames;
 

@@ -36,22 +36,22 @@
 
 #define kLineTicks		4096u		// 170 ms at 24 kHz: down to 20 Hz an octave below
 
-enum { kSpeed, kDepth, kPhase, kDetune, kFreq, kSign, kFeedback, kLPF, kMix, kKeytrk, kLow, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kFreq, kFeedback, kDetune, kLPF, kLow, kKeytrk, kSign, kSpeed, kDepth, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kPhase, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
+	{ "freq",   "Freq",   20.0f,  4000.0f,  220.0f,   mp_unit_hz,      mp_curve_exp },
+	{ "fdbk",   "Fdbk",   0.0f,   0.99f,    0.85f,    mp_unit_percent, mp_curve_linear },
+	{ "detune", "Detune", 0.0f,   1.0f,     0.1f,     mp_unit_percent, mp_curve_linear },	// Up to a semitone apart
+	{ "lpf",    "LPF",    200.0f, 20000.0f, 20000.0f, mp_unit_hz,      mp_curve_exp },	// 20 kHz = open
+	{ "low",    "Low",    20.0f,  1000.0f,  20.0f,    mp_unit_hz,      mp_curve_exp },	// 20 Hz = everything goes through the comb
+	{ "key",    "Keytrk", 0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
+	{ "sign",   "Sign",   0.0f,   1.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
 	{ "speed",  "Speed",  0.125f, 64.0f,    8.0f,     mp_unit_none,    mp_curve_exp },	// Steps per cycle
 	{ "depth",  "Depth",  0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
-	{ "phase",  "Phase",  0.0f,   4.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
-	{ "detune", "Detune", 0.0f,   1.0f,     0.1f,     mp_unit_percent, mp_curve_linear },	// Up to a semitone apart
-	{ "freq",   "Freq",   20.0f,  4000.0f,  220.0f,   mp_unit_hz,      mp_curve_exp },
-	{ "sign",   "Sign",   0.0f,   1.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
-	{ "fdbk",   "Fdbk",   0.0f,   0.99f,    0.85f,    mp_unit_percent, mp_curve_linear },
-	{ "lpf",    "LPF",    200.0f, 20000.0f, 20000.0f, mp_unit_hz,      mp_curve_exp },	// 20 kHz = open
 	{ "mix",    "Mix",    0.0f,   1.0f,     1.0f,     mp_unit_percent, mp_curve_linear },
-	{ "key",    "Keytrk", 0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
-	{ "low",    "Low",    20.0f,  1000.0f,  20.0f,    mp_unit_hz,      mp_curve_exp },	// 20 Hz = everything goes through the comb
 	TG_MOD_PARAMS(8),
+	{ "phase",  "Phase",  0.0f,   4.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Freq, Fdbk, LPF, Detune, Depth, Speed, Low, Mix
@@ -59,7 +59,7 @@ static const unsigned char k_mod_to[] = { kFreq, kFeedback, kLPF, kDetune, kDept
 static const char* const k_mod_names[] = { "Off", "Freq", "Fdbk", "LPF", "Detune", "Depth", "Speed", "Low", "Mix" };
 
 static const char* const k_sign_names[] = { "Plus", "Minus" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, k_tg_phase_names, 0, 0, k_sign_names, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_sign_names, 0, 0, 0, TG_MOD_CHOICES(k_mod_names), k_tg_phase_names };
 
 typedef struct
 {
@@ -110,7 +110,7 @@ static void combtine_process(void* state, const mp_fx_block* blk)
 {
 	combtine_state* st = (combtine_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	float tick_rate = 0.5f * st->sample_rate;
 

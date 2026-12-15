@@ -947,9 +947,10 @@ static inline unsigned tg_hold_blocks(float seconds, float sample_rate)
 //-----------------------------------------------------------------------------
 // The mod LFO (1.2): one LFO per effect that moves a control of your choice.
 //
-// Five controls go at the end of each effect's list (TG_MOD_PARAMS): Rate,
-// Sync (Off, or 4 bars to a 16th on the song), Shape, Depth (-100..100%) and
-// Dest (Off, or one of the effect's own controls). Each block, tg_mod_run
+// Five controls go near the end of each effect's list (TG_MOD_PARAMS): Dest
+// (Off, or one of the effect's own controls), Amt (-100..100%), Rate, Sync
+// (Off, or 4 bars to a 16th on the song) and Wave. Dest comes first because
+// nothing happens until it's set. Each block, tg_mod_run
 // copies the controls, moves the Dest one by the LFO, and hands the copy to
 // the effect, which runs as if you'd turned that knob. At 100% the LFO sweeps
 // half the control's range either way (on an octave scale for Hz and the
@@ -969,28 +970,29 @@ typedef struct
 
 #define TG_MOD_COUNT	5		// Controls it adds
 #define TG_MOD_PARAMS(dests) \
+	{ "mdest",  "LFO Dest",  0.0f,  (float)(dests), 0.0f, mp_unit_choice, mp_curve_linear }, \
+	{ "mdepth", "LFO Amt", -1.0f, 1.0f,  0.0f, mp_unit_percent, mp_curve_linear }, \
 	{ "mrate",  "LFO Rate",  0.02f, 10.0f, 1.0f, mp_unit_hz,      mp_curve_exp }, \
 	{ "msync",  "LFO Sync",  0.0f,  (float)(TG_SYNC_COUNT - 1), 0.0f, mp_unit_choice, mp_curve_linear }, \
-	{ "mshape", "LFO Wave", 0.0f,  5.0f,  0.0f, mp_unit_choice,  mp_curve_linear }, \
-	{ "mdepth", "LFO Amt", -1.0f, 1.0f,  0.0f, mp_unit_percent, mp_curve_linear }, \
-	{ "mdest",  "LFO Dest",  0.0f,  (float)(dests), 0.0f, mp_unit_choice, mp_curve_linear }
-#define TG_MOD_CHOICES(dest_names)	0, k_tg_sync_names, k_tg_lfo_names, 0, dest_names
+	{ "mshape", "LFO Wave", 0.0f,  5.0f,  0.0f, mp_unit_choice,  mp_curve_linear }
+#define TG_MOD_CHOICES(dest_names)	dest_names, 0, 0, k_tg_sync_names, k_tg_lfo_names
 
-// The sine-only LFO: the same, without Wave (four controls: Rate, Sync,
-// Amt, Dest), for an effect that needs the room under the SDK's 16-control
-// limit. Pass TG_MOD_SINE_ONLY | the Rate control's index as `first`.
+// The sine-only LFO: the same, without Wave (four controls: Dest, Amt,
+// Rate, Sync), for an effect that needs the room under the SDK's 16-control
+// limit. Pass TG_MOD_SINE_ONLY | the Dest control's index as `first`.
 #define TG_MOD_SINE_ONLY	0x100u
 #define TG_MOD_PARAMS_SINE(dests) \
-	{ "mrate",  "LFO Rate",  0.02f, 10.0f, 1.0f, mp_unit_hz,      mp_curve_exp }, \
-	{ "msync",  "LFO Sync",  0.0f,  (float)(TG_SYNC_COUNT - 1), 0.0f, mp_unit_choice, mp_curve_linear }, \
+	{ "mdest",  "LFO Dest",  0.0f,  (float)(dests), 0.0f, mp_unit_choice, mp_curve_linear }, \
 	{ "mdepth", "LFO Amt", -1.0f, 1.0f,  0.0f, mp_unit_percent, mp_curve_linear }, \
-	{ "mdest",  "LFO Dest",  0.0f,  (float)(dests), 0.0f, mp_unit_choice, mp_curve_linear }
-#define TG_MOD_CHOICES_SINE(dest_names)	0, k_tg_sync_names, 0, dest_names
+	{ "mrate",  "LFO Rate",  0.02f, 10.0f, 1.0f, mp_unit_hz,      mp_curve_exp }, \
+	{ "msync",  "LFO Sync",  0.0f,  (float)(TG_SYNC_COUNT - 1), 0.0f, mp_unit_choice, mp_curve_linear }
+#define TG_MOD_CHOICES_SINE(dest_names)	dest_names, 0, 0, k_tg_sync_names
 
 // Advances the LFO over the block and returns the controls to use: p itself
 // when the LFO is off (Depth 0 or Dest Off), else `copy` with one moved.
-// `first` is the index of the Rate control (with TG_MOD_SINE_ONLY for the
-// layout without Wave); `to` maps Dest 1, 2, ... to control indices.
+// `first` is the index of the Dest control, the first of the five (with
+// TG_MOD_SINE_ONLY for the layout without Wave); `to` maps Dest 1, 2, ... to
+// control indices.
 // Compiled for size, and kept as one function: it runs once a block, so its
 // speed doesn't matter, but its code is loaded with every effect.
 static __attribute__((noinline, unused, optimize("Os"))) const float* tg_mod_run(tg_mod* m, const mp_fx_block* blk, float sample_rate,
@@ -1001,8 +1003,8 @@ static __attribute__((noinline, unused, optimize("Os"))) const float* tg_mod_run
 	first &= TG_MOD_SINE_ONLY - 1u;
 
 	// The LFO keeps running whether or not it's routed, so it stays in phase
-	float inc = p[first] / sample_rate;
-	unsigned sync = tg_choice(p[first + 1u]);
+	float inc = p[first + 2u] / sample_rate;			// Dest, Amt, Rate, Sync, Wave
+	unsigned sync = tg_choice(p[first + 3u]);
 	if (TG_SYNC_COUNT <= sync)
 		sync = TG_SYNC_COUNT - 1u;
 	if (sync)
@@ -1021,11 +1023,11 @@ static __attribute__((noinline, unused, optimize("Os"))) const float* tg_mod_run
 	}
 	m->phase = next;
 
-	unsigned dest = tg_choice(p[first + 4u - sine_only]);
-	float depth = p[first + 3u - sine_only];
+	unsigned dest = tg_choice(p[first]);
+	float depth = p[first + 1u];
 	if (dest == 0u  ||  dests < dest  ||  depth == 0.0f)
 		return p;
-	unsigned shape = sine_only ? TG_LFO_SINE : tg_choice(p[first + 2u]);
+	unsigned shape = sine_only ? TG_LFO_SINE : tg_choice(p[first + 4u]);
 	if (TG_LFO_SH < shape)
 		shape = TG_LFO_SH;
 	float v = depth * tg_lfo(now, shape, m->held);

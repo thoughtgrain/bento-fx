@@ -21,31 +21,31 @@
 
 #include "../tg_dsp.h"
 
-enum { kThresh, kAttack, kRelease, kMakeup, kRatio, kSCHPF, kMix, kKnee, kAuto, kGlue, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kThresh, kMakeup, kRatio, kAttack, kRelease, kKnee, kAuto, kSCHPF, kGlue, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "thr",  "Thresh",  -48.0f, 0.0f,    -18.0f, mp_unit_db,      mp_curve_linear },
-	{ "atk",  "Attack",  0.1f,   100.0f,  10.0f,  mp_unit_ms,      mp_curve_exp },
-	{ "rel",  "Release", 10.0f,  2000.0f, 150.0f, mp_unit_ms,      mp_curve_exp },
 	{ "mup",  "Makeup",  0.0f,   24.0f,   0.0f,   mp_unit_db,      mp_curve_linear },
 	{ "rat",  "Ratio",   0.0f,   7.0f,    3.0f,   mp_unit_choice,  mp_curve_linear },
-	{ "schp", "SC HPF",  20.0f,  500.0f,  20.0f,  mp_unit_hz,      mp_curve_exp },
-	{ "mix",  "Mix",     0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
+	{ "atk",  "Attack",  0.1f,   100.0f,  10.0f,  mp_unit_ms,      mp_curve_exp },
+	{ "rel",  "Release", 10.0f,  2000.0f, 150.0f, mp_unit_ms,      mp_curve_exp },
 	{ "knee", "Knee",    0.0f,   12.0f,   6.0f,   mp_unit_db,      mp_curve_linear },
 	{ "auto", "Auto",    0.0f,   1.0f,    1.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "schp", "SC HPF",  20.0f,  500.0f,  20.0f,  mp_unit_hz,      mp_curve_exp },
 	{ "glue", "Glue",    0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
+	{ "mix",  "Mix",     0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(8),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Thresh, Makeup, Attack, Release, Knee, Glue, SC HPF, Mix
-static const unsigned char k_mod_to[] = { 0, 3, 1, 2, 7, 9, 5, 6 };
+static const unsigned char k_mod_to[] = { kThresh, kMakeup, kAttack, kRelease, kKnee, kGlue, kSCHPF, kMix };
 static const char* const k_mod_names[] = { "Off", "Thresh", "Makeup", "Attack", "Release", "Knee", "Glue", "SC HPF", "Mix" };
 
 static const char* const k_ratio_names[] = { "1.5:1", "2:1", "3:1", "4:1", "6:1", "8:1", "16:1", "20:1" };
 static const float k_ratios[] = { 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f, 16.0f, 20.0f };
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_ratio_names, 0, 0, 0, k_off_on, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, k_ratio_names, 0, 0, 0, k_off_on, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -79,7 +79,7 @@ static void squeeze_process(void* state, const mp_fx_block* blk)
 {
 	squeeze_state* st = (squeeze_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	unsigned r = tg_choice(p[kRatio]);

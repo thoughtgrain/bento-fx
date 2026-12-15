@@ -28,27 +28,27 @@
 #define kMaxShift	2500.0f		// Hz at full Shift
 #define kChunk		32u
 
-enum { kSpeed, kDepth, kPhase, kLag, kShift, kSpread, kAlt, kMix, kFeedback, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kShift, kAlt, kFeedback, kSpread, kSpeed, kDepth, kPhase, kLag, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
+	{ "shift",  "Shift",  -1.0f, 1.0f,  0.1f,  mp_unit_percent, mp_curve_linear },	// Cubed, to +-2.5 kHz
+	{ "alt",    "Alt",    0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
+	{ "fdbk",   "Fdbk",   0.0f,  0.95f, 0.0f,  mp_unit_percent, mp_curve_linear },
+	{ "spread", "Spread", -1.0f, 1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },	// Up to 50 Hz apart
 	{ "speed",  "Speed",  0.02f, 20.0f, 0.3f,  mp_unit_hz,      mp_curve_exp },
 	{ "depth",  "Depth",  0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },	// Up to +-200 Hz
 	{ "phase",  "Phase",  0.0f,  4.0f,  0.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "lag",    "Lag",    0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
-	{ "shift",  "Shift",  -1.0f, 1.0f,  0.1f,  mp_unit_percent, mp_curve_linear },	// Cubed, to +-2.5 kHz
-	{ "spread", "Spread", -1.0f, 1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },	// Up to 50 Hz apart
-	{ "alt",    "Alt",    0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "mix",    "Mix",    0.0f,  1.0f,  1.0f,  mp_unit_percent, mp_curve_linear },
-	{ "fdbk",   "Fdbk",   0.0f,  0.95f, 0.0f,  mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(8),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Shift, Fdbk, Spread, Alt, Depth, Speed, Lag, Mix
-static const unsigned char k_mod_to[] = { 4, 8, 5, 6, 1, 0, 3, 7 };
+static const unsigned char k_mod_to[] = { kShift, kFeedback, kSpread, kAlt, kDepth, kSpeed, kLag, kMix };
 static const char* const k_mod_names[] = { "Off", "Shift", "Fdbk", "Spread", "Alt", "Depth", "Speed", "Lag", "Mix" };
 
-static const char* const* const k_choices[kParamCount] = { 0, 0, k_tg_phase_names, 0, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_tg_phase_names, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 // Hilbert allpass pair (Olli Niemitalo's design), as squared coefficients
 static const float k_ap_a[4] = { 0.47940086558884f, 0.87621849353931f, 0.976597589508199f, 0.997499255935139f };
@@ -170,7 +170,7 @@ static void freqdrift_process(void* state, const mp_fx_block* blk)
 {
 	freqdrift_state* st = (freqdrift_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	// Asleep: no input, the feedback died away

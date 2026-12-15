@@ -32,24 +32,24 @@
 #define kPreSize	2048u		// 170 ms at 12 kHz
 #define kModMax		9.0f		// Mod depth at 100%, ticks (0.75 ms)
 
-enum { kPre, kDecay, kFreq, kGain, kHPF, kLPF, kMix, kMod, kFreeze, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kDecay, kMix, kPre, kFreq, kGain, kHPF, kLPF, kMod, kFreeze, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "pre",  "Pre",   0.0f,   150.0f,   15.0f,    mp_unit_ms,      mp_curve_linear },
 	{ "dec",  "Decay", 0.2f,   30.0f,    2.5f,     mp_unit_none,    mp_curve_exp },	// Seconds
+	{ "mix",  "Mix",   0.0f,   1.0f,     0.4f,     mp_unit_percent, mp_curve_linear },
+	{ "pre",  "Pre",   0.0f,   150.0f,   15.0f,    mp_unit_ms,      mp_curve_linear },
 	{ "freq", "Freq",  500.0f, 16000.0f, 4000.0f,  mp_unit_hz,      mp_curve_exp },
 	{ "gain", "Gain",  0.0f,   1.0f,     0.5f,     mp_unit_percent, mp_curve_linear },
 	{ "hpf",  "HPF",   20.0f,  2000.0f,  60.0f,    mp_unit_hz,      mp_curve_exp },
 	{ "lpf",  "LPF",   500.0f, 20000.0f, 12000.0f, mp_unit_hz,      mp_curve_exp },
-	{ "mix",  "Mix",   0.0f,   1.0f,     0.4f,     mp_unit_percent, mp_curve_linear },
 	{ "mod",  "Mod",   0.0f,   1.0f,     0.25f,    mp_unit_percent, mp_curve_linear },
 	{ "freeze", "Freeze", 0.0f, 1.0f,    0.0f,     mp_unit_choice,  mp_curve_linear },
 	TG_MOD_PARAMS(6),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Freq, Gain, HPF, LPF, Mix, Mod
-static const unsigned char k_mod_to[] = { 2, 3, 4, 5, 6, 7 };
+static const unsigned char k_mod_to[] = { kFreq, kGain, kHPF, kLPF, kMix, kMod };
 static const char* const k_mod_names[] = { "Off", "Freq", "Gain", "HPF", "LPF", "Mix", "Mod" };
 
 static const char* const k_off_on[] = { "Off", "On" };
@@ -251,7 +251,7 @@ static void abyssverb_process(void* state, const mp_fx_block* blk)
 {
 	abyssverb_state* st = (abyssverb_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	const float* in_l = blk->in_l;
 	const float* in_r = blk->in_r;

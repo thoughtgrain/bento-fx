@@ -23,30 +23,30 @@
 #define kHalfFrames		16384u						// Per channel: 341 ms of half-rate samples
 #define kMaxDelay		(2.0f * (float)kHalfFrames - 64.0f)
 
-enum { kDrive, kTime, kFeedback, kWidth, kMod, kSkew, kFilter, kMix, kAge, kDuck, kFreeze, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kFeedback, kTime, kDrive, kFilter, kWidth, kMod, kAge, kDuck, kFreeze, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kSkew, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "drv",   "Drive",  0.0f,  1.0f,  0.1f,  mp_unit_percent, mp_curve_linear },
-	{ "time",  "Time",   0.0f,  12.0f, 8.0f,  mp_unit_choice,  mp_curve_linear },	// 1/8d
 	{ "fdbk",  "Fdbk",   0.0f,  1.0f,  0.45f, mp_unit_percent, mp_curve_linear },
+	{ "time",  "Time",   0.0f,  12.0f, 8.0f,  mp_unit_choice,  mp_curve_linear },	// 1/8d
+	{ "drv",   "Drive",  0.0f,  1.0f,  0.1f,  mp_unit_percent, mp_curve_linear },
+	{ "filt",  "Filter", -1.0f, 1.0f,  -0.2f, mp_unit_percent, mp_curve_linear },	// - darker, + thinner
 	{ "width", "Width",  0.0f,  1.0f,  0.6f,  mp_unit_percent, mp_curve_linear },	// 100% = ping-pong
 	{ "mod",   "Mod",    0.0f,  1.0f,  0.15f, mp_unit_percent, mp_curve_linear },
-	{ "skew",  "Skew",   -1.0f, 1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
-	{ "filt",  "Filter", -1.0f, 1.0f,  -0.2f, mp_unit_percent, mp_curve_linear },	// - darker, + thinner
-	{ "mix",   "Mix",    0.0f,  1.0f,  0.35f, mp_unit_percent, mp_curve_linear },
 	{ "age",   "Age",    0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "duck",  "Duck",   0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "freeze", "Freeze", 0.0f, 1.0f,  0.0f,  mp_unit_choice,  mp_curve_linear },
+	{ "mix",   "Mix",    0.0f,  1.0f,  0.35f, mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(9),
+	{ "skew",  "Skew",   -1.0f, 1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Fdbk, Filter, Drive, Mod, Skew, Width, Age, Duck, Mix
-static const unsigned char k_mod_to[] = { 2, 6, 0, 4, 5, 3, 8, 9, 7 };
+static const unsigned char k_mod_to[] = { kFeedback, kFilter, kDrive, kMod, kSkew, kWidth, kAge, kDuck, kMix };
 static const char* const k_mod_names[] = { "Off", "Fdbk", "Filter", "Drive", "Mod", "Skew", "Width", "Age", "Duck", "Mix" };
 
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, k_tg_div_names, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, k_tg_div_names, 0, 0, 0, 0, 0, 0, k_off_on, 0, TG_MOD_CHOICES(k_mod_names), 0 };
 
 typedef struct
 {
@@ -107,7 +107,7 @@ static void petalecho_process(void* state, const mp_fx_block* blk)
 {
 	petalecho_state* st = (petalecho_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	unsigned div = tg_choice(p[kTime]);
