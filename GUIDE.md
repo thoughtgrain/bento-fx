@@ -16,7 +16,7 @@ A few things hold for all of them, so I'll say them once:
 
 - [The mod LFO (on every effect but the EQs and Over Top)](#the-mod-lfo)
 - Glitch and lo-fi: [Kit Glitch](#kit-glitch) · [Crumble](#crumble) · [Bloom Field](#bloom-field) · [Data Rot](#data-rot)
-- Reverbs: [Abyss Verb](#abyss-verb) · [Great Hall](#great-hall) · [Iron Verb](#iron-verb) · [Halo Rise](#halo-rise)
+- Reverbs: [Abyss Verb](#abyss-verb) · [Great Hall](#great-hall) · [Iron Verb](#iron-verb) · [Halo Rise](#halo-rise) · [Cloud Verb (and Cloud Lite)](#cloud-verb)
 - Delays: [Hot Echo](#hot-echo) · [Petal Echo](#petal-echo) · [Step Echo](#step-echo) · [Clock Shift](#clock-shift) · [Echo Memory](#echo-memory)
 - Filters: [Band Stack](#band-stack) · [Comb Tine](#comb-tine) · [Crease Filter](#crease-filter) · [Dusk LP](#dusk-lp) · [Morph Filter](#morph-filter) · [Ring Bank](#ring-bank)
 - Pitch and modulation: [Freq Drift](#freq-drift) · [Grain Shift](#grain-shift) · [Phase Blend](#phase-blend) · [Spiral Flange](#spiral-flange) · [Vista Chorus](#vista-chorus)
@@ -193,6 +193,38 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **Mix** — Dry/wet. On a pad track, 50% is lush.
 - **Why it sounds bright even though the reverb runs at 12 kHz:** the tail itself stops at about 5 kHz, like the other reverbs, but the shimmer runs at 24 kHz and also goes straight to the output. So the halo sparkles up to about 10 kHz.
 - **LFO** — Shimmer on a slow sine: the halo blooms and recedes.
+
+---
+
+## Cloud Verb
+
+**What I reach for it for:** the big ambient wash: pads that turn into weather, a single piano note that becomes a room-sized chord, a vocal that dissolves. Cloud Verb is the Live FX and Cloud Lite the track insert. They're the same reverb, but Cloud Lite can't get as big.
+
+**Cloud Verb, on the pad.** A Live FX only ever gets X and Y, so I gave it just two controls, each moving several things at once:
+
+- **Space (X)** — Small and short on the left, a canyon on the right. It moves Size (30 to 100%, so the far right uses all 680 ms of line), Decay (1.5 to 40 s), Pre (10 to 60 ms, so bigger spaces start a little later) and Tone (a bit darker as it grows, as big spaces are).
+- **Bloom (Y)** — The cloud. It moves Bloom (from a clear attack to a slow swell), Mod (more movement as it gets cloudier) and Mix (30 to 55%), so pushing up makes the reverb both swell in and come forward.
+
+**Start here:** press the middle of the pad: about an 8-second space with a half-swelling attack. Then drag up-right for the full cloud, or down-left for a short, clear room.
+
+**Cloud Lite, on a track,** has every control:
+
+- **Size** — How big the space is. On Cloud Verb the top end is enormous (lines up to 680 ms, so the echoes inside the tail are spread far apart and it sounds like a canyon); on Cloud Lite the top is a big hall. The level holds as you move it, so it's safe to sweep.
+- **Decay (X)** — How long it lasts, 0.3 to 60 seconds. Above about 20 s, notes pile up into a drone. I set it for the time you hear, so darkening Tone doesn't make it shorter.
+- **Pre** — A gap before the reverb starts. 20–60 ms keeps vocals and drums clear of their own tail.
+- **Bloom (Y)** — The cloud's attack. At 0 the reverb starts right away. Going up blends in a copy that's been smeared through three long allpass filters (123, 224 and 341 ms), so the reverb swells in instead. At 100%, a hit's reverb peaks most of a second after it. It's my favorite thing to ride: low for rhythm, high for washes.
+- **Mod** — How far each line's read point drifts (up to 1.5 ms). This is what makes it a cloud. Every reverb network has resonances that ring if you listen closely; moving the lines keeps nudging them by a few cents, so the tail shimmers instead. At 0 you'll hear the ring come back.
+- **Speed** — How fast they drift. Each of the eight lines runs at its own multiple of Speed, so they never line up. 0.2–0.6 Hz is smooth; 2–3 Hz with Mod high is a deep, chorused, seasick wash.
+- **Tone** — How much treble survives each trip around the loop. Low is soft and dark (it sits behind a mix), high is airy.
+- **HPF** — Cuts lows before they go in. Long reverbs turn bass into mud, so 120 Hz is the default; go higher on full mixes.
+- **Width** — 100% is fully wide; pull it in if the tail is taking over the stereo field.
+- **Freeze** — Holds whatever's in the tail, forever, while you play over it.
+- **Mix** — 35% by default; the dry stays at full level up to 50%.
+- **LFO** — Bloom on a slow triangle swells notes in and out. Size on a slow sine makes the space breathe, with a gentle pitch drift as the lines stretch.
+
+**How it compares to Abyss Verb.** Same rate (12 kHz) and the same kind of network, but all eight lines move instead of two, Cloud Verb can be five times bigger (its longest line is 680 ms to Abyss Verb's 125), and it has Bloom. On a measure of how much a tail rings (the fine ripple in its spectrum), Cloud Verb comes out as smooth as plain noise, and Abyss Verb a little rougher. Abyss Verb is still my pick for rooms and realistic halls; Cloud Verb is for when the reverb is the sound.
+
+**Why two plugins.** A Live FX can have 256 KB of memory and a track insert only 64. One plugin has to declare one size, so the reverb comes as two plugins built from the same code: the bigger one for the pad, the smaller one for tracks.
 
 ---
 

@@ -67,8 +67,10 @@ def cmd_test(names):
 
 
 def qemu_count(src_dir, n, sets):
-    elf = os.path.join(tempfile.gettempdir(), f"fxbench_{n}.elf")
-    defs = [f'-DPLUGIN="{src_dir}/{n}/{n}.c"', f"-DDESC=mp_{n}_desc"]
+    # "dir/desc" benches another plugin in the same file (an MP_FX_LIST)
+    d, desc = n.split("/") if "/" in n else (n, n)
+    elf = os.path.join(tempfile.gettempdir(), f"fxbench_{desc}.elf")
+    defs = [f'-DPLUGIN="{src_dir}/{d}/{d}.c"', f"-DDESC=mp_{desc}_desc"]
     if sets:
         defs.append("-DSETS=" + ",".join(f'{{"{k}",{float(v)}f}}' for k, v in sets))
     subprocess.run(["arm-none-eabi-gcc", *ARM, "-O2", "-std=gnu99", "-ffunction-sections", "-fdata-sections", "-w",
@@ -81,6 +83,7 @@ def qemu_count(src_dir, n, sets):
 
 
 def mod_dests(n):
+    n = n.split("/")[0]
     m = re.search(r"k_mod_names\[\] = \{([^}]*)\}", open(os.path.join(ROOT, "src", n, n + ".c")).read())
     return [x.strip().strip('"') for x in m.group(1).split(",")][1:] if m else []
 
@@ -92,14 +95,14 @@ def cmd_bench(names, cap, lfo=False):
     print(f"{'effect':14s} {'default':>8s} {'busy':>8s}" + ("  busy+LFO (worst dest)" if lfo else "") + f"   worst  (cap {cap:.0f}%)")
     for n in names:
         d = qemu_count(os.path.join(ROOT, "src"), n, None)
-        b = qemu_count(os.path.join(ROOT, "src"), n, sets.get(n))
+        b = qemu_count(os.path.join(ROOT, "src"), n, sets.get(n, sets.get(n.split("/")[0])))
         extra = ""
         worst_count = max(d, b)
         if lfo and mod_dests(n):
             # The LFO at full depth and 10 Hz on each destination, over the busy settings
             runs = []
             for k, name in enumerate(mod_dests(n), 1):
-                base = [(key, v) for key, v in sets.get(n, []) if key not in ("mdest", "mdepth", "mrate")]
+                base = [(key, v) for key, v in sets.get(n, sets.get(n.split("/")[0], [])) if key not in ("mdest", "mdepth", "mrate")]
                 runs.append((qemu_count(os.path.join(ROOT, "src"), n, base + [("mdest", str(k)), ("mdepth", "1"), ("mrate", "10")]), name))
             c, name = max(runs)
             extra = f"  {c:8d} ({name})"

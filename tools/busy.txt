@@ -36,3 +36,4 @@ datarot loss=1 speed=3 pkts=2 pamt=1 weight=0
 echomemory scan=1 spread=1 coll=1 modify=5 drift=1 time=20
 overtop depth=1 shape=1
 ringbank reso=1 contour=0 mshape=6 mdest=1 mdepth=1 mix=0.5
+cloudverb size=1 mod=1 speed=3 bloom=1 dec=60 tone=1 width=0.5 space=1

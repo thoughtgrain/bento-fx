@@ -1,8 +1,8 @@
 # bento-fx
 
-Thirty-six audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
+Thirty-eight audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
 
-The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Every plugin but one works both as a **Live FX** on the X/Y pad and as a **track insert** (Over Top is pad-only), and every one fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only "over the top" three-band squash (**Over Top**), a resonant filterbank (**Ring Bank**), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
+The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Almost every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**; Over Top and Cloud Verb are pad-only, and Cloud Lite is insert-only. Every one that can be an insert fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only "over the top" three-band squash (**Over Top**), a resonant filterbank (**Ring Bank**), a lush modulated reverb in two sizes (**Cloud Verb** and **Cloud Lite**), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
 
 🎧 **Listen first:** [`audio/kit-glitch-demo.mp3`](audio/kit-glitch-demo.mp3) (Kit Glitch going from dry to wild) and [`audio/audition.mp3`](audio/audition.mp3) (the other effects, five seconds each; the order is in [`audio/audition-timeline.txt`](audio/audition-timeline.txt)).
 
@@ -34,7 +34,7 @@ You need bento firmware with plugin support (SDK 1.0 / plugin ABI 1.0).
    **Merge, don't replace:** your card's `Plugins` folder may already hold other plugins (1010music's own, for example). Copy these folders in next to them.
 3. Put the card back in the bento. The plugins show up in the FX browser, listed by category with **Thoughtgrain** as the creator.
 
-You don't have to copy all 36. Each effect is its own folder, so take only the ones you want.
+You don't have to copy all 38. Each effect is its own folder, so take only the ones you want.
 
 ## Live FX vs track insert
 
@@ -43,6 +43,7 @@ You don't have to copy all 36. Each effect is its own folder, so take only the o
 - When you let go (without Hold), X and Y spring back to the middle of their range.
 - The delays and reverbs ring out after you let go instead of cutting off. While they ring out, I cap their feedback and shorten long reverbs to 3 s, so the tail always ends.
 - **Over Top is Live FX only.** It doesn't show up in the Track FX list, since its two controls are made for the pad.
+- **Cloud Verb is Live FX only, and Cloud Lite is its insert version.** They're one reverb in two plugins (one folder): the Live FX can use 256 KB of memory and an insert only 64, so Cloud Verb uses the room for longer lines and Cloud Lite fits the insert limit. Cloud Verb has just Space and Bloom, since a Live FX's other controls can't be reached.
 - Live FX get no note information, so anything that follows notes (Morph Filter's note envelope, Keytrk, Kit Glitch's Hits trigger, LFO restart on notes) only works as an insert. Morph Filter's **Source: Input** follows the audio instead, so it works as a Live FX too.
 
 **As a track insert** (Mixer → select the track → **Track FX** → pick the effect → **Load**):
@@ -59,6 +60,8 @@ You don't have to copy all 36. Each effect is its own folder, so take only the o
 | [Band Stack](#band-stack) | EQ | Shift / Mix | Eight-band level shaper: flat at 100%, telephone or radio when you pull bands down |
 | [Bloom Field](#bloom-field) | Delay & Loop | Freeze / Glitch | Listens for each new note: it blooms into a pad, and its first moment repeats |
 | [Clock Shift](#clock-shift) | Delay & Loop | Clock / Fdbk | Delay and micro-looper on one clock: slow it down and everything gets longer, lower and grainier |
+| [Cloud Verb](#cloud-verb) | Reverb | Space / Bloom | Live FX only. Lush, slowly shifting cloud of a reverb, up to 40 s, with a swelling attack |
+| [Cloud Lite](#cloud-verb) | Reverb | Decay / Bloom | Insert only. The same reverb in 64 KB, smaller at the top of Size |
 | [Comb Tine](#comb-tine) | Filter | Freq / Fdbk | Deep, lo-fi tuned stereo comb: ringing strings or hollow tubes |
 | [Crease Filter](#crease-filter) | Filter | Fold / Freq | Wavefolder into a resonant 8-mode filter |
 | [Crumble](#crumble) | Multi | SRR / Bits | Lo-fi box: bits, sample rate, drive, ring mod, drop-outs, stutters |
@@ -219,6 +222,43 @@ A delay and a micro-looper that share one clock. The memory is a line of cells w
 | Tone | 500 Hz–16 kHz | 6 kHz | Low-pass on the echoes |
 | Mix | 0–100% | 40% | Dry/wet |
 | LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Clock, Glide, Time, Fdbk, Length, Tone, Mix |
+
+### Cloud Verb
+
+A lush, slowly shifting reverb for long, smeared tails: the huge ambient kind. It's one engine in two plugins, one per context, so the Live FX gets the bigger memory:
+
+| Plugin | Where | Memory | Longest lines | Pre-delay |
+|---|---|---|---|---|
+| **Cloud Verb** | Live FX only | 150 KB | 680 ms | 10–60 ms (set by Space) |
+| **Cloud Lite** | Track insert only | 60 KB | 170 ms | up to 150 ms |
+
+They share an engine and Bloom, and sound the same at small sizes; Cloud Lite just can't get as big. As a Live FX only X and Y ever move, so **Cloud Verb has just two controls**, each moving several of the engine's at once. **Cloud Lite has all of them**, since an insert's knobs are all in reach. The engine is an 8-line feedback delay network at 12 kHz, like Abyss Verb, with every line read at a slowly moving point on its own sine. That keeps nudging the network's resonances by a few cents, so a long tail shimmers instead of ringing. (Abyss Verb moves two of its eight lines.) Three long allpass filters in front, 123 to 341 ms, smear a hit into a slow swell for Bloom.
+
+**Cloud Verb** (on the pad):
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Space | 0–100% | 50% | **X.** How big and how long, together: Size 30 to 100% (the far right uses all 680 ms), Decay 1.5 to 40 s (measured 1.4 to 40.6), Pre 10 to 60 ms, and the tail a little darker as it grows |
+| Bloom | 0–100% | 50% | **Y.** The cloud: Bloom 0 to 100% (the reverb's peak moves from 0.3 to 0.8 s after a hit), Mod 30 to 80% with it, and Mix 30 to 55%, so it swells into the mix as you push up |
+
+**Cloud Lite** (on a track):
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Size | 0–100% | 60% | How big the space is: the lines' lengths, as a share of what the plugin's memory allows. The level holds as it changes |
+| Decay | 0.3–60 s | 6 s | **X.** How long the tail lasts (to −60 dB). It's set for the time you hear, so a darker Tone doesn't shorten it |
+| Pre | 0–150 ms | 20 ms | Pre-delay before the reverb starts |
+| Bloom | 0–100% | 50% | **Y.** From a clear attack (0) to all swell: at 100%, a hit's reverb peaks about 0.85 s later instead of 0.2 s |
+| Mod | 0–100% | 50% | How far the lines' reads move, up to 1.5 ms either way. At 0 the tail rings like a plain network; up, it turns to a smooth cloud |
+| Speed | 0.05–3 Hz | 0.5 Hz | How fast they move. Each line runs at its own multiple of this, so they never line up. Fast and deep is a chorused, seasick wash |
+| Tone | 0–100% | 50% | How much treble survives each pass. Down is dark and soft, up is bright and airy |
+| HPF | 20–1000 Hz | 120 Hz | High-pass on what goes in, to keep the low end out of the wash |
+| Width | 0–100% | 100% | The tail's stereo width, from mono to full |
+| Freeze | Off, On | Off | Holds the tail (no loss, no new input) while engaged |
+| Mix | 0–100% | 35% | Dry/wet; the dry stays full up to 50% |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Size, Decay, Bloom, Mod, Speed, Tone, Width, Mix |
+
+Cloud Verb rings out after you let go of the pad, shortened to 4 s at most.
 
 ### Comb Tine
 
@@ -823,6 +863,7 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 | Band Stack | none | 3.5 KB |
 | Bloom Field | 64 KB | 9.0 KB |
 | Clock Shift | 64 KB | 4.3 KB |
+| Cloud Verb, Cloud Lite | 150 KB, 60 KB | 9.3 KB (one file) |
 | Comb Tine | 16 KB | 4.9 KB |
 | Crease Filter | none | 7.0 KB |
 | Crumble | 64 KB | 5.9 KB |
@@ -908,6 +949,8 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Clock Shift | new | new | 20.7% |
 | Over Top | new | new | 24.7% |
 | Ring Bank | new | new | 27.4% |
+| Cloud Verb | new | new | 29.8% |
+| Cloud Lite | new | new | 29.7% |
 
 **Crumble was the one over the line, so I rewrote it.** The old loop ran the grid, stutter, recording, ring mod and drop-outs every frame whether they were doing anything or not, about 90 instructions a frame before it even reached the crusher. Now I split each block into stretches at every grid point and wherever a stutter or drop-out starts or ends. Inside a stretch nothing changes, so each stage gets its own small loop, and only runs if it's active. mu-law is all integers now: `1 + 255|x|` as a float is already the G.711 log curve in its bit pattern, so I round that pattern to the step with a reciprocal multiply and turn it straight back, with no float conversions in between. The dither takes one random number a frame for both channels. Even so, mu-law costs about twice what Linear does, so it holds each value for at least two frames (SRR 2). Worst case is now 27.4% with mu-law and 24.8% with Linear at SRR 1, everything on, LFO included (it was 34.1% and 32.7%). The defaults, and any setting without Dither, Freeze or Drop, sound the same as before. Those three still behave the same way, but their random numbers come out in a different order.
 
@@ -1011,6 +1054,12 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
   - Step Echo's repeats land on their intervals (0, +7 and +12 measure as written); halving Clock Shift's clock drops the echo an octave, and its Half loop plays an octave down.
   - Echo Memory at Scan 0 echoes on Time (300 ms and 500 ms both measure within 10 ms); Oct Up and Oct Down land an octave either side, and Reverse keeps the pitch.
   - Over Top: its bands sum back flat to 0.2 dB. Across the pad it changes character, not just amount: at full Depth, a plucked note's tail comes up 15 dB against its attack at the bottom of the pad, 22 dB in the middle and 14 dB at the top, where the highs are 4 dB brighter. The drum mix's crest factor drops from 17 to 12–15 dB, with no peaks into the limiter.
+  - Cloud Verb and Cloud Lite:
+    - Decay measures within 2–9% of the setting at 1.5 and 6 s.
+    - Their level stays within 1.7 dB of Abyss Verb's on pink noise, at every Size and Bloom.
+    - The late tail's fine structure measures 5.5–5.7 dB, as smooth as noise. Abyss Verb measures 6.8–7.2, and Cloud Verb with Mod at 0 measures 7.9.
+    - At full Bloom, a hit peaks 0.85 s after it lands instead of 0.2 s.
+    - Freeze holds the tail.
   - Twin Drive stays within about 4 dB of the dry level across both drives in every mode.
   - Sleep wakes in the same block a hit arrives, including one still in a reverb's pre-delay.
 
@@ -1057,6 +1106,8 @@ audio/
 - **New effect: Over Top**, a Live FX-only "over the top" three-band upward and downward compressor modeled on Vital's open-source multiband compressor. X (Depth) blends in and then drives into it; Y (Shape) morphs from a slow, pumping downward squash, through the classic setting, to a fast, bright, fizzy lift.
 - **New effect: Ring Bank**, a resonant filterbank. Seven ringing bandpass bands (60 Hz to 6 kHz) with their own levels, Reso on X (it sings near the top), and a Low, Band, High or Notch contour that Sweep (Y) moves along the bank. Its LFO has an extra Env shape, an envelope follower.
 - **Shorter LFO labels**, so every label fits in 8 characters: LFO Shape is now **LFO Wave** and LFO Depth is now **LFO Amt**. Only the names on screen changed, so saved settings carry over.
+- **New effect: Cloud Verb / Cloud Lite**, a lush modulated reverb: an 8-line network with all eight lines moving, Bloom (a swell built from three long allpasses), and Decay up to 60 s. It's one engine in two plugins: Cloud Verb (Live FX, 150 KB, lines up to 680 ms, with two pad controls, Space and Bloom, that each move several of the engine's) and Cloud Lite (insert, 60 KB, lines up to 170 ms, every control).
+- **Tools:** `render.c` timed changes (`key=value@seconds`) now work (the time was looked for in the key). `fx.py bench` and `check.render_fx` take `folder/plugin` for the second plugin in a file, and the bench gives a plugin up to 256 KB.
 - Usage guide: [`GUIDE.md`](GUIDE.md) goes through every control of every effect, with how I use it and why.
 - **Reverbs:** Freeze and Mod on all three; Great Hall feeds the stereo difference into its tail; Abyss Verb adds early reflections under 0.5 s; Iron Verb gets Air. Their cores run at 12 kHz.
 - **Delays and glitch:** Kit Glitch's Trigger (Grid, Hits, Touch) and crossfaded repeats; Petal Echo's Age, Duck and Freeze; Hot Echo's Warm and Duck; Crumble's continuous Bits, mu-law Curve and Dither.
