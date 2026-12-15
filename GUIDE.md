@@ -15,11 +15,11 @@ A few things hold for all of them, so I'll say them once:
 
 ## Contents
 
-- [The mod LFO (on every effect but the EQs and Over Top)](#the-mod-lfo)
+- [The mod LFO (on every effect but the EQs and the pad-only ones)](#the-mod-lfo)
 - Glitch and lo-fi: [Kit Glitch](#kit-glitch) · [Crumble](#crumble) · [Bloom Field](#bloom-field) · [Data Rot](#data-rot)
 - Reverbs: [Abyss Verb](#abyss-verb) · [Great Hall](#great-hall) · [Iron Verb](#iron-verb) · [Halo Rise](#halo-rise) · [Cloud Verb (and Cloud Lite)](#cloud-verb)
 - Delays: [Hot Echo](#hot-echo) · [Petal Echo](#petal-echo) · [Step Echo](#step-echo) · [Clock Shift](#clock-shift) · [Echo Memory](#echo-memory)
-- Filters: [Band Stack](#band-stack) · [Comb Tine](#comb-tine) · [Crease Filter](#crease-filter) · [Dusk LP](#dusk-lp) · [Morph Filter](#morph-filter) · [Ring Bank](#ring-bank)
+- Filters: [Band Stack](#band-stack) · [Comb Tine](#comb-tine) · [Crease Filter](#crease-filter) · [Dusk LP](#dusk-lp) · [Morph Filter](#morph-filter) · [Ring Bank](#ring-bank) · [Tone Ring](#tone-ring) · [Six String](#six-string)
 - Pitch and modulation: [Freq Drift](#freq-drift) · [Grain Shift](#grain-shift) · [Phase Blend](#phase-blend) · [Spiral Flange](#spiral-flange) · [Vista Chorus](#vista-chorus)
 - Tape and vinyl: [Tape Wow](#tape-wow) · [Worn Copy](#worn-copy) · [Needle Drop](#needle-drop)
 - Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Twin Drive](#twin-drive) · [Over Top](#over-top) · [Step Gate](#step-gate)
@@ -29,7 +29,7 @@ A few things hold for all of them, so I'll say them once:
 
 ## The mod LFO
 
-Every effect except the three EQs has the same five controls, together after Mix and in this order. They run one LFO that moves one of the effect's own controls, as if you were turning that knob yourself.
+Every effect except the three EQs and the pad-only ones (Over Top, Cloud Verb, Tone Ring, Six String) has the same five controls, together after Mix and in this order. They run one LFO that moves one of the effect's own controls, as if you were turning that knob yourself.
 
 - **LFO Dest** — Start here. Nothing happens until it's set to something other than Off. The list is different for each effect, and I picked controls that sound good moving.
 - **LFO Amt** — How far it moves the control: at 100% it sweeps half the control's range either way. I start around 20–30% and go up from there. Negative flips the direction, which matters for Saw and Ramp. On frequency-type controls (Hz, times) the sweep is in octaves, so 30% on a filter cutoff is a musical wobble rather than a jump to the top.
@@ -428,6 +428,36 @@ Every effect except the three EQs has the same five controls, together after Mix
 **How it works.** Each band is a two-pole bandpass that keeps its peak at 0 dB, so turning up Reso makes it narrower, not louder. A narrower band passes less sound, so a makeup grows with Reso (the square root of Q) up to halfway, where the feedback starts adding level of its own. The bank runs at half the sample rate, which is how seven stereo bands fit under 30% of the CPU.
 
 **The one limit.** The feedback comes back one sample (1/24000 s) late. That's nothing at 60 Hz, but at 6 kHz it's a quarter of a cycle, which pulls the loop off the band's center. So the 6k band rings with Reso but never sings on its own.
+
+---
+
+## Tone Ring
+
+**What I reach for it for:** playing a melody on top of whatever's going through, without a keyboard. Slide across the pad and every note you land on pings like a struck string, in key, and rings out under the music. It's a resonator you perform rather than set.
+
+**Start here:** pick the scale that fits the song. They're all in C: Minor shares its notes with E-flat major, and Penta (the minor pentatonic) fits almost anything in C minor or E-flat major. Load it on a pad, hold Y around the middle, and slide X slowly left to right. Then flick back and forth between two notes, and push Y up to let the trail ring.
+
+- **Note (X)** — The scale, from C2 on the left to C5 on the right. Each new note takes a fresh string and pings it, and the ones you left keep ringing, so a fast slide is a harp run and a slow one is a melody. A note holds until you're a fifth of the way into the next one, so a finger resting on a boundary doesn't stutter between them. Touching the pad pings whatever's under your finger, so tapping works too.
+- **Ring (Y)** — Two things together. Low, the strings die in about a tenth of a second and the mix stays mostly dry: plucky pings over the track. High, they ring for up to 8 seconds and take over the mix, so held notes become drones and slides become chords. The ring also gets a touch brighter as it rises. For a performance I start low and push up for the big moment.
+
+**Why there are four of them.** A Live FX only ever gets X and Y, and it never hears what key the song is in. So the scale can't be a knob. I made each scale its own plugin instead, all in one file. They load together and cost one plugin's worth of code.
+
+**How it works.** Each string is a Karplus-Strong loop: a delay line exactly one period long, with a gentle low-pass inside, feeding back into itself. Anything that goes in comes out as a decaying tone at that pitch, with the low-pass making the high harmonics die first, like a real string. I tune each one by subtracting the low-pass's own delay (a fraction of a sample) from the line, which keeps every note within 2 cents. The newest string hears the input, scaled so a long ring doesn't get louder, only longer. A long, narrow ring only picks up sound that's near its note, so a slow makeup brings it back to about the input's level, capped so its peaks stay out of the limiter. There are four strings, and a new note takes the oldest one: a 3 ms fade, a clean retune, then a 3 ms burst of noise as the strike. The strings run at 24 kHz, which halves their cost; their own low-pass keeps them well under 12 kHz anyway.
+
+---
+
+## Six String
+
+**What I reach for it for:** turning drums and plucky parts into a strummed instrument. Every kick and snare strums six strings in an open chord, so a beat becomes a rhythm part, in whatever key I point it at.
+
+**Start here:** load it on a pad over a drum loop, X in the middle (strum), Y in the middle (C3). Hold the pad: each hit strums the chord. Slide X right for tight, snappy plucks and left for a sustained hum, and move Y to change chords.
+
+- **Style (X)** — How the sound reaches the strings. **Smooth** (left) feeds everything in all the time, so the strings hum along like the sympathetic strings on a sitar: a long, dark halo that blurs the track. **Strum** (middle) listens for hits and sweeps across the strings 30 ms apart on each one, alternating down and up like a real strumming hand, with a ring of about a second and a half. **Pluck** (right) snaps all six at once with a little click, short and bright, closer to a harp or a muted guitar. In between, the strum tightens toward a pluck and the hum fades out toward the middle, so the whole axis is usable.
+- **Pitch (Y)** — The root, from C2 to C4 in semitones. The chord is root, fifth, octave, and so on up: no third, so it fits a major or a minor song. A new root glides there over about 20 ms, like bending the strings, so sliding Y while it rings sounds like a slide guitar.
+
+**What counts as a hit.** A jump in level well past the recent average. Drums, plucked basses and staccato chords strum it cleanly. A smooth pad barely triggers it, which is what the left end of X is for.
+
+**How it works.** The same Karplus-Strong strings as Tone Ring: six delay lines tuned in fifths and octaves, panned low on the left to high on the right. In strum and pluck, each hit opens a short window of the input into each string (40 ms tapering to 6 ms at the pluck end), and that slice of drum becomes the pick. When all six windows open at once, the strings' first passes add up, so each gets less (down to a sixth). A slow makeup keeps the strings at about the input's level, but it also watches each block's peak before it plays it, so a hot kick after quiet hats can't spike into the limiter.
 
 ---
 

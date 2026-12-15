@@ -1,8 +1,8 @@
 # bento-fx
 
-Thirty-eight audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
+Forty-three audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
 
-The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Almost every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**; Over Top and Cloud Verb are pad-only, and Cloud Lite is insert-only. Every one that can be an insert fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only "over the top" three-band squash (**Over Top**), a resonant filterbank (**Ring Bank**), a lush modulated reverb in two sizes (**Cloud Verb** and **Cloud Lite**), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
+The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Almost every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**; Over Top, Cloud Verb, Tone Ring and Six String are pad-only, and Cloud Lite is insert-only. Every one that can be an insert fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only "over the top" three-band squash (**Over Top**), a resonant filterbank (**Ring Bank**), a lush modulated reverb in two sizes (**Cloud Verb** and **Cloud Lite**), two pad-only string effects (**Tone Ring**, a resonator you slide through a scale, and **Six String**, plucked strings the sound plays), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
 
 🎧 **Listen first:** [`audio/kit-glitch-demo.mp3`](audio/kit-glitch-demo.mp3) (Kit Glitch going from dry to wild) and [`audio/audition.mp3`](audio/audition.mp3) (the other effects, five seconds each; the order is in [`audio/audition-timeline.txt`](audio/audition-timeline.txt)).
 
@@ -34,7 +34,7 @@ You need bento firmware with plugin support (SDK 1.0 / plugin ABI 1.0).
    **Merge, don't replace:** your card's `Plugins` folder may already hold other plugins (1010music's own, for example). Copy these folders in next to them.
 3. Put the card back in the bento. The plugins show up in the FX browser, listed by category with **Thoughtgrain** as the creator.
 
-You don't have to copy all 38. Each effect is its own folder, so take only the ones you want.
+You don't have to copy them all. Each effect is its own folder (Cloud Verb and Cloud Lite share one, and so do the four Tone Rings), so take only the ones you want.
 
 ## Live FX vs track insert
 
@@ -42,7 +42,8 @@ You don't have to copy all 38. Each effect is its own folder, so take only the o
 - The effect runs only while you touch or hold the pad. The pad moves two controls, X and Y (listed for each effect below), and every other control stays at its default. I picked defaults that sound good as a Live FX.
 - When you let go (without Hold), X and Y spring back to the middle of their range.
 - The delays and reverbs ring out after you let go instead of cutting off. While they ring out, I cap their feedback and shorten long reverbs to 3 s, so the tail always ends.
-- **Over Top is Live FX only.** It doesn't show up in the Track FX list, since its two controls are made for the pad.
+- **Over Top, Tone Ring and Six String are Live FX only.** They don't show up in the Track FX list, since their two controls are made for the pad.
+- **Tone Ring comes in four scales, all in C:** Minor, Major, Penta (minor pentatonic) and Dorian. A Live FX can't know the song's key, so each scale is its own plugin. All four are in one folder and load together, at the cost of one.
 - **Cloud Verb is Live FX only, and Cloud Lite is its insert version.** They're one reverb in two plugins (one folder): the Live FX can use 256 KB of memory and an insert only 64, so Cloud Verb uses the room for longer lines and Cloud Lite fits the insert limit. Cloud Verb has just Space and Bloom, since a Live FX's other controls can't be reached.
 - Live FX get no note information, so anything that follows notes (Morph Filter's note envelope, Keytrk, Kit Glitch's Hits trigger, LFO restart on notes) only works as an insert. Morph Filter's **Source: Input** follows the audio instead, so it works as a Live FX too.
 
@@ -83,6 +84,7 @@ You don't have to copy all 38. Each effect is its own folder, so take only the o
 | [Precision EQ](#precision-eq) | EQ | 2 Freq / 2 Gain | Four-band parametric EQ |
 | [Punch Shaper](#punch-shaper) | Compressor | Attack / Sustain | Transient shaper: more or less snap, more or less body |
 | [Ring Bank](#ring-bank) | Filter | Reso / Sweep | Resonant filterbank: seven ringing bands that sing at the top, with a sweepable multimode contour |
+| [Six String](#six-string) | Filter | Style / Pitch | Pad only. Six plucked strings the sound plays: smooth hum, strummed on every hit, or snapped plucks |
 | [Spiral Flange](#spiral-flange) | Multi | Speed / Fdbk | Barber-pole flanger that sweeps forever in one direction |
 | [Squeeze](#squeeze) | Compressor | Thresh / Makeup | Stereo compressor with a sidechain high-pass |
 | [Step Echo](#step-echo) | Delay & Loop | Fdbk / Int B | Delay whose clock steps through intervals, so the repeats come back as a melody |
@@ -90,6 +92,7 @@ You don't have to copy all 38. Each effect is its own folder, so take only the o
 | [Strip EQ](#strip-eq) | EQ | Mid Hz / Mid | Mixing-desk EQ: shelves, sweepable mid, cuts |
 | [Swell Press](#swell-press) | Compressor | Dynamics / Swell | A compressor you play: compress, limit or sag; bouncy or twitchy gain; notes that swell in |
 | [Tape Wow](#tape-wow) | Multi | Depth / Speed | Tape wobble, band-limiting and hiss |
+| [Tone Ring](#tone-ring) | Filter | Note / Ring | Pad only. A string resonator you slide through a scale in C: each new note pings, then rings (four plugins: Minor, Major, Penta, Dorian) |
 | [Twin Drive](#twin-drive) | Amp/Cabinet | A Drive / B Fuzz | An overdrive and a fuzz: chained either way, side by side, or ring-multiplied |
 | [Vista Chorus](#vista-chorus) | Multi | Depth / Speed | Wide three-voice chorus that keeps the lows centered |
 | [Worn Copy](#worn-copy) | Multi | Wow / Failure | Tape copied until it falls apart: wow, flutter, saturation, failures, four machines, and a tape stop |
@@ -108,7 +111,7 @@ A few conventions that apply everywhere:
 - **Keytrk** (Comb Tine, Dusk LP, Morph Filter): moves the tuning or cutoff with the notes on the track. C4 plays the knob's value as set; 100% follows the keyboard exactly. Inserts only.
 - **Freeze** (the four reverbs, Petal Echo): holds what's in the effect and stops taking new input. It only holds while the effect is engaged; as a Live FX, letting go of the pad lets the tail ring out as usual.
 - **Sync** (Phase Blend, Spiral Flange): locks the LFO or sweep to the song, from 4 bars down to a 16th. While the song plays it sits at the same place in the bar every time; stopped, it runs on at the synced rate.
-- **The mod LFO** (every effect except the three EQs and Over Top): see [below](#the-mod-lfo).
+- **The mod LFO** (every effect except the three EQs and the pad-only ones: Over Top, Cloud Verb, Tone Ring and Six String): see [below](#the-mod-lfo).
 - **Preset** (the three EQs): a ready-made curve laid on top of the knobs (Band Stack and Strip EQ also have Amount, for how much). A plugin can't move its own knobs (the bento owns them), so the preset adds to them rather than setting them.
 - **Sleep:** with no input above −80 dB for long enough that nothing is left ringing inside, an effect skips its work and passes the dry signal through, so silent tracks cost next to nothing. It wakes in the same block audio arrives. Tape Wow, Worn Copy and Needle Drop don't sleep while their noise controls are up, since the hiss is part of the sound.
 - **Safety limiter:** every output goes through a soft limiter that does nothing below 0.9 and never passes 1.5. That's why a screaming resonance or a +18 dB boost can't hurt your ears or knock the plugin offline (the bento turns off any plugin whose output goes non-finite).
@@ -133,7 +136,7 @@ The drum glitcher. It cuts the audio into steps on the song's grid. At the start
 
 ### The mod LFO
 
-Every effect except the EQs (Band Stack, Precision EQ, Strip EQ) has an LFO that can move one of its own controls. Its five controls sit together after Mix, in the order you set them up: Dest, Amt, Rate, Sync, Wave. It's off until you pick a Dest and turn up Amt.
+Every effect except the EQs (Band Stack, Precision EQ, Strip EQ) and the pad-only ones (Over Top, Cloud Verb, Tone Ring, Six String) has an LFO that can move one of its own controls. Its five controls sit together after Mix, in the order you set them up: Dest, Amt, Rate, Sync, Wave. It's off until you pick a Dest and turn up Amt.
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
@@ -666,6 +669,19 @@ A resonant filterbank: seven bandpass filters side by side, each with its own le
 
 The bands run at 24 kHz, after a small half-band filter so nothing above 12 kHz folds down into the 6k band.
 
+### Six String
+
+Six plucked strings that the sound going through plays. They're tuned in fifths and octaves over a root (root, fifth, octave, and so on up two and a half octaves), an open chord with no third, so it sits in a major or a minor song alike, panned from low on the left to high on the right. **Pad only.**
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Style | 0–100% | 50% | **X.** How the sound reaches the strings. *Left, smooth:* fed all the time, so they hum along with everything, with a long (4 s), dark ring. *Middle, strum:* each hit sweeps across the strings 30 ms apart, alternating down and up, with a 1.5 s ring. *Right, pluck:* each hit snaps all six at once with a little click, short (0.35 s) and bright. In between, the strum tightens toward a pluck and the steady hum fades out toward the middle |
+| Pitch | C2–C4 | C3 | **Y.** The root, in semitones. A new root glides there over about 20 ms, like bending the strings |
+
+A hit is a jump in level well past the recent average, so drums and plucked parts strum it best. A slow makeup keeps the strings at about the input's level, but never so high that their peaks pass 0.55, so plucks don't hit the limiter. Let go of the pad and they ring out.
+
+The strings run at 24 kHz, which keeps them under the CPU ceiling, so their tone stops at about 11 kHz.
+
 ### Spiral Flange
 
 A barber-pole flanger: the sweep keeps rising (or falling) and never turns around. Three delay taps sweep the same way, a third of a cycle apart, each fading in at the start of its sweep and out at the end, so together they sound like one endless sweep.
@@ -793,6 +809,19 @@ An old tape machine: pitch wobble, a narrowed frequency band, and hiss. The wobb
 | Mix | 0–100% | 100% | Dry/wet |
 | LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Depth, Speed, Base, Width, Noise, Age, Mix |
 
+### Tone Ring
+
+A string resonator you play by sliding. X picks a note from a scale, and every time you slide onto a new one it **pings**: the string is struck at that pitch and rings, while the sound going through keeps it singing. The notes you slide past keep ringing too, so a slide leaves a trail behind it, like running a finger up a harp. **Pad only,** in four plugins, one per scale, all in C: **Tone Ring Minor**, **Major**, **Penta** (minor pentatonic) and **Dorian**.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Note | C2–C5, in the scale | middle | **X.** The note, left to right over three octaves. A note holds until you're a fifth of the way into the next, so resting on a boundary doesn't flutter. Touching the pad pings the note under your finger |
+| Ring | 0–100% | 40% | **Y.** How long it rings and how much of the mix it takes. Bottom: 0.12 s, a dry pluck at 30% wet. Top: 8 s, a held tone at 90% wet with the dry down to 55%. The string gets a little brighter as it goes up |
+
+It has four strings. A new note takes the one that's been ringing longest, fades it over a few milliseconds and retunes it, so you hear up to four notes at once. They're panned alternately left and right. A slow makeup keeps the ring at about the input's level whatever it catches (a long ring on a note that isn't in the music catches little), but never so high that its peaks pass 0.6. Over silence it still pings, so you can play it as an instrument.
+
+The strings run at 24 kHz, which keeps them under the CPU ceiling.
+
 ### Twin Drive
 
 Two different drives in one box. A is a smooth overdrive; B is a fuzz with its lows trimmed (so it stays tight) and its clipper pushed off-center (that's the sputtery edge). Both clippers are anti-aliased, and each drive is level-matched, so turning one up changes the tone more than the loudness.
@@ -886,6 +915,7 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 | Precision EQ | none | 3.9 KB |
 | Punch Shaper | none | 4.4 KB |
 | Ring Bank | none | 5.5 KB |
+| Six String | 19 KB | 5.3 KB |
 | Spiral Flange | 16 KB | 4.9 KB |
 | Squeeze | none | 3.7 KB |
 | Step Echo | 64 KB | 4.2 KB |
@@ -893,6 +923,7 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 | Strip EQ | none | 3.5 KB |
 | Swell Press | none | 5.2 KB |
 | Tape Wow | 8 KB | 6.2 KB |
+| Tone Ring (all four) | 13 KB | 5.2 KB (one file) |
 | Twin Drive | none | 4.9 KB |
 | Vista Chorus | 4 KB | 4.4 KB |
 | Worn Copy | 64 KB | 8.5 KB |
@@ -952,6 +983,8 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Ring Bank | new | new | 27.4% |
 | Cloud Verb | new | new | 29.8% |
 | Cloud Lite | new | new | 29.7% |
+| Tone Ring | new | new | 27.8% |
+| Six String | new | new | 28.8% |
 
 **Crumble was the one over the line, so I rewrote it.** The old loop ran the grid, stutter, recording, ring mod and drop-outs every frame whether they were doing anything or not, about 90 instructions a frame before it even reached the crusher. Now I split each block into stretches at every grid point and wherever a stutter or drop-out starts or ends. Inside a stretch nothing changes, so each stage gets its own small loop, and only runs if it's active. mu-law is all integers now: `1 + 255|x|` as a float is already the G.711 log curve in its bit pattern, so I round that pattern to the step with a reciprocal multiply and turn it straight back, with no float conversions in between. The dither takes one random number a frame for both channels. Even so, mu-law costs about twice what Linear does, so it holds each value for at least two frames (SRR 2). Worst case is now 27.4% with mu-law and 24.8% with Linear at SRR 1, everything on, LFO included (it was 34.1% and 32.7%). The defaults, and any setting without Dither, Freeze or Drop, sound the same as before. Those three still behave the same way, but their random numbers come out in a different order.
 
@@ -1062,6 +1095,8 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
     - At full Bloom, a hit peaks 0.85 s after it lands instead of 0.2 s.
     - Freeze holds the tail.
   - Twin Drive stays within about 4 dB of the dry level across both drives in every mode.
+  - Tone Ring tunes within 2 cents of its note at every octave, from C2 to C5. Its level holds within 3 dB of the dry mix across the pad, and a slide over silence leaves a trail of pinged notes at about −30 dBFS that ring out after release. Its CPU is measured mid-slide, with all four strings ringing (`xsweep` in `busy.txt` moves X every block).
+  - Six String holds within about 1 dB of the dry level at every Style and Pitch, with peaks kept off the limiter. In strum, the strings answer each drum hit within 15–150 ms.
   - Sleep wakes in the same block a hit arrives, including one still in a reverb's pre-delay.
 
 ## What's in this repo
@@ -1071,6 +1106,7 @@ Plugins/              Built plugins: copy these folders to the SD card
   <name>/plugin.elf
 src/
   tg_dsp.h            Shared DSP building blocks
+  tg_ks.h             Plucked strings at half rate (Tone Ring, Six String)
   <name>/<name>.c     One plugin per folder
   kitglitch/demo.c    Kit Glitch's desktop demo renderer
 tools/
@@ -1087,6 +1123,7 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **Two new pad-only string effects.** **Tone Ring** is a string resonator you play by sliding: X picks a note in a scale over three octaves, each new note pings the string, and Y sets how long it rings and how much of the mix it takes. It comes in four plugins (Minor, Major, Penta and Dorian, all in C) that share one folder. **Six String** is six strings in an open chord that the sound plays: X goes from a smooth hum through strumming on every hit to snapped plucks, and Y sets the root. Both run their strings at 24 kHz and stay under 30% CPU, Tone Ring measured mid-slide.
 - **One control order for every insert.** Knobs 1 and 2 are now always the effect's X and Y, then the core sound, then shaping, Mix and the LFO, with the least-used control last (see the conventions in [Effect reference](#effect-reference)). The LFO's five controls now run Dest, Amt, Rate, Sync, Wave, in the order you set them up. Nothing was renamed and nothing sounds different: the bento saves settings by name, so saved projects load exactly as before, and the audio from every effect is identical, sample for sample, to the old order.
 - **New effect: Needle Drop**, a record player: crackle, hiss, rumble, wow, wear, width and speed.
 - **Every effect is heard the moment you add it.** Effects whose defaults did nothing now start somewhere useful: Crumble at 6 bits with SRR 4, and the three EQs on a preset (Band Stack: Radio, Precision EQ: Warm, Strip EQ: Smile). Subtle ones are a little stronger: Swell Press's Dynamics 50%, Squeeze's Auto on, and Mix 40% on Abyss Verb, Great Hall, Iron Verb and Hot Echo. Ones that jumped in level don't: Crease Filter's Out Lvl −7 dB. Saved projects keep their own settings.
