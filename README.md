@@ -43,7 +43,7 @@ You don't have to copy all 38. Each effect is its own folder, so take only the o
 - When you let go (without Hold), X and Y spring back to the middle of their range.
 - The delays and reverbs ring out after you let go instead of cutting off. While they ring out, I cap their feedback and shorten long reverbs to 3 s, so the tail always ends.
 - **Over Top is Live FX only.** It doesn't show up in the Track FX list, since its two controls are made for the pad.
-- **Cloud Verb is Live FX only, and Cloud Lite is its insert version.** They're one reverb in two plugins (one folder): the Live FX can use 256 KB of memory and an insert only 64, so Cloud Verb uses the room for longer lines and Cloud Lite fits the insert limit.
+- **Cloud Verb is Live FX only, and Cloud Lite is its insert version.** They're one reverb in two plugins (one folder): the Live FX can use 256 KB of memory and an insert only 64, so Cloud Verb uses the room for longer lines and Cloud Lite fits the insert limit. Cloud Verb has just Space and Bloom, since a Live FX's other controls can't be reached.
 - Live FX get no note information, so anything that follows notes (Morph Filter's note envelope, Keytrk, Kit Glitch's Hits trigger, LFO restart on notes) only works as an insert. Morph Filter's **Source: Input** follows the audio instead, so it works as a Live FX too.
 
 **As a track insert** (Mixer → select the track → **Track FX** → pick the effect → **Load**):
@@ -60,7 +60,7 @@ You don't have to copy all 38. Each effect is its own folder, so take only the o
 | [Band Stack](#band-stack) | EQ | Shift / Mix | Eight-band level shaper: flat at 100%, telephone or radio when you pull bands down |
 | [Bloom Field](#bloom-field) | Delay & Loop | Freeze / Glitch | Listens for each new note: it blooms into a pad, and its first moment repeats |
 | [Clock Shift](#clock-shift) | Delay & Loop | Clock / Fdbk | Delay and micro-looper on one clock: slow it down and everything gets longer, lower and grainier |
-| [Cloud Verb](#cloud-verb) | Reverb | Decay / Bloom | Live FX only. Lush, slowly shifting cloud of a reverb, up to 60 s, with a swelling attack |
+| [Cloud Verb](#cloud-verb) | Reverb | Space / Bloom | Live FX only. Lush, slowly shifting cloud of a reverb, up to 40 s, with a swelling attack |
 | [Cloud Lite](#cloud-verb) | Reverb | Decay / Bloom | Insert only. The same reverb in 64 KB, smaller at the top of Size |
 | [Comb Tine](#comb-tine) | Filter | Freq / Fdbk | Deep, lo-fi tuned stereo comb: ringing strings or hollow tubes |
 | [Crease Filter](#crease-filter) | Filter | Fold / Freq | Wavefolder into a resonant 8-mode filter |
@@ -229,16 +229,25 @@ A lush, slowly shifting reverb for long, smeared tails: the huge ambient kind. I
 
 | Plugin | Where | Memory | Longest lines | Pre-delay |
 |---|---|---|---|---|
-| **Cloud Verb** | Live FX only | 156 KB | 680 ms | up to 300 ms |
+| **Cloud Verb** | Live FX only | 150 KB | 680 ms | 10–60 ms (set by Space) |
 | **Cloud Lite** | Track insert only | 60 KB | 170 ms | up to 150 ms |
 
-They have the same controls and Bloom, and sound the same at small sizes; Cloud Lite just can't get as big. The engine is an 8-line feedback delay network at 12 kHz, like Abyss Verb, with every line read at a slowly moving point on its own sine. That keeps nudging the network's resonances by a few cents, so a long tail shimmers instead of ringing. (Abyss Verb moves two of its eight lines.) Three long allpass filters in front, 123 to 341 ms, smear a hit into a slow swell for Bloom.
+They share an engine and Bloom, and sound the same at small sizes; Cloud Lite just can't get as big. As a Live FX only X and Y ever move, so **Cloud Verb has just two controls**, each moving several of the engine's at once. **Cloud Lite has all of them**, since an insert's knobs are all in reach. The engine is an 8-line feedback delay network at 12 kHz, like Abyss Verb, with every line read at a slowly moving point on its own sine. That keeps nudging the network's resonances by a few cents, so a long tail shimmers instead of ringing. (Abyss Verb moves two of its eight lines.) Three long allpass filters in front, 123 to 341 ms, smear a hit into a slow swell for Bloom.
+
+**Cloud Verb** (on the pad):
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Space | 0–100% | 50% | **X.** How big and how long, together: Size 30 to 100% (the far right uses all 680 ms), Decay 1.5 to 40 s (measured 1.4 to 40.6), Pre 10 to 60 ms, and the tail a little darker as it grows |
+| Bloom | 0–100% | 50% | **Y.** The cloud: Bloom 0 to 100% (the reverb's peak moves from 0.3 to 0.8 s after a hit), Mod 30 to 80% with it, and Mix 30 to 55%, so it swells into the mix as you push up |
+
+**Cloud Lite** (on a track):
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
 | Size | 0–100% | 60% | How big the space is: the lines' lengths, as a share of what the plugin's memory allows. The level holds as it changes |
 | Decay | 0.3–60 s | 6 s | **X.** How long the tail lasts (to −60 dB). It's set for the time you hear, so a darker Tone doesn't shorten it |
-| Pre | 0–300 ms (Lite: 150) | 20 ms | Pre-delay before the reverb starts |
+| Pre | 0–150 ms | 20 ms | Pre-delay before the reverb starts |
 | Bloom | 0–100% | 50% | **Y.** From a clear attack (0) to all swell: at 100%, a hit's reverb peaks about 0.85 s later instead of 0.2 s |
 | Mod | 0–100% | 50% | How far the lines' reads move, up to 1.5 ms either way. At 0 the tail rings like a plain network; up, it turns to a smooth cloud |
 | Speed | 0.05–3 Hz | 0.5 Hz | How fast they move. Each line runs at its own multiple of this, so they never line up. Fast and deep is a chorused, seasick wash |
@@ -249,7 +258,7 @@ They have the same controls and Bloom, and sound the same at small sizes; Cloud 
 | Mix | 0–100% | 35% | Dry/wet; the dry stays full up to 50% |
 | LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Size, Decay, Bloom, Mod, Speed, Tone, Width, Mix |
 
-As a Live FX it rings out after release, shortened to 4 s at most.
+Cloud Verb rings out after you let go of the pad, shortened to 4 s at most.
 
 ### Comb Tine
 
@@ -854,7 +863,7 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 | Band Stack | none | 3.5 KB |
 | Bloom Field | 64 KB | 9.0 KB |
 | Clock Shift | 64 KB | 4.3 KB |
-| Cloud Verb, Cloud Lite | 156 KB, 60 KB | 9.3 KB (one file) |
+| Cloud Verb, Cloud Lite | 150 KB, 60 KB | 9.3 KB (one file) |
 | Comb Tine | 16 KB | 4.9 KB |
 | Crease Filter | none | 7.0 KB |
 | Crumble | 64 KB | 5.9 KB |
@@ -1097,7 +1106,7 @@ audio/
 - **New effect: Over Top**, a Live FX-only "over the top" three-band upward and downward compressor modeled on Vital's open-source multiband compressor. X (Depth) blends in and then drives into it; Y (Shape) morphs from a slow, pumping downward squash, through the classic setting, to a fast, bright, fizzy lift.
 - **New effect: Ring Bank**, a resonant filterbank. Seven ringing bandpass bands (60 Hz to 6 kHz) with their own levels, Reso on X (it sings near the top), and a Low, Band, High or Notch contour that Sweep (Y) moves along the bank. Its LFO has an extra Env shape, an envelope follower.
 - **Shorter LFO labels**, so every label fits in 8 characters: LFO Shape is now **LFO Wave** and LFO Depth is now **LFO Amt**. Only the names on screen changed, so saved settings carry over.
-- **New effect: Cloud Verb / Cloud Lite**, a lush modulated reverb: an 8-line network with all eight lines moving, Bloom (a swell built from three long allpasses), and Decay up to 60 s. It's one engine in two plugins: Cloud Verb (Live FX, 156 KB, lines up to 680 ms) and Cloud Lite (insert, 60 KB, lines up to 170 ms).
+- **New effect: Cloud Verb / Cloud Lite**, a lush modulated reverb: an 8-line network with all eight lines moving, Bloom (a swell built from three long allpasses), and Decay up to 60 s. It's one engine in two plugins: Cloud Verb (Live FX, 150 KB, lines up to 680 ms, with two pad controls, Space and Bloom, that each move several of the engine's) and Cloud Lite (insert, 60 KB, lines up to 170 ms, every control).
 - **Tools:** `render.c` timed changes (`key=value@seconds`) now work (the time was looked for in the key). `fx.py bench` and `check.render_fx` take `folder/plugin` for the second plugin in a file, and the bench gives a plugin up to 256 KB.
 - Usage guide: [`GUIDE.md`](GUIDE.md) goes through every control of every effect, with how I use it and why.
 - **Reverbs:** Freeze and Mod on all three; Great Hall feeds the stereo difference into its tail; Abyss Verb adds early reflections under 0.5 s; Iron Verb gets Air. Their cores run at 12 kHz.

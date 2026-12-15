@@ -198,9 +198,16 @@ Every effect except the three EQs ends with the same five controls. They run one
 
 ## Cloud Verb
 
-**What I reach for it for:** the big ambient wash: pads that turn into weather, a single piano note that becomes a room-sized chord, a vocal that dissolves. Cloud Verb is the Live FX, Cloud Lite the track insert; they're the same reverb, and Cloud Lite just can't get as big.
+**What I reach for it for:** the big ambient wash: pads that turn into weather, a single piano note that becomes a room-sized chord, a vocal that dissolves. Cloud Verb is the Live FX and Cloud Lite the track insert. They're the same reverb, but Cloud Lite can't get as big.
 
-**Start here:** the default is a six-second cloud with a half-swelling attack, already obvious at 35% Mix. For the full effect, push Bloom (Y) and Decay (X) up and play short notes into it.
+**Cloud Verb, on the pad.** A Live FX only ever gets X and Y, so I gave it just two controls, each moving several things at once:
+
+- **Space (X)** — Small and short on the left, a canyon on the right. It moves Size (30 to 100%, so the far right uses all 680 ms of line), Decay (1.5 to 40 s), Pre (10 to 60 ms, so bigger spaces start a little later) and Tone (a bit darker as it grows, as big spaces are).
+- **Bloom (Y)** — The cloud. It moves Bloom (from a clear attack to a slow swell), Mod (more movement as it gets cloudier) and Mix (30 to 55%), so pushing up makes the reverb both swell in and come forward.
+
+**Start here:** press the middle of the pad: about an 8-second space with a half-swelling attack. Then drag up-right for the full cloud, or down-left for a short, clear room.
+
+**Cloud Lite, on a track,** has every control:
 
 - **Size** — How big the space is. On Cloud Verb the top end is enormous (lines up to 680 ms, so the echoes inside the tail are spread far apart and it sounds like a canyon); on Cloud Lite the top is a big hall. The level holds as you move it, so it's safe to sweep.
 - **Decay (X)** — How long it lasts, 0.3 to 60 seconds. Above about 20 s, notes pile up into a drone. I set it for the time you hear, so darkening Tone doesn't make it shorter.

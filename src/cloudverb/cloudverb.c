@@ -3,8 +3,9 @@
 //  Cloud Verb and Cloud Lite: a lush, slowly shifting reverb for long,
 //  smeared tails, the huge ambient kind. One engine, two plugins:
 //
-//      Cloud Verb (Live FX): 156 KB of memory (of a Live FX's 256), lines up
-//          to 680 ms, a 300 ms pre-delay.
+//      Cloud Verb (Live FX): 150 KB of memory (of a Live FX's 256), lines up
+//          to 680 ms. As a Live FX only X and Y move, so it has just two
+//          controls, Space and Bloom, each moving several of the engine's.
 //      Cloud Lite (track insert): the same reverb in 60 KB (an insert's
 //          limit is 64),
 //          lines up to 170 ms and a 150 ms pre-delay. Same controls, same
@@ -70,8 +71,20 @@ enum { kSize, kDecay, kPre, kBloom, kMod, kSpeed, kTone, kHPF, kWidth, kFreeze, 
 	{ "mix",   "Mix",    0.0f,   1.0f,    0.35f,  mp_unit_percent, mp_curve_linear }, \
 	TG_MOD_PARAMS(8)
 
-static const mp_param_desc k_params_live[kParamCount] = { CLOUD_PARAMS(300.0f) };
 static const mp_param_desc k_params_lite[kParamCount] = { CLOUD_PARAMS(150.0f) };
+
+// Cloud Verb is Live FX only, where only X and Y ever move, so it has just
+// the two, and each moves several of the engine's controls at once:
+//   Space (X): Size 30 to 100% (the far right uses all 680 ms), Decay 1.5 to
+//     40 s, Pre 10 to 60 ms, and Tone a little darker as it grows.
+//   Bloom (Y): Bloom 0 to 100%, Mod 30 to 80% with it, and Mix 30 to 55%,
+//     so the cloud swells into the mix as you push up.
+enum { kSpace, kBloomXY, kLiveCount };
+static const mp_param_desc k_params_live[kLiveCount] =
+{
+	{ "space", "Space", 0.0f, 1.0f, 0.5f, mp_unit_percent, mp_curve_linear },
+	{ "bloom", "Bloom", 0.0f, 1.0f, 0.5f, mp_unit_percent, mp_curve_linear },
+};
 
 // The mod LFO's destinations (Dest 1, 2, ...)
 static const unsigned char k_mod_to[] = { kSize, kDecay, kBloom, kMod, kSpeed, kTone, kWidth, kMix };
@@ -101,8 +114,8 @@ typedef struct
 
 static const cloud_cfg k_cfg_live =
 {
-	8192u, 4096u, { 2048u, 4096u, 4096u }, { 1471u, 2693u, 4091u },
-	8u * 8192u + 4096u + 2048u + 4096u + 4096u				// 79872 shorts: 156 KB
+	8192u, 1024u, { 2048u, 4096u, 4096u }, { 1471u, 2693u, 4091u },
+	8u * 8192u + 1024u + 2048u + 4096u + 4096u				// 76800 shorts: 150 KB
 };
 static const cloud_cfg k_cfg_lite =
 {
@@ -307,11 +320,10 @@ static __attribute__((noinline)) void tick_checked_lite(cloud_state* st, float x
 static __attribute__((noinline)) void tick_fast_lite(cloud_state* st, float x, const core_set* cs) { core_tick(st, x, cs, 0u, &k_cfg_lite); }
 typedef void (*tick_fn)(cloud_state* st, float x, const core_set* cs);
 
-static void cloud_process_p(void* state, const mp_fx_block* blk, const mp_param_desc* params, tick_fn tick_checked, tick_fn tick_fast)
+// p: all the engine's controls (kParamCount), already resolved
+static void cloud_process_p(void* state, const mp_fx_block* blk, const float* p, tick_fn tick_checked, tick_fn tick_fast)
 {
 	cloud_state* st = (cloud_state*)state;
-	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	const float* in_l = blk->in_l;
 	const float* in_r = blk->in_r;
@@ -459,8 +471,31 @@ static void cloud_process_p(void* state, const mp_fx_block* blk, const mp_param_
 		st->shelf[k] = tg_flush(st->shelf[k]);
 }
 
-static void cloud_process_live(void* state, const mp_fx_block* blk) { cloud_process_p(state, blk, k_params_live, tick_checked_live, tick_fast_live); }
-static void cloud_process_lite(void* state, const mp_fx_block* blk) { cloud_process_p(state, blk, k_params_lite, tick_checked_lite, tick_fast_lite); }
+static void cloud_process_live(void* state, const mp_fx_block* blk)
+{
+	// The two pad controls, spread over the engine's
+	float x = tg_clamp(blk->params[kSpace], 0.0f, 1.0f);
+	float y = tg_clamp(blk->params[kBloomXY], 0.0f, 1.0f);
+	float p[kParamCount];
+	for (unsigned i = 0; i < kParamCount; i++)
+		p[i] = k_params_lite[i].def;
+	p[kSize] = 0.3f + 0.7f * x;
+	p[kDecay] = 1.5f * tg_pow2(4.737f * x);			// 1.5 to 40 s
+	p[kPre] = 10.0f + 50.0f * x;
+	p[kTone] = 0.6f - 0.2f * x;
+	p[kBloom] = y;
+	p[kMod] = 0.3f + 0.5f * y;
+	p[kMix] = 0.3f + 0.25f * y;
+	cloud_process_p(state, blk, p, tick_checked_live, tick_fast_live);
+}
+
+static void cloud_process_lite(void* state, const mp_fx_block* blk)
+{
+	cloud_state* st = (cloud_state*)state;
+	float mod_copy[kParamCount];
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params_lite, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	cloud_process_p(state, blk, p, tick_checked_lite, tick_fast_lite);
+}
 
 static unsigned cloud_tail(void* state)
 {
@@ -470,12 +505,12 @@ static unsigned cloud_tail(void* state)
 const mp_fx_desc mp_cloudverb_desc =
 {
 	MP_ABI_VERSION, "com.thoughtgrain.cloudverb", "Cloud Verb", MP_VERSION(1, 2, 0),
-	kParamCount, k_params_live,
-	kDecay, kBloom,
-	sizeof(cloud_state), 79872u * sizeof(short),
+	kLiveCount, k_params_live,
+	kSpace, kBloomXY,
+	sizeof(cloud_state), 76800u * sizeof(short),
 	cloud_init_live, cloud_reset, cloud_process_live, cloud_tail,
 	MP_FX_CONTEXT_LIVE,
-	k_choices, "Thoughtgrain", MP_CATEGORY_REVERB,
+	0, "Thoughtgrain", MP_CATEGORY_REVERB,
 };
 
 const mp_fx_desc mp_cloudlite_desc =
