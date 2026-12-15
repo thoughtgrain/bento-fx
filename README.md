@@ -121,7 +121,7 @@ The drum glitcher. It cuts the audio into steps on the song's grid. At the start
 | Pattern | Free, A–H | A | A–H make the dice repeat every two bars, so a glitch pattern plays the same way each time; each letter is a different pattern. *Free* never repeats |
 | Mix | 0–100% | 100% | Dry/wet |
 | Trigger | Grid, Hits, Touch | Grid | What starts the steps. Grid: the song's grid. Hits: each note on the track starts a fresh step, so stutters catch the drums' attacks (inserts; as a Live FX it stays on Grid). Touch: the pattern starts the moment you press the pad |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Glitch, Chaos, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Glitch, Chaos, Mix |
 
 **New in 1.2:** each stutter repeat crossfades from the last one over 1.5 ms, so ratchets sound like cuts rather than clicks smoothed over.
 
@@ -135,8 +135,8 @@ Every effect except the EQs (Band Stack, Precision EQ, Strip EQ) has an LFO that
 |---|---|---|---|
 | LFO Rate | 0.02–10 Hz | 1 Hz | Speed, when Sync is Off |
 | LFO Sync | Off, 4 bar, 2 bar, 1 bar, 1/2, 1/4, 1/8, 1/16 | Off | One cycle per note value. While the song plays it sits at the same place in the bar every time |
-| LFO Shape | Sine, Tri, Saw, Ramp, Square, S&H | Sine | S&H holds a new random value each cycle. Ring Bank adds Env, an envelope follower. Bloom Field has no Shape (sine only), to stay at 16 controls |
-| LFO Depth | −100 to +100% | 0% | At 100% it swings the control half its range either way (in octaves for frequencies and other exponential controls), stopping at the range's ends. Negative flips it |
+| LFO Wave | Sine, Tri, Saw, Ramp, Square, S&H | Sine | S&H holds a new random value each cycle. Ring Bank adds Env, an envelope follower. Bloom Field has no Wave (sine only), to stay at 16 controls |
+| LFO Amt | −100 to +100% | 0% | At 100% it swings the control half its range either way (in octaves for frequencies and other exponential controls), stopping at the range's ends. Negative flips it |
 | LFO Dest | Off, then the effect's own controls | Off | What it moves. Each effect's list is in its table below |
 
 It works like turning the knob: the effect runs exactly as if you'd moved that control, once a block (every 2.7 ms). Most effects smooth their controls, so it glides; a few (Crease Filter's and Grit Forge's filters) step at that rate, which you may hear on fast, deep sweeps. Controls that would click or warble when moved (pre-delays, Abyss Verb's Decay, Iron Verb's Size, Grain Shift's Window, the Keytrk controls) aren't on the lists. Neither are choice controls; to change those on the pad, use the X/Y assignment instead.
@@ -158,7 +158,7 @@ One reverb from small rooms to vast halls. **Decay** sets both how long it rings
 | Mix | 0–100% | 40% | **Y.** Dry/wet |
 | Mod | 0–100% | 25% | Slowly moves two of the delay lines, which smooths the metallic ring long tails can get |
 | Freeze | Off, On | Off | Holds the tail: no loss, no new input (see the conventions above) |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Gain, HPF, LPF, Mix, Mod |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Gain, HPF, LPF, Mix, Mod |
 
 **New in 1.2:** below 0.5 s of Decay, two early reflections fade in, so the shortest settings sound like a room with walls rather than a short tail.
 
@@ -199,7 +199,7 @@ The pad waits 25 ms after the note starts (so the attack doesn't end up in it), 
 | Texture | −100–100% | 0% | Left: fewer bits, down to 4. Right: gritty drive |
 | Spread | 0–100% | 50% | Pans each grain somewhere random, for width (even from a mono source) |
 | Hold | Off, On | Off | Stops listening: what it has stays, whatever you play |
-| LFO Rate, Sync, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freeze, Glitch, Size, Swell, Sustain, Error, Texture, Spread, Mix. Sine only (no Shape), to stay at 16 controls |
+| LFO Rate, Sync, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freeze, Glitch, Size, Swell, Sustain, Error, Texture, Spread, Mix. Sine only (no Wave), to stay at 16 controls |
 
 It records and plays at 24 kHz, so the pad and the repeats stop at about 11 kHz. Memory is the limit on Size: two pad recordings and two glitch recordings (one plays while the next records) take the whole 64 KB.
 
@@ -218,7 +218,7 @@ A delay and a micro-looper that share one clock. The memory is a line of cells w
 | Speed | Forward, Reverse, Half, Double, Half Rev | Forward | How the loop plays. Half and Double are an octave down and up |
 | Tone | 500 Hz–16 kHz | 6 kHz | Low-pass on the echoes |
 | Mix | 0–100% | 40% | Dry/wet |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Clock, Glide, Time, Fdbk, Length, Tone, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Clock, Glide, Time, Fdbk, Length, Tone, Mix |
 
 ### Comb Tine
 
@@ -241,7 +241,7 @@ A deep comb takes out everything between its teeth, so drums and bass get quiete
 | Mix | 0–100% | 100% | Dry/wet. Any dry signal fills the notches, so less than 100% softens the comb |
 | Keytrk | 0–100% | 0% | Tuning follows the track's notes (inserts) |
 | Low | 20 Hz–1 kHz | 20 Hz | Everything below this stays out of the comb and dry, so a kick keeps its weight while the top rings. At 20 Hz it's off |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Fdbk, LPF, Detune, Depth, Speed, Low, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Fdbk, LPF, Detune, Depth, Speed, Low, Mix |
 
 ### Crease Filter
 
@@ -257,7 +257,7 @@ A wavefolder between a high-pass and a resonant filter, with distortion at the e
 | Reso | 0–100% | 20% | Filter resonance |
 | Type | LP 4, LP 2, BP 2, HP 2, LP Notch, Notch, Two Notch, Off | LP 4 | Filter mode. *LP Notch* is a low-pass with a notch an octave above; *Two Notch* puts notches at Freq and an octave up |
 | Dist | 0–100% | 0% | Distortion after the filter |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Reso, Fold, Dist, HP, In Lvl, Out Lvl |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Reso, Fold, Dist, HP, In Lvl, Out Lvl |
 
 **New in 1.2:** no new controls, but it's 30% lighter: the filter type is chosen once a block, and the folder is skipped at Fold 0. I tried an anti-aliased triangle folder here; it aliased far more than this sine folder's smooth folds, so the sine stays and the sound is unchanged.
 
@@ -277,7 +277,7 @@ The lo-fi box. In order: stutter (Freeze) → overdrive → sample-rate and bit 
 | F.Time | 1/32, 1/16, 1/8, Rand | 1/16 | Stutter slice length. Slices are capped at about 170 ms, so 1/16 shortens below about 89 BPM and 1/8 below about 178 BPM |
 | Curve | Linear, mu-law | Linear | The quantizer. mu-law spends its steps on quiet sounds, like 8-bit samplers and phone lines: quiet tails stay, loud parts grit. It holds each value for at least 2 frames (SRR 2), to keep the CPU down |
 | Dither | 0–100% | 0% | Noise before the quantizer: trades the buzzy edge of low bit depths for hiss |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Bits, SRR, Drive, Ring, Rate, Drop, Freeze, Dither |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Bits, SRR, Drive, Ring, Rate, Drop, Freeze, Dither |
 
 On the pad, **Y** is Bits.
 
@@ -295,7 +295,7 @@ The sound of audio squeezed too hard: a low-bitrate MP3, a video call breaking u
 | Pkt Amt | 0–100% | 15% | **Y.** How often Packets happens |
 | Inverse | Off, On | Off | *On:* plays only what was taken away |
 | Mix | 0–100% | 100% | Dry/wet |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Loss, Speed, Bandwdth, Pkt Amt, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Loss, Speed, Bandwdth, Pkt Amt, Mix |
 
 ### Dusk LP
 
@@ -313,7 +313,7 @@ A resonant 24 dB/octave low-pass with a built-in LFO. **Lag** offsets the right 
 | Drive | 0–100% | 0% | Saturates the input and the resonance itself, so the resonance growls and compresses on loud material instead of just getting louder |
 | Keytrk | 0–100% | 0% | Cutoff follows the track's notes (inserts) |
 | Shape | Sine, Tri, Saw, Ramp, Square, S&H | Sine | The LFO's wave. S&H holds a new random value each cycle |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Reso, Drive, Spread, Depth, Speed, Lag |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Reso, Drive, Spread, Depth, Speed, Lag |
 
 ### Echo Memory
 
@@ -329,7 +329,7 @@ A delay with a memory. Everything you play goes into the last 2.7 seconds of mem
 | Drift | 0–100% | 20% | The Scan point wanders slowly on its own |
 | Tone | 800 Hz–11 kHz | 6 kHz | Low-pass on the echoes |
 | Mix | 0–100% | 40% | Dry/wet |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Time, Scan, Spread, Collect, Drift, Tone, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Time, Scan, Spread, Collect, Drift, Tone, Mix |
 
 ### Freq Drift
 
@@ -346,7 +346,7 @@ A frequency shifter. Unlike a pitch shifter, it moves every frequency by the sam
 | Alt | 0–100% | 0% | **Y.** Blends to the opposite shift (up becomes down). Halfway gives ring-mod-like tones |
 | Mix | 0–100% | 100% | Dry/wet |
 | Fdbk | 0–95% | 0% | Sends the shifted sound back in, so each pass shifts again: the classic spiraling, endlessly climbing or falling sound |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Shift, Fdbk, Spread, Alt, Depth, Speed, Lag, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Shift, Fdbk, Spread, Alt, Depth, Speed, Lag, Mix |
 
 ### Grain Shift
 
@@ -365,7 +365,7 @@ A granular pitch shifter. Two read heads move through a delay line at the new sp
 | Spray | 0–100% | 0% | Starts each grain at a random extra delay, smearing the pitch into a cloud |
 | Scale | Chrom, Major, Minor, Penta | Chrom | Snaps the shift (Tune plus Mod) to the scale's nearest interval, so the Mod LFO steps through notes instead of sliding |
 | Reverse | Off, On | Off | Plays each grain backwards |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Fdbk, Mod, Speed, Spray, HPF, LPF, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Fdbk, Mod, Speed, Spray, HPF, LPF, Mix |
 
 ### Great Hall
 
@@ -382,7 +382,7 @@ A reverb for big spaces: early reflections, pre-delay and long, smooth tails. Th
 | Mix | 0–100% | 40% | **Y.** Dry/wet |
 | Mod | 0–100% | 30% | Slowly moves the two longest delay lines, which breaks up metallic ringing on long tails |
 | Freeze | Off, On | Off | Holds the tail (see the conventions above) |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Size, Damp, LPF, HPF, Early, Mod, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Size, Damp, LPF, HPF, Early, Mod, Mix |
 
 **New in 1.2:** the input's stereo difference now feeds the network too, so a wide source stays wide in the tail. Decay times now match Size properly at every level (see the changelog).
 
@@ -401,7 +401,7 @@ Distortion with character. In order: overdrive → blend toward the full-wave re
 | N.Res | 0–100% | 30% | The noise filter's resonance |
 | Mix | 0–100% | 100% | Dry/wet |
 | Bias | 0–100% | 0% | Pushes the wave off center into the saturator: even harmonics, and at the top a sputtering, gated edge like a dying fuzz |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Drive, Rect, Bias, LPF, HPF, Noise, N.Freq, N.Res, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Drive, Rect, Bias, LPF, HPF, Noise, N.Freq, N.Res, Mix |
 
 **New in 1.2:** the drive's saturator is anti-aliased, so heavy drive on high notes stays clean instead of folding into inharmonic grit (about 10 dB less aliasing at full drive).
 
@@ -424,7 +424,7 @@ Under the hood: the input goes through a pre-delay and two diffusers into a four
 | Mod | 0–100% | 40% | Moves two of the lines slowly, so long tails don't ring |
 | Freeze | Off, On | Off | Holds the tail (no new input, no damping, no shimmer) while it's engaged |
 | Mix | 0–100% | 35% | Dry and wet |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Decay, Shimmer, Rise, Tone, Low Cut, Mod, Size, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Decay, Shimmer, Rise, Tone, Low Cut, Mod, Size, Mix |
 
 The network runs at 12 kHz like the other reverbs here, so the plain tail stops at about 5 kHz. The shimmer runs at 24 kHz and also goes straight to the output, so the halo keeps its sparkle up to about 10 kHz. As a Live FX it rings out after you let go, with the decay capped at 3 s.
 
@@ -443,7 +443,7 @@ A warm, saturated tempo-synced delay. The saturator sits in the feedback loop wi
 | Mix | 0–100% | 40% | Dry/wet |
 | Warm | 0–100% | 25% | Bends one side of the wave more than the other in the loop: even harmonics, like a driven tube stage, building with each repeat |
 | Duck | 0–100% | 0% | Dips the echoes while you play (by up to 18 dB) and brings them up in the gaps |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Fdbk, LPF, HPF, Width, Warm, Duck, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Fdbk, LPF, HPF, Width, Warm, Duck, Mix |
 
 ### Iron Verb
 
@@ -462,7 +462,7 @@ A bright, dense character reverb in the spirit of early digital plates, with wid
 | Air | 0–100% | 30% | Puts back the top the reverb's lower internal rate leaves out: lifts the tail's band above 3 kHz and adds harmonics up past 12 kHz |
 | Mod | 0–100% | 30% | Slowly moves the allpasses where each branch starts, which keeps long tails from ringing |
 | Freeze | Off, On | Off | Holds the tank (see the conventions above) |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Fdbk, Bright, Air, Low Cut, Width, Diffuse, Mod, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Fdbk, Bright, Air, Low Cut, Width, Diffuse, Mod, Mix |
 
 ### Morph Filter
 
@@ -481,7 +481,7 @@ A resonant filter that morphs smoothly from low-pass through band-pass to high-p
 | Source | Notes, Input | Notes | What drives the envelope. Notes: the ADSR. Input: the input's own level, followed with Attack and Release, for an auto-wah or a filter that opens on every hit (works as a Live FX too) |
 | Keytrk | 0–100% | 0% | Cutoff follows the track's notes (inserts) |
 | Drive | 0–100% | 0% | Saturates the input and the resonance, as in Dusk LP |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Reso, Type, Env, Drive, Attack, Decay, Sustain, Release |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Reso, Type, Env, Drive, Attack, Decay, Sustain, Release |
 
 ### Needle Drop
 
@@ -498,7 +498,7 @@ A record player in a box. The input goes through a short delay whose length wand
 | Width | 0–100% | 80% | Stereo width above 150 Hz |
 | Speed | 33, 45, 78 | 33 | The turntable speed: sets the wow rate (0.56, 0.75 or 1.3 Hz). 78 is also narrower and noisier, like shellac |
 | Mix | 0–100% | 100% | Dry/wet. The surface noise is part of the wet side |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Wear, Crackle, Density, Hiss, Rumble, Wow, Width, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Wear, Crackle, Density, Hiss, Rumble, Wow, Width, Mix |
 
 While any of the surface controls is up it never sleeps, since a record keeps hissing between songs. Turn Crackle, Hiss and Rumble to zero if you want it silent with nothing playing.
 
@@ -551,7 +551,7 @@ A stereo tempo-synced delay that evolves: drive on the way in, ping-pong width, 
 | Age | 0–100% | 0% | Wears the loop: each pass is cut to fewer bits (16 down to 5) and held for up to 6 ticks, so later repeats crumble more than early ones |
 | Duck | 0–100% | 0% | Dips the echoes while you play and brings them up in the gaps |
 | Freeze | Off, On | Off | Loops what's there with no loss and no new input (the wow stops while frozen) |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Fdbk, Filter, Drive, Mod, Skew, Width, Age, Duck, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Fdbk, Filter, Drive, Mod, Skew, Width, Age, Duck, Mix |
 
 ### Phase Blend
 
@@ -569,7 +569,7 @@ A phaser that blends between four and six stages, with an LFO that morphs from a
 | Mix | 0–100% | 50% | 50% is the classic phaser sound (equal dry and phased) |
 | Sync | Off, 4 bar … 1/16 | Off | Locks the LFO to the song (see the conventions above). Off uses Speed |
 | FB From | Out, 4th | Out | Feedback from the output (as before) or from after the fourth stage, which keeps the resonance on the two lower notches when Stages blends in six |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Fdbk, Depth, Speed, Stages, Lag, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Fdbk, Depth, Speed, Stages, Lag, Mix |
 
 ### Precision EQ
 
@@ -606,7 +606,7 @@ A transient shaper: turn each hit's attack up or down, and the body after it, wi
 | A.Time | ¼–4× | 1× | Stretches or shortens the attack stage relative to what Sense sets: long makes the whole front of a snare jump out, short just the click |
 | S.Time | ¼–4× | 1× | The same for the sustain stage |
 | Clip | 0–100% | 0% | Drives the output (up to 12 dB) into a soft clipper just under full scale: a little keeps boosted attacks from spiking, a lot is the dense, loud front of a clipped drum bus |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Attack, Sustain, Sense, Gate, A.Time, S.Time, Clip, Output, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Attack, Sustain, Sense, Gate, A.Time, S.Time, Clip, Output, Mix |
 
 *Tip:* snappier drums: Attack +8, Sustain −6. Roomier drums: Attack −6, Sustain +8.
 
@@ -621,7 +621,7 @@ A resonant filterbank: seven bandpass filters side by side, each with its own le
 | Contour | Manual, Low, Band, High, Notch | Manual | A shape over the levels. Manual is just the levels. Low and High pass everything below or above Sweep, Band is a peak about two bands wide, and Notch is a dip |
 | Sweep | 0–100% | 50% | **Y.** Moves the Contour along the bank, like a cutoff. In Manual it slides the shape you set up or down by up to three bands (50% leaves it). The bands don't move, the levels do, so it sweeps in audible steps, like hardware filterbanks |
 | Mix | 0–100% | 100% | Dry/wet |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Shape has one more choice here, **Env**: an envelope follower on the input. Loud moves the Dest up (down with negative Depth), by the whole range at 100%. It rises in a few milliseconds, and Rate sets how fast it falls (1 Hz is about a second). Dest can be: Sweep, Reso, Mix, or any of the seven bands |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Wave has one more choice here, **Env**: an envelope follower on the input. Loud moves the Dest up (down with negative Amt), by the whole range at 100%. It rises in a few milliseconds, and Rate sets how fast it falls (1 Hz is about a second). Dest can be: Sweep, Reso, Mix, or any of the seven bands |
 
 The bands run at 24 kHz, after a small half-band filter so nothing above 12 kHz folds down into the 6k band.
 
@@ -638,7 +638,7 @@ A barber-pole flanger: the sweep keeps rising (or falling) and never turns aroun
 | LPF | 500 Hz–20 kHz | 8 kHz | Low-pass in the feedback |
 | Sync | Off, 4 bar … 1/16 | Off | One sweep per note value, locked to the song; Speed's sign still picks up or down, and Speed 0 still holds |
 | Thru-0 | Off, On | Off | Through-zero flanging: the dry is delayed to the middle of the sweep and the taps pass through it, inverted, so the comb collapses into the deep null of two tape machines flanged by hand |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Tune, Fdbk, Depth, Speed, LPF |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Tune, Fdbk, Depth, Speed, LPF |
 
 ### Squeeze
 
@@ -656,7 +656,7 @@ A stereo-linked compressor. The detector listens to a high-passed copy of the in
 | Knee | 0–12 dB | 6 dB | How gradually compression starts. 0 is a hard knee; 6 dB is the old fixed knee |
 | Auto | Off, On | On | Adds back about the gain the compressor takes, so the level holds as you push Thresh down |
 | Glue | 0–100% | 0% | Program-dependent release, as bus compressors have: quick peaks recover at Release, held reduction recovers up to four times slower, so a mix holds together instead of pumping |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Thresh, Makeup, Attack, Release, Knee, Glue, SC HPF, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Thresh, Makeup, Attack, Release, Knee, Glue, SC HPF, Mix |
 
 ### Step Echo
 
@@ -672,7 +672,7 @@ A delay whose clock steps through up to three intervals, so the repeats come bac
 | Glide | 0–100% | 10% | Slides the clock between steps. 0 jumps; 100% takes the whole step |
 | Tone | 800 Hz–12 kHz | 5 kHz | Low-pass in the loop |
 | Mix | 0–100% | 30% | Dry/wet |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Fdbk, Int A, Int B, Int C, Glide, Tone, Mix, Steps |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Fdbk, Int A, Int B, Int C, Glide, Tone, Mix, Steps |
 
 ### Step Gate
 
@@ -690,7 +690,7 @@ A 16-step rhythmic gate (the classic trance gate). Pattern picks the 16 step lev
 | Swing | 50–75% | 50% | Lengthens the even steps and shortens the odd ones, still locked to the bar |
 | Pattern | Classic, Trance, Pulse, Offbeat, Gallop, Dotted, Build, 16ths, 8ths, Stutter, Tresillo, Clave, Accent, Fade, Half, Broken | Classic | The 16 step levels. Classic is a syncopated pattern with softer ghost steps. Pulse is quarter notes, Half is half notes, Offbeat is the 8ths between beats. Tresillo (3-3-2) and Clave (son 3-2) are the Latin figures. Accent plays every 16th with the beats loud. Fade falls away over the bar, and Build rises into the next one |
 | Shape | Square, Down, Up, Tri | Square | Each pulse's outline inside Length. Down decays like a sidechain pump; Up swells |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Depth, Length, Attack, Release, Random, Swing |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Depth, Length, Attack, Release, Random, Swing |
 
 ### Strip EQ
 
@@ -733,7 +733,7 @@ Dynamics sets the slope above Sens. 0 does nothing, 50% is a limiter (infinite r
 | Gate | 0–100% | 0% | Closes between notes: the threshold goes from −80 dB (0%) to −30 dB (100%) |
 | Output | −12–12 dB | 0 dB | Level after everything |
 | Mix | 0–100% | 100% | Parallel compression |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Dynamics, Sens, Physics, Swell, Dyn EQ, EQ Freq, Gate, Output, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Dynamics, Sens, Physics, Swell, Dyn EQ, EQ Freq, Gate, Output, Mix |
 
 ### Tape Wow
 
@@ -750,7 +750,7 @@ An old tape machine: pitch wobble, a narrowed frequency band, and hiss. The wobb
 | Stereo | 0–100% | 30% | How differently the two channels wobble |
 | Mix | 0–100% | 100% | Dry/wet |
 | Age | 0–100% | 0% | Wears the tape: soft saturation, a slow gain riding (up to 4 dB), and now and then a dropout of 30 to 150 ms (about every 2 s at full) |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Depth, Speed, Base, Width, Noise, Age, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Depth, Speed, Base, Width, Noise, Age, Mix |
 
 ### Twin Drive
 
@@ -766,7 +766,7 @@ Two different drives in one box. A is a smooth overdrive; B is a fuzz with its l
 | Blend | 0–100% | 70% | Series: how much of the second drive you hear (0% is the first alone). Parallel: A against B. Ring: the plain sum against the product |
 | Level | −12 to +12 dB | 0 dB | Output trim |
 | Mix | 0–100% | 100% | Dry/wet |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: A Drive, A Tone, B Fuzz, B Tone, Blend, Level, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: A Drive, A Tone, B Fuzz, B Tone, Blend, Level, Mix |
 
 ### Vista Chorus
 
@@ -781,7 +781,7 @@ A wide stereo chorus for anything from subtle movement to a huge stereo image. T
 | Mix | 0–100% | 50% | Dry/wet |
 | Age | 0–100% | 0% | Darkens the wet side (10 kHz down to 2.5 kHz) and adds a little hiss, like a tired bucket-brigade chip |
 | Shape | Sine, Tri | Sine | The LFO's wave. The triangle's even sweep is the classic ensemble sound |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Depth, Speed, Width, HPF, Age, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Depth, Speed, Width, HPF, Age, Mix |
 
 **New in 1.2:** the delay line and its taps run at 24 kHz, the way bucket-brigade choruses did, which halves the work and softens the wet top a little.
 
@@ -804,7 +804,7 @@ The sound runs through a short delay line whose length moves, which bends the pi
 | Width | 0–100% | 30% | Lets the right channel wobble on its own |
 | Stop | Off, Quick, Normal, Slow | Off | The motor stops and the pitch falls to nothing, in 0.2 s (Quick), 0.5 s (Normal) or 1.2 s (Slow). Off again, it spins back up just as fast and slides back into time. The dry sound cuts out while it's stopped, so it works at any Mix |
 | Mix | 0–100% | 100% | Dry and wet (Hiss is in the wet) |
-| LFO Rate, Sync, Shape, Depth, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Wow, Flutter, Saturate, Failure, Gens, Hiss, Tone, Width, Mix |
+| LFO Rate, Sync, Wave, Amt, Dest | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Wow, Flutter, Saturate, Failure, Gens, Hiss, Tone, Width, Mix |
 
 The tape runs at 24 kHz (stored and processed), so even Reel stops at about 11 kHz. With Hiss up it never sleeps, the same as Tape Wow.
 
@@ -1045,7 +1045,7 @@ audio/
 - **Five more new effects:** **Twin Drive** (an overdrive and a fuzz, chained either way, side by side or ring-multiplied), **Step Echo** (a delay whose clock steps through intervals, so echoes become melodies), **Clock Shift** (a delay and micro-looper on one clock you slow down and speed up), **Data Rot** (a codec breaking up: sparkly dropouts and lost packets) and **Echo Memory** (a delay that pulls fragments from the last 2.7 s, scattered, reversed or shifted). All five start somewhere you can hear.
 - **16 controls at most per plugin**, ready for the next SDK (which drops the limit from 32 to 16). Seven plugins were over:
   - **Step Gate** (31 → 15): the 16 Step knobs are gone. Pattern now holds 16 patterns, and the first, Classic, is the old Step knobs' default pattern, so a new Step Gate sounds as it did.
-  - **Bloom Field:** its LFO loses Shape (sine only).
+  - **Bloom Field:** its LFO loses Wave (sine only).
   - **Comb Tine:** Bits is gone (always 16-bit), and so is the Bits LFO destination.
   - **Halo Rise:** Width is gone (always full width), and so is the Width LFO destination.
   - **Morph Filter:** Poles is gone (always 12 dB/octave).
@@ -1056,6 +1056,7 @@ audio/
 - **Band Stack moves to EQ** in the FX browser (it was under Filter), next to the other two EQs.
 - **New effect: Over Top**, a Live FX-only "over the top" three-band upward and downward compressor modeled on Vital's open-source multiband compressor. X (Depth) blends in and then drives into it; Y (Shape) morphs from a slow, pumping downward squash, through the classic setting, to a fast, bright, fizzy lift.
 - **New effect: Ring Bank**, a resonant filterbank. Seven ringing bandpass bands (60 Hz to 6 kHz) with their own levels, Reso on X (it sings near the top), and a Low, Band, High or Notch contour that Sweep (Y) moves along the bank. Its LFO has an extra Env shape, an envelope follower.
+- **Shorter LFO labels**, so every label fits in 8 characters: LFO Shape is now **LFO Wave** and LFO Depth is now **LFO Amt**. Only the names on screen changed, so saved settings carry over.
 - Usage guide: [`GUIDE.md`](GUIDE.md) goes through every control of every effect, with how I use it and why.
 - **Reverbs:** Freeze and Mod on all three; Great Hall feeds the stereo difference into its tail; Abyss Verb adds early reflections under 0.5 s; Iron Verb gets Air. Their cores run at 12 kHz.
 - **Delays and glitch:** Kit Glitch's Trigger (Grid, Hits, Touch) and crossfaded repeats; Petal Echo's Age, Duck and Freeze; Hot Echo's Warm and Duck; Crumble's continuous Bits, mu-law Curve and Dither.

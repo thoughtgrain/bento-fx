@@ -64,7 +64,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "tex",    "Texture", -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "spread", "Spread",  0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
 	{ "hold",   "Hold",    0.0f,   1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
-	TG_MOD_PARAMS_SINE(9),			// No LFO Shape (sine only): the 16-control limit
+	TG_MOD_PARAMS_SINE(9),			// No LFO Wave (sine only): the 16-control limit
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...)
