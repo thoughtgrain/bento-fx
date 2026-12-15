@@ -18,7 +18,7 @@ A few things hold for all of them, so I'll say them once:
 - Glitch and lo-fi: [Kit Glitch](#kit-glitch) · [Crumble](#crumble) · [Bloom Field](#bloom-field) · [Data Rot](#data-rot)
 - Reverbs: [Abyss Verb](#abyss-verb) · [Great Hall](#great-hall) · [Iron Verb](#iron-verb) · [Halo Rise](#halo-rise)
 - Delays: [Hot Echo](#hot-echo) · [Petal Echo](#petal-echo) · [Step Echo](#step-echo) · [Clock Shift](#clock-shift) · [Echo Memory](#echo-memory)
-- Filters: [Band Stack](#band-stack) · [Comb Tine](#comb-tine) · [Crease Filter](#crease-filter) · [Dusk LP](#dusk-lp) · [Morph Filter](#morph-filter)
+- Filters: [Band Stack](#band-stack) · [Comb Tine](#comb-tine) · [Crease Filter](#crease-filter) · [Dusk LP](#dusk-lp) · [Morph Filter](#morph-filter) · [Ring Bank](#ring-bank)
 - Pitch and modulation: [Freq Drift](#freq-drift) · [Grain Shift](#grain-shift) · [Phase Blend](#phase-blend) · [Spiral Flange](#spiral-flange) · [Vista Chorus](#vista-chorus)
 - Tape and vinyl: [Tape Wow](#tape-wow) · [Worn Copy](#worn-copy) · [Needle Drop](#needle-drop)
 - Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Twin Drive](#twin-drive) · [Over Top](#over-top) · [Step Gate](#step-gate)
@@ -376,6 +376,25 @@ Every effect except the three EQs ends with the same five controls. They run one
 - **Keytrk** — The cutoff follows the notes (inserts).
 - **Drive** — Saturates the input and resonance.
 - **LFO** — Type on a slow sine morphs the filter's character over a bar.
+
+---
+
+## Ring Bank
+
+**What I reach for it for:** turning anything into something tuned and ringing. Drums become metallic and vocal, pads turn into chords of whistles, and at the top of Reso it sings by itself, so I can play it like an instrument with the X/Y pad.
+
+**Start here:** the default rings all seven bands at middle resonance: an obvious, vocal color that keeps the level close to the dry. Push Reso (X) up past 80% and hit a drum: the bank keeps singing after the hit. Then set Contour to Band and drag Sweep (Y) around.
+
+- **The seven band knobs** — Each band's level, labeled by its center. 50% is 0 dB, so you can boost (up to +12 dB at 100%) or cut. I pull out 60 and 130 on drums to stop the low end booming, and push 600 and 1.3k for a talking, vowel-like ring. A boosted band also rings louder and sings sooner, because it gives the feedback more to work with.
+- **Reso (X)** — Two things at once. On the bottom half, it narrows the bands (Q from 1 to 32), so they ring longer and sound more tuned. On the top half it also feeds the output back into the input through a soft clip. Around 80% the loop passes the point of no return and the loudest band keeps going on its own: that's the singing. The clip holds it at a steady level, so it never runs away. As a Live FX, when you let go, it pulls back just below that point so the ring dies away instead of droning forever.
+- **Contour** — A shape laid over the band levels. Manual is just your levels. Low and High pass everything below or above the Sweep point (about a band and a half of slope). Band is a peak about two bands wide, the classic resonant bandpass. Notch is a dip. With the levels at 50%, Contour plus Sweep turns the bank into a multimode filter.
+- **Sweep (Y)** — Moves the Contour along the bank, like a cutoff knob. The bands themselves never move; only their levels do, so a sweep steps from band to band. That's how hardware filterbanks sound, and it's what makes a sweep sound like a melody at high Reso. In Manual, Sweep slides the shape you set up or down by up to three bands (50% leaves it as set), so you can draw a shape and then play it.
+- **Mix** — 100% by default: the bank is the effect. Lower it to keep the dry's attack under the ringing.
+- **LFO** — The usual shapes, plus **Env**: an envelope follower on the input. With Env on Sweep and Contour on Band, it's an auto-wah: loud hits open it up, and Rate sets how fast it falls back (2–4 Hz is snappy). Negative Depth closes it on hits instead. Env on Reso makes loud parts ring more. An S&H on Sweep at high Reso plays random tuned notes every cycle.
+
+**How it works.** Each band is a two-pole bandpass that keeps its peak at 0 dB, so turning up Reso makes it narrower, not louder. A narrower band passes less sound, so a makeup grows with Reso (the square root of Q) up to halfway, where the feedback starts adding level of its own. The bank runs at half the sample rate, which is how seven stereo bands fit under 30% of the CPU.
+
+**The one limit.** The feedback comes back one sample (1/24000 s) late. That's nothing at 60 Hz, but at 6 kHz it's a quarter of a cycle, which pulls the loop off the band's center. So the 6k band rings with Reso but never sings on its own.
 
 ---
 
