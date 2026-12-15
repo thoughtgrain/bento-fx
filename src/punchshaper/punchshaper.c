@@ -29,29 +29,29 @@
 
 #define kLook	64u			// Look-ahead frames (a power of two)
 
-enum { kAttack, kSustain, kSense, kGate, kBand, kOutput, kMix, kATime, kSTime, kClip, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kAttack, kSustain, kATime, kSTime, kSense, kGate, kBand, kClip, kOutput, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "atk",   "Attack",  -24.0f, 24.0f, 6.0f,   mp_unit_db,      mp_curve_linear },
 	{ "sus",   "Sustain", -24.0f, 24.0f, 0.0f,   mp_unit_db,      mp_curve_linear },
+	{ "atime", "A.Time",  0.25f,  4.0f,  1.0f,   mp_unit_none,    mp_curve_exp },	// Times what Sense sets
+	{ "stime", "S.Time",  0.25f,  4.0f,  1.0f,   mp_unit_none,    mp_curve_exp },
 	{ "sens",  "Sense",   0.0f,   1.0f,  0.5f,   mp_unit_percent, mp_curve_linear },
 	{ "gate",  "Gate",    -80.0f, 0.0f,  -60.0f, mp_unit_db,      mp_curve_linear },
 	{ "band",  "Band",    0.0f,   3.0f,  0.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "clip",  "Clip",    0.0f,   1.0f,  0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "out",   "Output",  -24.0f, 12.0f, 0.0f,   mp_unit_db,      mp_curve_linear },
 	{ "mix",   "Mix",     0.0f,   1.0f,  1.0f,   mp_unit_percent, mp_curve_linear },
-	{ "atime", "A.Time",  0.25f,  4.0f,  1.0f,   mp_unit_none,    mp_curve_exp },	// Times what Sense sets
-	{ "stime", "S.Time",  0.25f,  4.0f,  1.0f,   mp_unit_none,    mp_curve_exp },
-	{ "clip",  "Clip",    0.0f,   1.0f,  0.0f,   mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(9),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Attack, Sustain, Sense, Gate, A.Time, S.Time, Clip, Output, Mix
-static const unsigned char k_mod_to[] = { 0, 1, 2, 3, 7, 8, 9, 5, 6 };
+static const unsigned char k_mod_to[] = { kAttack, kSustain, kSense, kGate, kATime, kSTime, kClip, kOutput, kMix };
 static const char* const k_mod_names[] = { "Off", "Attack", "Sustain", "Sense", "Gate", "A.Time", "S.Time", "Clip", "Output", "Mix" };
 
 static const char* const k_band_names[] = { "Full", "Low", "Mid", "High" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_band_names, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_band_names, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -101,7 +101,7 @@ static void punchshaper_process(void* state, const mp_fx_block* blk)
 {
 	punchshaper_state* st = (punchshaper_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	unsigned band = tg_choice(p[kBand]);

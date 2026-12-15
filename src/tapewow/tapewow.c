@@ -23,24 +23,24 @@
 
 #define kLineFrames	2048u		// 42 ms
 
-enum { kSpeed, kDepth, kBase, kWidth, kNoise, kNoiseHPF, kStereo, kMix, kAge, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kDepth, kSpeed, kBase, kWidth, kAge, kStereo, kNoise, kNoiseHPF, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "speed",  "Speed",  0.0f,  10.0f,   1.2f,   mp_unit_hz,      mp_curve_linear },	// 0 = random
 	{ "depth",  "Depth",  0.0f,  1.0f,    0.35f,  mp_unit_percent, mp_curve_linear },
+	{ "speed",  "Speed",  0.0f,  10.0f,   1.2f,   mp_unit_hz,      mp_curve_linear },	// 0 = random
 	{ "base",   "Base",   20.0f, 1000.0f, 60.0f,  mp_unit_hz,      mp_curve_exp },
 	{ "width",  "Width",  0.5f,  9.0f,    7.5f,   mp_unit_none,    mp_curve_linear },	// Octaves above Base
+	{ "age",    "Age",    0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
+	{ "stereo", "Stereo", 0.0f,  1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "noise",  "Noise",  0.0f,  1.0f,    0.15f,  mp_unit_percent, mp_curve_linear },
 	{ "nhpf",   "N.HPF",  50.0f, 8000.0f, 2000.0f, mp_unit_hz,     mp_curve_exp },
-	{ "stereo", "Stereo", 0.0f,  1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "mix",    "Mix",    0.0f,  1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
-	{ "age",    "Age",    0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(7),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Depth, Speed, Base, Width, Noise, Age, Mix
-static const unsigned char k_mod_to[] = { 1, 0, 2, 3, 4, 8, 7 };
+static const unsigned char k_mod_to[] = { kDepth, kSpeed, kBase, kWidth, kNoise, kAge, kMix };
 static const char* const k_mod_names[] = { "Off", "Depth", "Speed", "Base", "Width", "Noise", "Age", "Mix" };
 static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
@@ -99,7 +99,7 @@ static void tapewow_process(void* state, const mp_fx_block* blk)
 {
 	tapewow_state* st = (tapewow_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	float ms = 0.001f * st->sample_rate;
 

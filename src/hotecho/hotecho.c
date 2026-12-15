@@ -23,28 +23,28 @@
 #define kHalfFrames		16384u
 #define kMaxDelay		(2.0f * (float)kHalfFrames - 64.0f)
 
-enum { kTime, kPingPong, kWidth, kFeedback, kHPF, kLPF, kMix, kWarm, kDuck, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kFeedback, kTime, kPingPong, kWidth, kWarm, kDuck, kHPF, kLPF, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
+	{ "fdbk",  "Fdbk",  0.0f,   1.2f,     0.5f,    mp_unit_percent, mp_curve_linear },
 	{ "time",  "Time",  0.0f,   12.0f,    6.0f,    mp_unit_choice,  mp_curve_linear },	// 1/8
 	{ "pp",    "Ping",  0.0f,   1.0f,     1.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "width", "Width", -1.0f,  1.0f,     0.7f,    mp_unit_percent, mp_curve_linear },
-	{ "fdbk",  "Fdbk",  0.0f,   1.2f,     0.5f,    mp_unit_percent, mp_curve_linear },
+	{ "warm",  "Warm",  0.0f,   1.0f,     0.25f,   mp_unit_percent, mp_curve_linear },
+	{ "duck",  "Duck",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "hpf",   "HPF",   20.0f,  2000.0f,  120.0f,  mp_unit_hz,      mp_curve_exp },
 	{ "lpf",   "LPF",   500.0f, 20000.0f, 6000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "mix",   "Mix",   0.0f,   1.0f,     0.4f,   mp_unit_percent, mp_curve_linear },
-	{ "warm",  "Warm",  0.0f,   1.0f,     0.25f,   mp_unit_percent, mp_curve_linear },
-	{ "duck",  "Duck",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(7),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Fdbk, LPF, HPF, Width, Warm, Duck, Mix
-static const unsigned char k_mod_to[] = { 3, 5, 4, 2, 7, 8, 6 };
+static const unsigned char k_mod_to[] = { kFeedback, kLPF, kHPF, kWidth, kWarm, kDuck, kMix };
 static const char* const k_mod_names[] = { "Off", "Fdbk", "LPF", "HPF", "Width", "Warm", "Duck", "Mix" };
 
 static const char* const k_onoff[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { k_tg_div_names, k_onoff, 0, 0, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, k_tg_div_names, k_onoff, 0, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -103,7 +103,7 @@ static void hotecho_process(void* state, const mp_fx_block* blk)
 {
 	hotecho_state* st = (hotecho_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	unsigned div = tg_choice(p[kTime]);

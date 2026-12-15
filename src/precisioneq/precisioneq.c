@@ -15,17 +15,11 @@
 
 #define kBands	4
 
-enum
-{
-	kType1, kFreq1, kGain1, kQ1,
-	kFreq2, kGain2, kQ2,
-	kFreq3, kGain3, kQ3,
-	kType4, kFreq4, kGain4, kQ4,
-	kOutput, kPreset, kParamCount
-};
+enum { kPreset, kType1, kFreq1, kGain1, kQ1, kFreq2, kGain2, kQ2, kFreq3, kGain3, kQ3, kType4, kFreq4, kGain4, kQ4, kOutput, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
+	{ "preset", "Preset", 0.0f,   8.0f,     2.0f,     mp_unit_choice, mp_curve_linear },
 	{ "type1", "1 Type", 0.0f,    2.0f,     0.0f,     mp_unit_choice, mp_curve_linear },
 	{ "freq1", "1 Freq", 20.0f,   20000.0f, 80.0f,    mp_unit_hz,     mp_curve_exp },
 	{ "gain1", "1 Gain", -18.0f,  18.0f,    0.0f,     mp_unit_db,     mp_curve_linear },
@@ -41,7 +35,6 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "gain4", "4 Gain", -18.0f,  18.0f,    0.0f,     mp_unit_db,     mp_curve_linear },
 	{ "q4",    "4 Q",    0.2f,    16.0f,    0.7f,     mp_unit_none,   mp_curve_exp },
 	{ "out",   "Output", -18.0f,  12.0f,    0.0f,     mp_unit_db,     mp_curve_linear },
-	{ "preset", "Preset", 0.0f,   8.0f,     2.0f,     mp_unit_choice, mp_curve_linear },
 };
 
 // Presets: a curve laid on top of the knobs (the bento owns the knobs, so a
@@ -76,14 +69,12 @@ static void apply_preset(float* eff)
 
 // How each param glides: 0 not at all (the types, and Output, which ramps
 // on its own), 1 linearly (gains), 2 on an octave scale (frequencies, Q)
-static const unsigned char k_glide[kParamCount] = { 0, 2, 1, 2,  2, 1, 2,  2, 1, 2,  0, 2, 1, 2,  0,  0 };
+static const unsigned char k_glide[kParamCount] = { 0, 0, 2, 1, 2, 2, 1, 2, 2, 1, 2, 0, 2, 1, 2, 0 };
 
 static const char* const k_low_types[] = { "Bell", "Low Shelf", "High-pass" };
 static const char* const k_high_types[] = { "Bell", "High Shelf", "Low-pass" };
 static const char* const* const k_choices[kParamCount] =
-{
-	k_low_types, 0, 0, 0,  0, 0, 0,  0, 0, 0,  k_high_types, 0, 0, 0,  0,  k_preset_names
-};
+{ k_preset_names, k_low_types, 0, 0, 0, 0, 0, 0, 0, 0, 0, k_high_types, 0, 0, 0, 0 };
 
 typedef struct
 {

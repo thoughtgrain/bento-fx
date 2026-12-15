@@ -25,31 +25,31 @@
 #define kMaxSlice		8100u			// 169 ms: a slice and one repeat must fit in the ring
 #define kFade			72u				// 1.5 ms
 
-enum { kBits, kDrive, kSRR, kDrop, kRate, kRing, kFreeze, kFTime, kCurve, kDither, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kSRR, kBits, kDrive, kCurve, kDither, kRate, kRing, kDrop, kFreeze, kFTime, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
+	{ "srr",  "SRR",    1.0f,   64.0f,   4.0f,   mp_unit_none,    mp_curve_exp },	// Hold each sample this many frames
 	{ "br",   "Bits",   1.0f,   16.0f,   6.0f,  mp_unit_none,    mp_curve_linear },
 	{ "over", "Drive",  0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "srr",  "SRR",    1.0f,   64.0f,   4.0f,   mp_unit_none,    mp_curve_exp },	// Hold each sample this many frames
-	{ "drop", "Drop",   0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "rate", "Rate",   1.0f,   5000.0f, 220.0f, mp_unit_hz,      mp_curve_exp },
-	{ "dep",  "Ring",   0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "frez", "Freeze", 0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "ftim", "F.Time", 0.0f,   3.0f,    1.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "curve", "Curve", 0.0f,   1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "dith", "Dither", 0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
+	{ "rate", "Rate",   1.0f,   5000.0f, 220.0f, mp_unit_hz,      mp_curve_exp },
+	{ "dep",  "Ring",   0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
+	{ "drop", "Drop",   0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
+	{ "frez", "Freeze", 0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
+	{ "ftim", "F.Time", 0.0f,   3.0f,    1.0f,   mp_unit_choice,  mp_curve_linear },
 	TG_MOD_PARAMS(8),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Bits, SRR, Drive, Ring, Rate, Drop, Freeze, Dither
-static const unsigned char k_mod_to[] = { 0, 2, 1, 5, 4, 3, 6, 9 };
+static const unsigned char k_mod_to[] = { kBits, kSRR, kDrive, kRing, kRate, kDrop, kFreeze, kDither };
 static const char* const k_mod_names[] = { "Off", "Bits", "SRR", "Drive", "Ring", "Rate", "Drop", "Freeze", "Dither" };
 
 static const char* const k_ftime_names[] = { "1/32", "1/16", "1/8", "Rand" };
 static const float k_ftime_steps[] = { 0.5f, 1.0f, 2.0f };
 static const char* const k_curve_names[] = { "Linear", "mu-law" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, k_ftime_names, k_curve_names, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, k_curve_names, 0, 0, 0, 0, 0, k_ftime_names, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -162,7 +162,7 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 {
 	crumble_state* st = (crumble_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	float step = tg_step_frames(blk->transport, st->sample_rate);
 	float grid = 0.5f * step;									// A 32nd

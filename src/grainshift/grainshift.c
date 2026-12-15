@@ -30,31 +30,31 @@
 #define MAC_L	TG_MAC_L
 #define MAC_R	TG_MAC_R
 
-enum { kTune, kWindow, kFeedback, kModDepth, kHPF, kLPF, kModSpeed, kMix, kSpray, kScale, kReverse, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kTune, kFeedback, kWindow, kSpray, kScale, kModDepth, kModSpeed, kHPF, kLPF, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kReverse, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "tune",  "Tune",  -24.0f, 24.0f,    7.0f,     mp_unit_int,     mp_curve_linear },	// Semitones
-	{ "win",   "Window", 10.0f, 200.0f,   60.0f,    mp_unit_ms,      mp_curve_exp },
 	{ "fdbk",  "Fdbk",  0.0f,   0.95f,    0.0f,     mp_unit_percent, mp_curve_linear },
-	{ "dep",   "Mod",   0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },	// Up to +-1 semitone
-	{ "hpf",   "HPF",   20.0f,  4000.0f,  20.0f,    mp_unit_hz,      mp_curve_exp },
-	{ "lpf",   "LPF",   200.0f, 20000.0f, 20000.0f, mp_unit_hz,      mp_curve_exp },
-	{ "spd",   "Speed", 0.05f,  10.0f,    0.5f,     mp_unit_hz,      mp_curve_exp },
-	{ "mix",   "Mix",   0.0f,   1.0f,     0.5f,     mp_unit_percent, mp_curve_linear },
+	{ "win",   "Window", 10.0f, 200.0f,   60.0f,    mp_unit_ms,      mp_curve_exp },
 	{ "spray", "Spray", 0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 	{ "scale", "Scale", 0.0f,   3.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
-	{ "rev",   "Reverse", 0.0f, 1.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
+	{ "dep",   "Mod",   0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },	// Up to +-1 semitone
+	{ "spd",   "Speed", 0.05f,  10.0f,    0.5f,     mp_unit_hz,      mp_curve_exp },
+	{ "hpf",   "HPF",   20.0f,  4000.0f,  20.0f,    mp_unit_hz,      mp_curve_exp },
+	{ "lpf",   "LPF",   200.0f, 20000.0f, 20000.0f, mp_unit_hz,      mp_curve_exp },
+	{ "mix",   "Mix",   0.0f,   1.0f,     0.5f,     mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(7),
+	{ "rev",   "Reverse", 0.0f, 1.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Fdbk, Mod, Speed, Spray, HPF, LPF, Mix
-static const unsigned char k_mod_to[] = { 2, 3, 6, 8, 4, 5, 7 };
+static const unsigned char k_mod_to[] = { kFeedback, kModDepth, kModSpeed, kSpray, kHPF, kLPF, kMix };
 static const char* const k_mod_names[] = { "Off", "Fdbk", "Mod", "Speed", "Spray", "HPF", "LPF", "Mix" };
 
 static const char* const k_scale_names[] = { "Chrom", "Major", "Minor", "Penta" };
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, k_scale_names, k_off_on, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_scale_names, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names), k_off_on };
 
 // Scales as semitone sets (bit n: n semitones above the root, the original pitch)
 static const unsigned k_scales[] = { 0xFFFu, 0xAB5u, 0x5ADu, 0x295u };
@@ -125,7 +125,7 @@ static void grainshift_process(void* state, const mp_fx_block* blk)
 {
 	grainshift_state* st = (grainshift_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	// Asleep: no input, nothing still in the ring or the feedback

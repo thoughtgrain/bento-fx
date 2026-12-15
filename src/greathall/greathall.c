@@ -31,24 +31,24 @@
 #define kLines		8
 #define kPreSize	4096u		// 341 ms at 12 kHz
 
-enum { kPre, kEarly, kDamp, kSize, kLPF, kHPF, kMix, kMod, kFreeze, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kSize, kMix, kPre, kEarly, kDamp, kHPF, kLPF, kMod, kFreeze, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
+	{ "size",  "Size",  0.5f,   20.0f,    4.0f,     mp_unit_none,    mp_curve_exp },	// Decay, seconds
+	{ "mix",   "Mix",   0.0f,   1.0f,     0.4f,     mp_unit_percent, mp_curve_linear },
 	{ "pre",   "Pre",   0.0f,   100.0f,   20.0f,    mp_unit_ms,      mp_curve_linear },
 	{ "early", "Early", 0.0f,   1.0f,     0.4f,     mp_unit_percent, mp_curve_linear },
 	{ "damp",  "Damp",  0.0f,   1.0f,     0.45f,    mp_unit_percent, mp_curve_linear },
-	{ "size",  "Size",  0.5f,   20.0f,    4.0f,     mp_unit_none,    mp_curve_exp },	// Decay, seconds
-	{ "lpf",   "LPF",   1000.0f, 20000.0f, 9000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "hpf",   "HPF",   20.0f,  1000.0f,  80.0f,    mp_unit_hz,      mp_curve_exp },
-	{ "mix",   "Mix",   0.0f,   1.0f,     0.4f,     mp_unit_percent, mp_curve_linear },
+	{ "lpf",   "LPF",   1000.0f, 20000.0f, 9000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "mod",   "Mod",   0.0f,   1.0f,     0.3f,     mp_unit_percent, mp_curve_linear },
 	{ "freeze", "Freeze", 0.0f, 1.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
 	TG_MOD_PARAMS(7),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Size, Damp, LPF, HPF, Early, Mod, Mix
-static const unsigned char k_mod_to[] = { 3, 2, 4, 5, 1, 7, 6 };
+static const unsigned char k_mod_to[] = { kSize, kDamp, kLPF, kHPF, kEarly, kMod, kMix };
 static const char* const k_mod_names[] = { "Off", "Size", "Damp", "LPF", "HPF", "Early", "Mod", "Mix" };
 
 static const char* const k_off_on[] = { "Off", "On" };
@@ -299,7 +299,7 @@ static void greathall_process(void* state, const mp_fx_block* blk)
 {
 	greathall_state* st = (greathall_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	// Line gains for the decay time; shortened while ringing out as a Live FX.

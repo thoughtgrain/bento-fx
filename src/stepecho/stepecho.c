@@ -31,15 +31,14 @@
 #define kCells		16384u				// Stereo cells (one 32-bit word each): 64 KB
 #define kBaseRate	0.5f				// Cells per frame at 0 semitones (24 kHz)
 
-enum { kTime, kFeedback, kIntA, kIntB, kIntC, kSteps, kRate, kGlide, kTone, kMix,
-	kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kFeedback, kIntB, kTime, kIntA, kIntC, kSteps, kRate, kGlide, kTone, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "time",  "Time",   0.0f,   12.0f,    6.0f,    mp_unit_choice,  mp_curve_linear },	// 1/8
 	{ "fdbk",  "Fdbk",   0.0f,   1.0f,     0.55f,   mp_unit_percent, mp_curve_linear },
-	{ "inta",  "Int A",  -12.0f, 12.0f,    0.0f,    mp_unit_int,     mp_curve_linear },	// Semitones
 	{ "intb",  "Int B",  -12.0f, 12.0f,    7.0f,    mp_unit_int,     mp_curve_linear },
+	{ "time",  "Time",   0.0f,   12.0f,    6.0f,    mp_unit_choice,  mp_curve_linear },	// 1/8
+	{ "inta",  "Int A",  -12.0f, 12.0f,    0.0f,    mp_unit_int,     mp_curve_linear },	// Semitones
 	{ "intc",  "Int C",  -12.0f, 12.0f,    12.0f,   mp_unit_int,     mp_curve_linear },
 	{ "steps", "Steps",  0.0f,   2.0f,     1.0f,    mp_unit_choice,  mp_curve_linear },	// 1, 2 or 3
 	{ "rate",  "Rate",   0.0f,   12.0f,    9.0f,    mp_unit_choice,  mp_curve_linear },	// 1/4
@@ -53,7 +52,7 @@ static const mp_param_desc k_params[kParamCount] =
 static const unsigned char k_mod_to[] = { kFeedback, kIntA, kIntB, kIntC, kGlide, kTone, kMix, kSteps };
 static const char* const k_mod_names[] = { "Off", "Fdbk", "Int A", "Int B", "Int C", "Glide", "Tone", "Mix", "Steps" };
 static const char* const k_steps_names[] = { "1", "2", "3" };
-static const char* const* const k_choices[kParamCount] = { k_tg_div_names, 0, 0, 0, 0, k_steps_names, k_tg_div_names, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, k_tg_div_names, 0, 0, k_steps_names, k_tg_div_names, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -108,7 +107,7 @@ static void stepecho_process(void* state, const mp_fx_block* blk)
 {
 	stepecho_state* st = (stepecho_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate;
 	float step_frames = tg_step_frames(blk->transport, sr);

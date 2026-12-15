@@ -60,11 +60,16 @@ enum
 {
 	kParamGlitch,	// Gentle .. intense
 	kParamChaos,	// Rhythmic .. wild
-	kParamGrid,		// Step size
+	kParamGrid,	// Step size
 	kParamPattern,	// Free, or a repeating pattern A..H
-	kParamMix,		// Dry/wet
 	kParamTrigger,	// Grid, Hits or Touch
-	kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount
+	kParamMix,	// Dry/wet
+	kMDest,
+	kMDepth,
+	kMRate,
+	kMSync,
+	kMShape,
+	kParamCount
 };
 
 static const mp_param_desc k_params[kParamCount] =
@@ -74,19 +79,19 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "chaos",   "Chaos",   0.0f, 1.0f, 0.4f,   mp_unit_percent, mp_curve_linear },
 	{ "grid",    "Grid",    0.0f, 2.0f, 1.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "pattern", "Pattern", 0.0f, 8.0f, 1.0f,   mp_unit_choice,  mp_curve_linear },
-	{ "mix",     "Mix",     0.0f, 1.0f, 1.0f,   mp_unit_percent, mp_curve_linear },
 	{ "trig",    "Trigger", 0.0f, 2.0f, 0.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "mix",     "Mix",     0.0f, 1.0f, 1.0f,   mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(3),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Glitch, Chaos, Mix
-static const unsigned char k_mod_to[] = { 0, 1, 4 };
+static const unsigned char k_mod_to[] = { kParamGlitch, kParamChaos, kParamMix };
 static const char* const k_mod_names[] = { "Off", "Glitch", "Chaos", "Mix" };
 
 static const char* const k_grid_names[] = { "1/8", "1/16", "1/32" };
 static const char* const k_pattern_names[] = { "Free", "A", "B", "C", "D", "E", "F", "G", "H" };
 static const char* const k_trigger_names[] = { "Grid", "Hits", "Touch" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, k_grid_names, k_pattern_names, 0, k_trigger_names, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, k_grid_names, k_pattern_names, k_trigger_names, 0, TG_MOD_CHOICES(k_mod_names) };
 enum { trig_grid, trig_hits, trig_touch };
 
 static const unsigned k_grid_ticks[] = { MP_TICKS_PER_BEAT / 2, MP_TICKS_PER_BEAT / 4, MP_TICKS_PER_BEAT / 8 };
@@ -619,7 +624,7 @@ static void kitglitch_process(void* state, const mp_fx_block* blk)
 {
 	kitglitch_state* st = (kitglitch_state*)state;
 	float mod_copy[kParamCount];
-	const float* params = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* params = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	const mp_transport* tr = blk->transport;
 
 	// Step size in frames, from the tempo and Grid. A step must fit in the

@@ -34,30 +34,30 @@
 #define kPreSize	2048u		// 170 ms at 12 kHz
 #define kModMax		8.0f		// Mod depth at 100%, ticks (0.67 ms)
 
-enum { kSize, kFeedback, kBright, kPre, kWidth, kDiffuse, kLowCut, kMix, kAir, kMod, kFreeze, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kSize, kMix, kFeedback, kBright, kPre, kDiffuse, kLowCut, kAir, kMod, kFreeze, kMDest, kMDepth, kMRate, kMSync, kMShape, kWidth, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "size",  "Size",    0.3f,  1.0f,    0.8f,   mp_unit_percent, mp_curve_linear },
+	{ "mix",   "Mix",     0.0f,  1.0f,    0.4f,   mp_unit_percent, mp_curve_linear },
 	{ "fdbk",  "Fdbk",    0.0f,  0.98f,   0.7f,   mp_unit_percent, mp_curve_linear },
 	{ "brit",  "Bright",  0.0f,  1.0f,    0.6f,   mp_unit_percent, mp_curve_linear },
 	{ "pre",   "Pre",     0.0f,  150.0f,  10.0f,  mp_unit_ms,      mp_curve_linear },
-	{ "width", "Width",   0.0f,  1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
 	{ "diff",  "Diffuse", 0.0f,  1.0f,    0.7f,   mp_unit_percent, mp_curve_linear },
 	{ "lowc",  "Low Cut", 20.0f, 1000.0f, 100.0f, mp_unit_hz,      mp_curve_exp },
-	{ "mix",   "Mix",     0.0f,  1.0f,    0.4f,   mp_unit_percent, mp_curve_linear },
 	{ "air",   "Air",     0.0f,  1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "mod",   "Mod",     0.0f,  1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "freeze", "Freeze", 0.0f,  1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	TG_MOD_PARAMS(8),
+	{ "width", "Width",   0.0f,  1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Fdbk, Bright, Air, Low Cut, Width, Diffuse, Mod, Mix
-static const unsigned char k_mod_to[] = { 1, 2, 8, 6, 4, 5, 9, 7 };
+static const unsigned char k_mod_to[] = { kFeedback, kBright, kAir, kLowCut, kWidth, kDiffuse, kMod, kMix };
 static const char* const k_mod_names[] = { "Off", "Fdbk", "Bright", "Air", "Low Cut", "Width", "Diffuse", "Mod", "Mix" };
 
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, TG_MOD_CHOICES(k_mod_names), 0 };
 
 // Tank pieces at 12 kHz and full Size, their rings, and where the rings sit
 enum { ap_a1, dl_a1, ap_a2, dl_a2, ap_b1, dl_b1, ap_b2, dl_b2, kTank };
@@ -242,7 +242,7 @@ static void ironverb_process(void* state, const mp_fx_block* blk)
 {
 	ironverb_state* st = (ironverb_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	const float* in_l = blk->in_l;

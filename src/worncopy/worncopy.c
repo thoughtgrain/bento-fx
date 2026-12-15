@@ -40,23 +40,22 @@
 
 #define kLineFrames	16384u		// Half-rate stereo frames: 0.68 s at 48 kHz, 64 KB
 
-enum { kWow, kFlutter, kSaturate, kFailure, kModel, kGens, kHiss, kTone, kWidth, kStop, kMix,
-	kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kWow, kFailure, kFlutter, kSaturate, kModel, kGens, kStop, kHiss, kTone, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kWidth, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "wow",   "Wow",      0.0f,   1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
+	{ "fail",  "Failure",  0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "flut",  "Flutter",  0.0f,   1.0f,    0.2f,   mp_unit_percent, mp_curve_linear },
 	{ "sat",   "Saturate", 0.0f,   1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
-	{ "fail",  "Failure",  0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "model", "Model",    0.0f,   3.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "gens",  "Gens",     1.0f,   10.0f,   1.0f,   mp_unit_none,    mp_curve_linear },
+	{ "stop",  "Stop",     0.0f,   3.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "hiss",  "Hiss",     0.0f,   1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "tone",  "Tone",     -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "width", "Width",    0.0f,   1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
-	{ "stop",  "Stop",     0.0f,   3.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "mix",   "Mix",      0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(9),
+	{ "width", "Width",    0.0f,   1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...)
@@ -66,7 +65,7 @@ static const char* const k_model_names[] = { "Cassette", "VHS", "Reel", "Microca
 // Stop: Off, or on with how long the motor takes to stop (and spin back up)
 static const char* const k_stop_names[] = { "Off", "Quick", "Normal", "Slow" };
 static const float k_stop_s[4] = { 0.5f, 0.2f, 0.5f, 1.2f };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_model_names, 0, 0, 0, 0, k_stop_names, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_model_names, 0, k_stop_names, 0, 0, 0, TG_MOD_CHOICES(k_mod_names), 0 };
 
 // The machines: band edges, hiss, wow and flutter scale, drive scale
 typedef struct { float lp, hp, hiss, wow, flutter, drive; } model;
@@ -161,7 +160,7 @@ static void worncopy_process(void* state, const mp_fx_block* blk)
 {
 	worncopy_state* st = (worncopy_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate;
 	unsigned stop_on = tg_choice(p[kStop]);

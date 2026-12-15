@@ -25,29 +25,29 @@
 #define kStages		6
 #define kSubBlock	16u
 
-enum { kSpeed, kDepth, kShape, kLag, kFreq, kFeedback, kStageMix, kMix, kSync, kFbTap, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kSpeed, kFeedback, kDepth, kFreq, kStageMix, kShape, kSync, kLag, kFbTap, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "speed",  "Speed",  0.02f,  10.0f,   0.4f,   mp_unit_hz,      mp_curve_exp },
-	{ "depth",  "Depth",  0.0f,   1.0f,    0.6f,   mp_unit_percent, mp_curve_linear },
-	{ "shape",  "Shape",  -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },	// -100% falling, 0 triangle, +100% rising
-	{ "lag",    "Lag",    0.0f,   1.0f,    0.25f,  mp_unit_percent, mp_curve_linear },
-	{ "freq",   "Freq",   80.0f,  8000.0f, 700.0f, mp_unit_hz,      mp_curve_exp },
 	{ "fdbk",   "Fdbk",   -0.9f,  0.9f,    0.4f,   mp_unit_percent, mp_curve_linear },
+	{ "depth",  "Depth",  0.0f,   1.0f,    0.6f,   mp_unit_percent, mp_curve_linear },
+	{ "freq",   "Freq",   80.0f,  8000.0f, 700.0f, mp_unit_hz,      mp_curve_exp },
 	{ "stages", "Stages", 0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },	// 0 = four, 100% = six
-	{ "mix",    "Mix",    0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
+	{ "shape",  "Shape",  -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },	// -100% falling, 0 triangle, +100% rising
 	{ "sync",   "Sync",   0.0f,   7.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "lag",    "Lag",    0.0f,   1.0f,    0.25f,  mp_unit_percent, mp_curve_linear },
 	{ "fbtap",  "FB From", 0.0f,  1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "mix",    "Mix",    0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(7),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Freq, Fdbk, Depth, Speed, Stages, Lag, Mix
-static const unsigned char k_mod_to[] = { 4, 5, 1, 0, 6, 3, 7 };
+static const unsigned char k_mod_to[] = { kFreq, kFeedback, kDepth, kSpeed, kStageMix, kLag, kMix };
 static const char* const k_mod_names[] = { "Off", "Freq", "Fdbk", "Depth", "Speed", "Stages", "Lag", "Mix" };
 
 static const char* const k_fbtap_names[] = { "Out", "4th" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, k_tg_sync_names, k_fbtap_names, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_tg_sync_names, 0, k_fbtap_names, 0, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -106,7 +106,7 @@ static void phaseblend_process(void* state, const mp_fx_block* blk)
 {
 	phaseblend_state* st = (phaseblend_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	// Asleep: no input, and the feedback has died away
 	if (tg_idle(&st->quiet, st->hold, fabsf(st->fb[0]) + fabsf(st->fb[1]) + fabsf(st->z[0][0]) + fabsf(st->z[1][0]), blk))

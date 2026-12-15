@@ -35,17 +35,16 @@
 #define kTicks		1440u			// The longest frame (60 ms) in 24 kHz ticks
 #define kBufShorts	(2u * 2u * kTicks)	// Two frames (this and the last), stereo
 
-enum { kLoss, kSpeed, kBandwidth, kWeight, kPackets, kPktAmt, kInverse, kMix,
-	kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kLoss, kPktAmt, kSpeed, kBandwidth, kWeight, kPackets, kInverse, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "loss",  "Loss",    0.0f, 1.0f,  0.55f, mp_unit_percent, mp_curve_linear },
+	{ "pamt",  "Pkt Amt", 0.0f, 1.0f,  0.15f, mp_unit_percent, mp_curve_linear },
 	{ "speed", "Speed",   3.0f, 60.0f, 20.0f, mp_unit_ms,      mp_curve_exp },	// Frame length
 	{ "bw",    "Bandwdth", 2.0f, 8.0f, 7.0f,  mp_unit_int,     mp_curve_linear },	// Bands kept
 	{ "weight", "Weight", 0.0f, 2.0f,  1.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "pkts",  "Packets", 0.0f, 2.0f,  1.0f,  mp_unit_choice,  mp_curve_linear },
-	{ "pamt",  "Pkt Amt", 0.0f, 1.0f,  0.15f, mp_unit_percent, mp_curve_linear },
 	{ "inv",   "Inverse", 0.0f, 1.0f,  0.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "mix",   "Mix",     0.0f, 1.0f,  1.0f,  mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(5),
@@ -58,7 +57,7 @@ static const char* const k_weight_names[] = { "Dark", "Neutral", "Bright" };
 static const char* const k_packet_names[] = { "Clean", "Loss", "Repeat" };
 static const char* const k_off_on[] = { "Off", "On" };
 static const char* const* const k_choices[kParamCount] =
-	{ 0, 0, 0, k_weight_names, k_packet_names, 0, k_off_on, 0, TG_MOD_CHOICES(k_mod_names) };
+	{ 0, 0, 0, 0, k_weight_names, k_packet_names, k_off_on, 0, TG_MOD_CHOICES(k_mod_names) };
 
 static const float k_centers[kBands] = { 120.0f, 250.0f, 500.0f, 1000.0f, 2000.0f, 3500.0f, 6000.0f, 9000.0f };
 
@@ -330,7 +329,7 @@ static void datarot_process(void* state, const mp_fx_block* blk)
 {
 	datarot_state* st = (datarot_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 
 	// Asleep: no input, nothing left in the bands

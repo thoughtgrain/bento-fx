@@ -30,28 +30,28 @@
 #define kLineFrames		2048u		// 42 ms of stereo, interleaved 16-bit
 #define kSub			16u			// Frames between Wow updates
 
-enum { kCrackle, kDensity, kHiss, kRumble, kWow, kWear, kWidth, kSpeed, kMix, kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount };
+enum { kWear, kCrackle, kDensity, kHiss, kRumble, kWow, kSpeed, kWidth, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
+	{ "wear",   "Wear",    0.0f, 1.0f, 0.3f, mp_unit_percent, mp_curve_linear },
 	{ "crack",  "Crackle", 0.0f, 1.0f, 0.4f, mp_unit_percent, mp_curve_linear },
 	{ "dens",   "Density", 0.0f, 1.0f, 0.4f, mp_unit_percent, mp_curve_linear },
 	{ "hiss",   "Hiss",    0.0f, 1.0f, 0.2f, mp_unit_percent, mp_curve_linear },
 	{ "rumble", "Rumble",  0.0f, 1.0f, 0.15f, mp_unit_percent, mp_curve_linear },
 	{ "wow",    "Wow",     0.0f, 1.0f, 0.2f, mp_unit_percent, mp_curve_linear },
-	{ "wear",   "Wear",    0.0f, 1.0f, 0.3f, mp_unit_percent, mp_curve_linear },
-	{ "width",  "Width",   0.0f, 1.0f, 0.8f, mp_unit_percent, mp_curve_linear },
 	{ "speed",  "Speed",   0.0f, 2.0f, 0.0f, mp_unit_choice,  mp_curve_linear },
+	{ "width",  "Width",   0.0f, 1.0f, 0.8f, mp_unit_percent, mp_curve_linear },
 	{ "mix",    "Mix",     0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(8),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Wear, Crackle, Density, Hiss, Rumble, Wow, Width, Mix
-static const unsigned char k_mod_to[] = { 5, 0, 1, 2, 3, 4, 6, 8 };
+static const unsigned char k_mod_to[] = { kWear, kCrackle, kDensity, kHiss, kRumble, kWow, kWidth, kMix };
 static const char* const k_mod_names[] = { "Off", "Wear", "Crackle", "Density", "Hiss", "Rumble", "Wow", "Width", "Mix" };
 
 static const char* const k_speed_names[] = { "33", "45", "78" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, k_speed_names, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_speed_names, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 // Per speed: turns per second (the wow rate), the top end's ceiling, and
 // how much more surface noise
@@ -116,7 +116,7 @@ static void needledrop_process(void* state, const mp_fx_block* blk)
 {
 	needledrop_state* st = (needledrop_state*)state;
 	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate;
 	const float* in_l = blk->in_l;

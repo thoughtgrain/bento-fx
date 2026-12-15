@@ -54,7 +54,7 @@ enum
 {
 	kB1, kB2, kB3, kB4, kB5, kB6, kB7,
 	kReso, kContour, kSweep, kMix,
-	kMRate, kMSync, kMShape, kMDepth, kMDest, kParamCount
+	kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount
 };
 
 #define kBands	7u
@@ -69,11 +69,11 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "sweep",   "Sweep",    0.0f,  1.0f,  0.5f, mp_unit_percent, mp_curve_linear },
 	{ "mix",     "Mix",      0.0f,  1.0f,  1.0f, mp_unit_percent, mp_curve_linear },
 	// The mod LFO, as TG_MOD_PARAMS but with a seventh shape (Env)
+	{ "mdest",  "LFO Dest",  0.0f,  10.0f, 0.0f, mp_unit_choice,  mp_curve_linear },
+	{ "mdepth", "LFO Amt", -1.0f, 1.0f,  0.0f, mp_unit_percent, mp_curve_linear },
 	{ "mrate",  "LFO Rate",  0.02f, 10.0f, 1.0f, mp_unit_hz,      mp_curve_exp },
 	{ "msync",  "LFO Sync",  0.0f,  (float)(TG_SYNC_COUNT - 1), 0.0f, mp_unit_choice, mp_curve_linear },
 	{ "mshape", "LFO Wave", 0.0f,  6.0f,  0.0f, mp_unit_choice,  mp_curve_linear },
-	{ "mdepth", "LFO Amt", -1.0f, 1.0f,  0.0f, mp_unit_percent, mp_curve_linear },
-	{ "mdest",  "LFO Dest",  0.0f,  10.0f, 0.0f, mp_unit_choice,  mp_curve_linear },
 };
 
 static const float k_band_hz[kBands] = { 60.0f, 130.0f, 280.0f, 600.0f, 1300.0f, 2800.0f, 6000.0f };
@@ -91,7 +91,7 @@ static const char* const* const k_choices[kParamCount] =
 {
 	0, 0, 0, 0, 0, 0, 0,
 	0, k_contour_names, 0, 0,
-	0, k_tg_sync_names, k_shape_names, 0, k_mod_names
+	k_mod_names, 0, 0, k_tg_sync_names, k_shape_names
 };
 
 // The makeup (dB) per Contour, measured on pink noise (equal energy in
@@ -216,7 +216,7 @@ static void ringbank_process(void* state, const mp_fx_block* blk)
 		}
 	}
 	else
-		p = tg_mod_run(&st->mod, blk, sr, k_params, kParamCount, kMRate, k_mod_to, sizeof(k_mod_to), mod_copy);
+		p = tg_mod_run(&st->mod, blk, sr, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
 
 	// Reso: Q 1..32, and the feedback over its top half (past 1 near the
 	// top: it sings). Ringing out as a Live FX, the feedback stays under 1
