@@ -61,7 +61,7 @@ int main(int argc, char** argv)
 		}
 		else
 		{
-			char* at = strchr(argv[a], '@');
+			char* at = strchr(eq + 1, '@');		// key=value@seconds: the time is in the value
 			long frame = -1;
 			if (at)
 			{

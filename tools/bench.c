@@ -11,7 +11,7 @@
 #define SYST_CVR (*(volatile unsigned*)0xE000E018)
 
 static unsigned char state[1024] __attribute__((aligned(8)));
-static unsigned char buffer[65536] __attribute__((aligned(8)));
+static unsigned char buffer[256 * 1024] __attribute__((aligned(8)));	// MP_MAX_BUFFER_BYTES (a Live FX can ask for it all)
 static float l[128], r[128];
 
 int main(void)

@@ -7,10 +7,11 @@ SDK = os.environ.get("BENTO_SDK", "")
 def render_fx(name, x, args=(), src=None):
     """x: (n, 2) float array at 48 kHz. Returns the plugin's output, same shape."""
     src = src or os.path.join(ROOT, "src")
+    d, desc = name.split("/") if "/" in name else (name, name)	# "dir/desc": another plugin in an MP_FX_LIST
     tmp = tempfile.mkdtemp()
     exe = os.path.join(tmp, "r")
-    subprocess.run(["cc", "-O2", "-w", "-I", os.path.join(SDK, "include"), f'-DPLUGIN="{src}/{name}/{name}.c"',
-                    f"-DDESC=mp_{name}_desc", os.path.join(ROOT, "tools", "render.c"), "-lm", "-o", exe], check=True)
+    subprocess.run(["cc", "-O2", "-w", "-I", os.path.join(SDK, "include"), f'-DPLUGIN="{src}/{d}/{d}.c"',
+                    f"-DDESC=mp_{desc}_desc", os.path.join(ROOT, "tools", "render.c"), "-lm", "-o", exe], check=True)
     np.asarray(x, np.float32).tofile(os.path.join(tmp, "in.raw"))
     subprocess.run([exe, os.path.join(tmp, "in.raw"), os.path.join(tmp, "out.raw"), *args], check=True)
     return np.fromfile(os.path.join(tmp, "out.raw"), np.float32).reshape(-1, 2)
