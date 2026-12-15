@@ -38,8 +38,8 @@
 //  center, so the 6k band rings with Reso but won't sing on its own. Solving the loop without the delay would cost more CPU
 //  than there's room for.
 //
-//  The mod LFO has one more shape here: Env, an envelope follower on the
-//  input. Loud input moves the Dest up (down with negative Depth), by the
+//  The mod LFO has one more Wave here: Env, an envelope follower on the
+//  input. Loud input moves the Dest up (down with negative Amt), by the
 //  whole range at 100%. Rate sets how fast it falls back (1 Hz is about a
 //  second); it rises in a few milliseconds.
 //
@@ -71,8 +71,8 @@ static const mp_param_desc k_params[kParamCount] =
 	// The mod LFO, as TG_MOD_PARAMS but with a seventh shape (Env)
 	{ "mrate",  "LFO Rate",  0.02f, 10.0f, 1.0f, mp_unit_hz,      mp_curve_exp },
 	{ "msync",  "LFO Sync",  0.0f,  (float)(TG_SYNC_COUNT - 1), 0.0f, mp_unit_choice, mp_curve_linear },
-	{ "mshape", "LFO Shape", 0.0f,  6.0f,  0.0f, mp_unit_choice,  mp_curve_linear },
-	{ "mdepth", "LFO Depth", -1.0f, 1.0f,  0.0f, mp_unit_percent, mp_curve_linear },
+	{ "mshape", "LFO Wave", 0.0f,  6.0f,  0.0f, mp_unit_choice,  mp_curve_linear },
+	{ "mdepth", "LFO Amt", -1.0f, 1.0f,  0.0f, mp_unit_percent, mp_curve_linear },
 	{ "mdest",  "LFO Dest",  0.0f,  10.0f, 0.0f, mp_unit_choice,  mp_curve_linear },
 };
 

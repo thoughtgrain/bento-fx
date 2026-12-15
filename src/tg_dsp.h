@@ -971,26 +971,26 @@ typedef struct
 #define TG_MOD_PARAMS(dests) \
 	{ "mrate",  "LFO Rate",  0.02f, 10.0f, 1.0f, mp_unit_hz,      mp_curve_exp }, \
 	{ "msync",  "LFO Sync",  0.0f,  (float)(TG_SYNC_COUNT - 1), 0.0f, mp_unit_choice, mp_curve_linear }, \
-	{ "mshape", "LFO Shape", 0.0f,  5.0f,  0.0f, mp_unit_choice,  mp_curve_linear }, \
-	{ "mdepth", "LFO Depth", -1.0f, 1.0f,  0.0f, mp_unit_percent, mp_curve_linear }, \
+	{ "mshape", "LFO Wave", 0.0f,  5.0f,  0.0f, mp_unit_choice,  mp_curve_linear }, \
+	{ "mdepth", "LFO Amt", -1.0f, 1.0f,  0.0f, mp_unit_percent, mp_curve_linear }, \
 	{ "mdest",  "LFO Dest",  0.0f,  (float)(dests), 0.0f, mp_unit_choice, mp_curve_linear }
 #define TG_MOD_CHOICES(dest_names)	0, k_tg_sync_names, k_tg_lfo_names, 0, dest_names
 
-// The sine-only LFO: the same, without Shape (four controls: Rate, Sync,
-// Depth, Dest), for an effect that needs the room under the SDK's 16-control
+// The sine-only LFO: the same, without Wave (four controls: Rate, Sync,
+// Amt, Dest), for an effect that needs the room under the SDK's 16-control
 // limit. Pass TG_MOD_SINE_ONLY | the Rate control's index as `first`.
 #define TG_MOD_SINE_ONLY	0x100u
 #define TG_MOD_PARAMS_SINE(dests) \
 	{ "mrate",  "LFO Rate",  0.02f, 10.0f, 1.0f, mp_unit_hz,      mp_curve_exp }, \
 	{ "msync",  "LFO Sync",  0.0f,  (float)(TG_SYNC_COUNT - 1), 0.0f, mp_unit_choice, mp_curve_linear }, \
-	{ "mdepth", "LFO Depth", -1.0f, 1.0f,  0.0f, mp_unit_percent, mp_curve_linear }, \
+	{ "mdepth", "LFO Amt", -1.0f, 1.0f,  0.0f, mp_unit_percent, mp_curve_linear }, \
 	{ "mdest",  "LFO Dest",  0.0f,  (float)(dests), 0.0f, mp_unit_choice, mp_curve_linear }
 #define TG_MOD_CHOICES_SINE(dest_names)	0, k_tg_sync_names, 0, dest_names
 
 // Advances the LFO over the block and returns the controls to use: p itself
 // when the LFO is off (Depth 0 or Dest Off), else `copy` with one moved.
 // `first` is the index of the Rate control (with TG_MOD_SINE_ONLY for the
-// layout without Shape); `to` maps Dest 1, 2, ... to control indices.
+// layout without Wave); `to` maps Dest 1, 2, ... to control indices.
 // Compiled for size, and kept as one function: it runs once a block, so its
 // speed doesn't matter, but its code is loaded with every effect.
 static __attribute__((noinline, unused, optimize("Os"))) const float* tg_mod_run(tg_mod* m, const mp_fx_block* blk, float sample_rate,
