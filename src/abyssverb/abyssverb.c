@@ -9,8 +9,11 @@
 //  (16-bit lines, to fit an insert's 64 KB and keep the work down; a tail
 //  above about 5 kHz is mostly absorbed in a real room anyway). Short decays
 //  shrink the line lengths too, so small settings sound like a room rather
-//  than a short hall, and below 0.5 s two early reflections fade in to give
-//  the room walls. In the loop, a high shelf (Freq, Gain) sets how fast the
+//  than a short hall. Early (from Great Hall, which this replaced) taps six
+//  panned reflections off the pre-delay line, spread with the space's size;
+//  below 0.5 s of Decay they come in by themselves, to give a small room its
+//  walls. Width scales the wet's side: 0 is mono, 150% is wider than the
+//  network on its own (tail correlation 0.41 at 100%, about 0 at 150%). In the loop, a high shelf (Freq, Gain) sets how fast the
 //  treble dies: Gain at 100% keeps it, lower values darken the tail. HPF and
 //  LPF shape what goes in. As a Live FX it rings out after release,
 //  shortened to at most 3 s.
@@ -32,24 +35,26 @@
 #define kPreSize	2048u		// 170 ms at 12 kHz
 #define kModMax		9.0f		// Mod depth at 100%, ticks (0.75 ms)
 
-enum { kDecay, kMix, kPre, kFreq, kGain, kHPF, kLPF, kMod, kFreeze, kParamCount };
+enum { kDecay, kMix, kPre, kEarly, kFreq, kGain, kHPF, kLPF, kMod, kWidth, kFreeze, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "dec",  "Decay", 0.2f,   30.0f,    2.5f,     mp_unit_none,    mp_curve_exp },	// Seconds
 	{ "mix",  "Mix",   0.0f,   1.0f,     0.4f,     mp_unit_percent, mp_curve_linear },
 	{ "pre",  "Pre",   0.0f,   150.0f,   15.0f,    mp_unit_ms,      mp_curve_linear },
+	{ "early", "Early", 0.0f,  1.0f,     0.3f,     mp_unit_percent, mp_curve_linear },
 	{ "freq", "Freq",  500.0f, 16000.0f, 4000.0f,  mp_unit_hz,      mp_curve_exp },
 	{ "gain", "Gain",  0.0f,   1.0f,     0.5f,     mp_unit_percent, mp_curve_linear },
 	{ "hpf",  "HPF",   20.0f,  2000.0f,  60.0f,    mp_unit_hz,      mp_curve_exp },
 	{ "lpf",  "LPF",   500.0f, 20000.0f, 12000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "mod",  "Mod",   0.0f,   1.0f,     0.25f,    mp_unit_percent, mp_curve_linear },
+	{ "width", "Width", 0.0f,  1.5f,     1.0f,     mp_unit_percent, mp_curve_linear },
 	{ "freeze", "Freeze", 0.0f, 1.0f,    0.0f,     mp_unit_choice,  mp_curve_linear },
 };
 
 
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, k_off_on };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on };
 
 // Full line lengths at 12 kHz, and where their rings sit (2048 shorts each)
 static const unsigned k_len[kLines] = { 599, 727, 853, 967, 1103, 1249, 1361, 1499 };
@@ -60,8 +65,12 @@ static const unsigned k_off[kLines] = { 0, 2048, 4096, 6144, 8192, 10240, 12288,
 #define kDiff1Off	(kDiff0Off + 128u)
 #define kBufShorts	(kDiff1Off + 256u)
 
-// The room's two early reflections at full size, ms after the pre-delay
-static const float k_er_ms[2] = { 5.3f, 11.7f };
+// Early reflections at full size: times (ms after the pre-delay), gains,
+// and where each sits (-1 left, 1 right). They scale with the space.
+#define kTaps		6u
+static const float k_er_ms[kTaps] = { 7.0f, 13.0f, 19.0f, 27.0f, 37.0f, 49.0f };
+static const float k_er_gain[kTaps] = { 0.6f, 0.5f, 0.45f, 0.38f, 0.3f, 0.24f };
+static const float k_er_side[kTaps] = { -1.0f, 1.0f, -0.6f, 0.7f, -0.3f, 0.4f };
 
 typedef struct
 {
@@ -95,8 +104,10 @@ typedef struct
 	float		sc;				// Shelf low-pass coefficient
 	float		md_step[2];
 	unsigned	pre;			// Pre-delay, ticks
-	unsigned	er[2];			// Early reflection taps, ticks
-	float		er_gain;		// 0 above 0.5 s
+	unsigned	er[kTaps];		// Early reflection taps, ticks
+	float		er_l[kTaps], er_r[kTaps];	// Their gains into each side
+	unsigned	early;			// Whether they're on
+	float		width;			// The wet's side gain
 } core_set;
 
 
@@ -168,10 +179,15 @@ static inline __attribute__((always_inline)) void core_tick(abyssverb_state* st,
 	WR(kPreOff, kPreSize - 1u, x);
 	filled++;
 	float er_l = 0.0f, er_r = 0.0f;
-	if (cs->er_gain != 0.0f)
+	if (cs->early)
 	{
-		er_l = RD(kPreOff, kPreSize - 1u, cs->er[0]) * cs->er_gain;
-		er_r = RD(kPreOff, kPreSize - 1u, cs->er[1]) * cs->er_gain;
+#pragma GCC unroll 6
+		for (unsigned i = 0; i < kTaps; i++)
+		{
+			float t = RD(kPreOff, kPreSize - 1u, cs->er[i]);
+			er_l += t * cs->er_l[i];
+			er_r += t * cs->er_r[i];
+		}
 	}
 	if (cs->pre != 0u)
 		x = RD(kPreOff, kPreSize - 1u, cs->pre);
@@ -221,6 +237,9 @@ static inline __attribute__((always_inline)) void core_tick(abyssverb_state* st,
 	const float out_scale = 0.5f / 32767.0f;
 	float yl = (o[0] + o[2] - o[4] + o[6] + 0.5f * o[1] + er_l) * out_scale;
 	float yr = (o[1] + o[3] - o[5] + o[7] + 0.5f * o[2] + er_r) * out_scale;
+	float mid = 0.5f * (yl + yr), side = 0.5f * (yl - yr) * cs->width;
+	yl = mid + side;
+	yr = mid - side;
 	st->dw_l = (yl - st->cur_l) * 0.25f;
 	st->dw_r = (yr - st->cur_r) * 0.25f;
 	st->cur_l = yl;
@@ -319,9 +338,19 @@ static void abyssverb_process(void* state, const mp_fx_block* blk)
 		cs.len[i] = (unsigned)((float)k_len[i] * scale);
 	float ms = 0.001f * st->core_rate;
 	cs.pre = (unsigned)(p[kPre] * ms + 0.5f);
-	cs.er[0] = cs.pre + (unsigned)(k_er_ms[0] * scale * ms + 0.5f);
-	cs.er[1] = cs.pre + (unsigned)(k_er_ms[1] * scale * ms + 0.5f);
-	cs.er_gain = 0.9f * tg_clamp((0.5f - p[kDecay]) * (1.0f / 0.3f), 0.0f, 1.0f);	// Full at 0.2 s, gone at 0.5 s
+	// Early: the control, or below 0.5 s of Decay at least enough to give a
+	// small room its walls (all of it at 0.2 s)
+	float early = fmaxf(p[kEarly], tg_clamp((0.5f - p[kDecay]) * (1.0f / 0.3f), 0.0f, 1.0f));
+	cs.early = (0.0f < early);
+	for (unsigned i = 0; i < kTaps; i++)
+	{
+		unsigned t = cs.pre + (unsigned)(k_er_ms[i] * scale * ms + 0.5f);
+		cs.er[i] = (t < kPreSize - 1u) ? t : kPreSize - 1u;
+		float g = 1.2f * early * k_er_gain[i];
+		cs.er_l[i] = g * (0.5f - 0.5f * k_er_side[i]);
+		cs.er_r[i] = g * (0.5f + 0.5f * k_er_side[i]);
+	}
+	cs.width = tg_clamp(p[kWidth], 0.0f, 1.5f);
 	cs.sc = tg_onepole_coef(fminf(p[kFreq], 0.4f * st->core_rate), st->core_rate);
 	float sg = freeze ? 1.0f : 0.3f + 0.7f * p[kGain];	// Never fully dark: the tail stays a reverb
 	for (unsigned i = 0; i < kLines; i++)

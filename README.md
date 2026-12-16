@@ -155,11 +155,13 @@ One reverb from small rooms to vast halls. **Decay** sets both how long it rings
 | Decay | 0.2–30 s | 2.5 s | **X.** Time to fall 60 dB, and the size of the space |
 | Mix | 0–100% | 40% | **Y.** Dry/wet. Past 50%, as the dry fades out, the wet gets a makeup by Decay, so short tails at full wet don't drop away |
 | Pre | 0–150 ms | 15 ms | Pre-delay before the reverb starts |
+| Early | 0–100% | 30% | Six early reflections, panned, spread with the space's size (7 to 49 ms after the pre-delay at full size). Below 0.5 s of Decay they come in by themselves, to give a small room its walls |
 | Freq | 500 Hz–16 kHz | 4 kHz | Where the tail's treble damping starts |
 | Gain | 0–100% | 50% | How much treble above Freq survives each pass. 100% keeps it bright; lower is darker |
 | HPF | 20 Hz–2 kHz | 60 Hz | High-pass on what goes into the reverb (keeps kicks and bass out of the tail) |
 | LPF | 500 Hz–20 kHz | 12 kHz | Low-pass on what goes in (the reverb itself stops at about 5 kHz, so settings above 4.5 kHz all sound the same) |
 | Mod | 0–100% | 25% | Slowly moves two of the delay lines, which smooths the metallic ring long tails can get |
+| Width | 0–150% | 100% | The tail's stereo width: 0 is mono, 150% is about as wide as it gets (the tail's left and right stop correlating) |
 | Freeze | Off, On | Off | Holds the tail: no loss, no new input (see the conventions above) |
 
 **New in 1.2:** below 0.5 s of Decay, two early reflections fade in, so the shortest settings sound like a room with walls rather than a short tail.
@@ -534,7 +536,7 @@ A stereo tempo-synced delay that evolves: drive on the way in, ping-pong width, 
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| Fdbk | 0–100% | 45% | **X.** Feedback |
+| Fdbk | 0–110% | 45% | **X.** Feedback. Past 100% the repeats grow until the loop's saturation holds them: the echoes swell into a wall. Letting go of the pad caps it at 85%, so it always fades |
 | Time | 1/64 … 1/2 | 1/8d | **Y.** Delay time (halves if over about 660 ms; glides when changed) |
 | Drive | 0–100% | 10% | Input saturation |
 | Filter | −100% to +100% | −20% | Tilt in the loop. Negative darkens each repeat (low-pass down to 800 Hz); positive thins it (high-pass up to 2 kHz) |
@@ -766,8 +768,9 @@ The sound runs through a short delay line whose length moves, which bends the pi
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| Wow | 0–100% | 30% | **X.** Slow pitch drift |
+| Wow | 0–100% | 30% | **X.** Pitch drift: up to about 1.5% over the first half, then climbing to about two semitones of warble at the top |
 | Failure | 0–100% | 0% | **Y.** The machine misbehaves: dropouts (20–200 ms dips), crinkles (the pitch dives and comes back) and, past halfway, sputters (a bad contact chattering) |
+| Speed | 0.2–9 Hz | 0.55 Hz | How fast Wow turns. Wow keeps its depth at any Speed: slow is a drifting tape, fast a vibrato |
 | Flutter | 0–100% | 20% | Fast pitch and level shiver |
 | Saturate | 0–100% | 30% | Tape drive: quiet parts come up a little, loud ones squash |
 | Model | Cassette, VHS, Reel, Microcass | Cassette | The machine: its band, how much it hisses, how much it wobbles |
@@ -844,11 +847,11 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Effect | v1.0 | v1.1 | v1.2 |
 |---|---|---|---|
 | Spiral Flange | 129% | 30% | 25.0% |
-| Abyss Verb | 100% | 31% | 25.9% |
+| Abyss Verb | 100% | 31% | 29.4% |
 | Iron Verb | 87% | 33% | 29.3% |
 | Freq Drift | 77% | 31% | 29.9% |
 | Grain Shift | 74% | 36% | 29.1% |
-| Petal Echo | 70% | 22% | 26.3% |
+| Petal Echo | 70% | 22% | 26.0% |
 | Vista Chorus | 69% | 34% | 27.4% |
 | Band Stack | 60% | 39% | 29.8% |
 | Phase Blend | 56% | 20% | 21.6% |
@@ -866,7 +869,7 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Needle Drop | new | new | 28.9% |
 | Bloom Field | new | new | 29.9% |
 | Halo Rise | new | new | 29.6% |
-| Worn Copy | new | new | 25.6% |
+| Worn Copy | new | new | 28.1% |
 | Swell Press | new | new | 24.2% |
 | Echo Memory | new | new | 29.4% |
 | Data Rot | new | new | 28.5% |
@@ -1017,6 +1020,7 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **What the merged effects did best lives on.** Abyss Verb gets Great Hall's **Early** reflections (six panned taps) and a **Width** up to 150%. Petal Echo's **Fdbk** goes to 110%, so it swells like Hot Echo did (its Width at 100% was already a ping-pong). Worn Copy gets Tape Wow's range: a **Speed** for the wow (0.2–9 Hz) and a Wow that reaches about two semitones of warble at the top. Defaults sound as before, except Abyss Verb's Early at 30%.
 - **Fewer, clearer effects.** After a measured review of every effect, four that did another's job are gone: **Great Hall** (Abyss Verb covers it), **Hot Echo** (Petal Echo), **Tape Wow** (Worn Copy) and **Strip EQ** (Precision EQ). What made each one different moves to its sibling in the next update. Projects that used them will find them missing.
 - **The mod LFO stays on 11 effects:** Kit Glitch, Clock Shift, Crease Filter, Crumble, Data Rot, Echo Memory, Grit Forge, Morph Filter, Ring Bank, Step Echo and Twin Drive. On the other 19 it barely moved the sound (mostly just wobbling Mix) or doubled the effect's own LFO, so it's gone. That frees about 25 KB of code across the set, so about 12 effects fit in a project instead of 11. Their sound is unchanged, bit for bit, and the freed slots get new controls in the next update.
 - **Level and noise fixes, from a measured review of every effect:**
