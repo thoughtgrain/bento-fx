@@ -47,7 +47,7 @@
 #define kCatch		600u		// Wait after a note starts before the pad records (25 ms)
 #define kEdge		48.0f		// Fades at a repeat's ends (2 ms)
 
-enum { kFreeze, kGlitch, kSize, kSens, kOctave, kSwell, kSustain, kError, kTexture, kHold, kMix, kSpread, kParamCount };
+enum { kFreeze, kGlitch, kSize, kSens, kOctave, kSwell, kSustain, kError, kTexture, kTone, kDetune, kHold, kMix, kSpread, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -60,6 +60,8 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "sus",    "Sustain", 0.0f,   1.0f,    0.8f,   mp_unit_percent, mp_curve_linear },
 	{ "err",    "Error",   0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "tex",    "Texture", -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
+	{ "tone",   "Tone",    0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },	// 100% = open
+	{ "detune", "Detune",  0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "hold",   "Hold",    0.0f,   1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "mix",    "Mix",     0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
 	{ "spread", "Spread",  0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
@@ -67,7 +69,7 @@ static const mp_param_desc k_params[kParamCount] =
 
 static const char* const k_octave_names[] = { "Down", "Off", "Up" };
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_octave_names, 0, 0, 0, 0, k_off_on, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_octave_names, 0, 0, 0, 0, 0, 0, k_off_on, 0, 0 };
 
 typedef struct
 {
@@ -123,6 +125,7 @@ typedef struct
 	tg_ramp		mix;
 	unsigned	primed;
 	unsigned	quiet, hold;
+	float		tone[2];		// Tone's low-pass, per side
 } bloomfield_state;
 
 
@@ -233,6 +236,12 @@ static void bloomfield_process(void* state, const mp_fx_block* blk)
 	unsigned oct = tg_choice(p[kOctave]);
 	float rate = (oct == 0u) ? 0.5f : ((oct == 2u) ? 2.0f : 1.0f);
 	float spread = p[kSpread];								// How far grains pan
+	// Detune: the two grains of a pad play up to 25 cents apart, one sharp
+	// and one flat, so the pad chorus-beats against itself
+	float det_up = tg_pow2(p[kDetune] * (25.0f / 1200.0f)), det_dn = 1.0f / det_up;
+	// Tone: a low-pass on the pad, from open (100%) down to 1 kHz
+	unsigned toned = (p[kTone] < 0.999f);
+	float tone_c = tg_onepole_coef(1000.0f * tg_pow2(3.6f * p[kTone]), 0.5f * st->sample_rate);
 	unsigned glen = (unsigned)(p[kSize] * 0.001f * hr);
 	if (kGlitchLen - 2u < glen)
 		glen = kGlitchLen - 2u;
@@ -440,7 +449,7 @@ static void bloomfield_process(void* state, const mp_fx_block* blk)
 					if (1.0f <= phs)
 					{
 						phs -= 1.0f;
-						new_grain(ga, &seed, rate, err);
+						new_grain(ga, &seed, rate * det_up, err);
 						sa = ga->start;
 						ra = ga->rate * kGrain;
 						la = (1.0f - spread * ga->pan) * sc;
@@ -448,7 +457,7 @@ static void bloomfield_process(void* state, const mp_fx_block* blk)
 					}
 					else if (before < 0.5f  &&  0.5f <= phs)
 					{
-						new_grain(gb, &seed, rate, err);
+						new_grain(gb, &seed, rate * det_dn, err);
 						sb_ = gb->start;
 						rb = gb->rate * kGrain;
 						lb = (1.0f - spread * gb->pan) * sc;
@@ -577,9 +586,13 @@ static void bloomfield_process(void* state, const mp_fx_block* blk)
 
 		// Pass 5: wet (the pad and the repeats), Texture, out with the frames
 		// between ticks interpolated
+		float tn_l = st->tone[0], tn_r = st->tone[1];
+		float tc = toned ? tone_c : 1.0f;			// (1: the filter passes straight through)
 		for (unsigned t = 0; t < nt; t++)
 		{
-			float yl = pl[t] * frz_s, yr = pr[t] * frz_s;
+			tn_l += (pl[t] - tn_l) * tc;				// Tone, on the pad
+			tn_r += (pr[t] - tn_r) * tc;
+			float yl = tn_l * frz_s, yr = tn_r * frz_s;
 			if (glitching)
 			{
 				yl += ql[t] * glt_s;
@@ -597,9 +610,10 @@ static void bloomfield_process(void* state, const mp_fx_block* blk)
 			}
 			pl[t] = tg_safe(yl);					// The pad and the repeats together can pass full scale
 			pr[t] = tg_safe(yr);
+			peak = fmaxf(peak, fabsf(yl) + fabsf(yr));
 		}
-		for (unsigned t = 0; t < nt; t += 2u)			// (Every other tick: enough to judge silence by)
-			peak = fmaxf(peak, fabsf(pl[t]) + fabsf(pr[t]));
+		st->tone[0] = tg_flush(tn_l);
+		st->tone[1] = tg_flush(tn_r);
 		float* out_l = blk->out_l + i0;
 		float* out_r = blk->out_r + i0;
 		unsigned t = 0;

@@ -10,7 +10,8 @@
 //  falls below, the sound is ringing out (sustain). Attack and Sustain set
 //  how much each part is boosted or cut. Sense sets how quick the followers
 //  are. Band picks which part of the spectrum they listen to, so you can
-//  shape the kick without the hats, or the reverse. Below Gate, nothing is
+//  shape the kick without the hats, or the reverse; B.Freq moves its split
+//  up or down by up to two octaves. Below Gate, nothing is
 //  changed, which keeps noise floors from being lifted.
 //
 //  The audio runs 64 frames (1.3 ms) behind the detector, so a gain change
@@ -29,7 +30,7 @@
 
 #define kLook	64u			// Look-ahead frames (a power of two)
 
-enum { kAttack, kSustain, kATime, kSTime, kSense, kGate, kBand, kClip, kOutput, kMix, kParamCount };
+enum { kAttack, kSustain, kATime, kSTime, kSense, kGate, kBand, kBandFreq, kClip, kOutput, kMix, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -40,6 +41,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "sens",  "Sense",   0.0f,   1.0f,  0.5f,   mp_unit_percent, mp_curve_linear },
 	{ "gate",  "Gate",    -80.0f, 0.0f,  -60.0f, mp_unit_db,      mp_curve_linear },
 	{ "band",  "Band",    0.0f,   3.0f,  0.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "bfreq", "B.Freq",  -2.0f,  2.0f,  0.0f,   mp_unit_none,    mp_curve_linear },	// Octaves
 	{ "clip",  "Clip",    0.0f,   1.0f,  0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "out",   "Output",  -24.0f, 12.0f, 0.0f,   mp_unit_db,      mp_curve_linear },
 	{ "mix",   "Mix",     0.0f,   1.0f,  1.0f,   mp_unit_percent, mp_curve_linear },
@@ -47,7 +49,7 @@ static const mp_param_desc k_params[kParamCount] =
 
 
 static const char* const k_band_names[] = { "Full", "Low", "Mid", "High" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_band_names, 0, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_band_names, 0, 0, 0, 0 };
 
 typedef struct
 {
@@ -55,6 +57,7 @@ typedef struct
 	tg_bq		band;
 	tg_bq_state	bs;
 	unsigned	band_type;
+	float		band_shift;		// B.Freq the band was set for, octaves
 	float		fast, slow;
 	float		gain_db;		// Smoothed
 	float		gain;			// Linear, where the last block left it
@@ -65,16 +68,18 @@ typedef struct
 } punchshaper_state;
 
 
-static void set_band(punchshaper_state* st, unsigned b)
+static void set_band(punchshaper_state* st, unsigned b, float shift)
 {
 	if (b == 1u)
-		tg_bq_set(&st->band, tg_bq_lowpass, 200.0f, 0.707f, 0.0f, st->sample_rate);
+		tg_bq_set(&st->band, tg_bq_lowpass, 200.0f * tg_pow2(shift), 0.707f, 0.0f, st->sample_rate);
 	else if (b == 2u)
-		tg_bq_set(&st->band, tg_bq_bandpass, 1200.0f, 0.7f, 0.0f, st->sample_rate);
+		tg_bq_set(&st->band, tg_bq_bandpass, 1200.0f * tg_pow2(shift), 0.7f, 0.0f, st->sample_rate);
 	else if (b == 3u)
-		tg_bq_set(&st->band, tg_bq_highpass, 4000.0f, 0.707f, 0.0f, st->sample_rate);
+		tg_bq_set(&st->band, tg_bq_highpass, fminf(4000.0f * tg_pow2(shift), 0.4f * st->sample_rate), 0.707f, 0.0f, st->sample_rate);
+	if (b != st->band_type)
+		st->bs.z1 = st->bs.z2 = 0.0f;		// A new kind of filter starts clean; a moved one glides on
 	st->band_type = b;
-	st->bs.z1 = st->bs.z2 = 0.0f;
+	st->band_shift = shift;
 }
 
 static void punchshaper_reset(void* state)
@@ -101,8 +106,9 @@ static void punchshaper_process(void* state, const mp_fx_block* blk)
 	unsigned band = tg_choice(p[kBand]);
 	if (3u < band)
 		band = 3u;
-	if (!st->primed  ||  band != st->band_type)
-		set_band(st, band);
+	float shift = tg_clamp(p[kBandFreq], -2.0f, 2.0f);
+	if (!st->primed  ||  band != st->band_type  ||  shift != st->band_shift)
+		set_band(st, band, shift);
 
 	// Followers: Sense 0 is slow and broad, 1 quick and twitchy
 	float s = p[kSense];

@@ -90,10 +90,12 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Sustain** — How long the pad and the repeats hold. Around 50% they fade over a couple of seconds, which is nice when you play sparsely. At 100% they hold forever, until the next note replaces them.
 - **Error** — Mistakes: detuned and reversed grains in the pad, and repeats that go backwards, drop an octave, cut short, start elsewhere or get skipped. 15–30% adds life. 70%+ falls apart beautifully.
 - **Texture** — Left takes bits away (down to 4) for a lo-fi pad; right adds a gritty drive. The center is clean.
+- **Tone** — A low-pass on the pad, from wide open down to 1 kHz. Pull it down to sink the pad behind what you're playing.
+- **Detune** — Plays the pad's two grains up to 25 cents apart, so it beats against itself like a chorused string pad.
 - **Hold** — Stops listening. Whatever pad and repeat it has right now stay, whatever you play on top. It's my favorite performance move: play a chord, Hold on, solo over it, Hold off.
 - **Mix** — 50% keeps your playing up front with the pad underneath. At 100% you hear only the pads and repeats, which is great for ambient beds where the dry attack would be too much.
-- **How it works, and why that matters:** 25 ms after a note starts (past its attack), it records the next 107 ms and plays it back as two crossfading 50 ms grains from random spots. That's why the pad has no audible loop point. It also means very short staccato notes give a thin pad, because there's not much body to record. Sustained notes bloom best.
 - **Spread** — Pans each grain somewhere random, so the pad goes wide even from a mono source. 50% is a comfortable width; 100% feels like it's all around you.
+- **How it works, and why that matters:** 25 ms after a note starts (past its attack), it records the next 107 ms and plays it back as two crossfading 50 ms grains from random spots. That's why the pad has no audible loop point. It also means very short staccato notes give a thin pad, because there's not much body to record. Sustained notes bloom best.
 
 ---
 
@@ -132,6 +134,7 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **LPF** — Low-pass on what goes in. The reverb itself tops out around 5 kHz, so anything above 4.5 kHz sounds the same; use it below that to darken the input.
 - **Mod** — Slowly moves two delay lines, which breaks up the metallic ring long tails get. 25% is subtle; 60%+ gets a gentle chorus in the tail. Turn it down for drums if you want a dead-still room.
 - **Width** — 100% is the network as it is; 150% widens the tail until its left and right stop correlating, the way a big hall wraps around you. Pull it under 100% if the reverb is fighting the mix's stereo image.
+- **Duck** — Dips the tail while you play and lets it bloom in the gaps, so a long reverb stays out of the way of the next phrase. I run it around 40–60% on vocals and leads.
 - **Freeze** — Holds the tail forever with no new input. Hit it at the end of a phrase to get an instant drone pad.
 
 ---
@@ -151,6 +154,8 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Low Cut** — High-pass *inside* the tank, so the lows thin out with every pass. 200–300 Hz is a clean plate.
 - **Air** — Puts back the top end the reverb's lower internal rate leaves out, by lifting the tail above 3 kHz and adding harmonics up past 12 kHz. That's the sparkle.
 - **Mod** — Keeps long tails from ringing.
+- **Gate** — The gated plate, the big 80s snare. The tail rings while the input is above −30 dB, holds after it stops (500 ms at low settings down to 100 ms at the top) and then shuts. Push Size up and Gate to 70% on a snare for the classic sound.
+- **Duck** — Dips the tail while you play and lets it bloom in the gaps.
 - **Freeze** — Holds the tank.
 - **Width** — 0 is mono; useful if you want the reverb to sit behind a centered vocal.
 
@@ -170,10 +175,12 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Tone** — Damping inside the tail. It also decides how high the climb goes before it fades, because each pass gets damped. Lower Tone gives a gentler, warmer halo that doesn't get piercing.
 - **Low Cut** — Keeps the lows out of the input. Shimmer on bass is mud, so 150–300 Hz is a good range.
 - **Pre** — Pre-delay.
+- **Detune** — The shimmer drifts up to 30 cents either way, slowly, so each pass comes back a hair off and the halo choruses against itself. A little (20–30%) makes it feel alive; all the way is seasick in a good way.
+- **Duck** — Dips the halo while you play and lets it rise in the gaps.
 - **Freeze** — Holds the tail with no input and no further shimmer, so whatever's there sustains as is.
 - **Mix** — Dry/wet. On a pad track, 50% is lush.
-- **Why it sounds bright even though the reverb runs at 12 kHz:** the tail itself stops at about 5 kHz, like the other reverbs, but the shimmer runs at 24 kHz and also goes straight to the output. So the halo sparkles up to about 10 kHz.
 - **Mod** — Moves two lines slowly so long tails don't ring.
+- **Why it sounds bright even though the reverb runs at 12 kHz:** the tail itself stops at about 5 kHz, like the other reverbs, but the shimmer runs at 24 kHz and also goes straight to the output. So the halo sparkles up to about 10 kHz.
 
 ---
 
@@ -185,6 +192,7 @@ Eleven effects have the same five controls, together after Mix and in this order
 
 - **Space (X)** — Small and short on the left, a canyon on the right. It moves Size (30 to 100%, so the far right uses all 680 ms of line), Decay (1.5 to 40 s), Pre (10 to 60 ms, so bigger spaces start a little later) and Tone (a bit darker as it grows, as big spaces are).
 - **Bloom (Y)** — The cloud. It moves Bloom (from a clear attack to a slow swell), Mod (more movement as it gets cloudier) and Mix (30 to 55%), so pushing up makes the reverb both swell in and come forward.
+- **Duck** (Cloud Lite) — Dips the cloud while you play and lets it swell up in the gaps; huge Decays stay usable on busy parts.
 
 **Start here:** press the middle of the pad: about an 8-second space with a half-swelling attack. Then drag up-right for the full cloud, or down-left for a short, clear room.
 
@@ -312,9 +320,11 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Detune** — Pulls left and right apart in pitch, up to a semitone. A little sounds wider and less "static."
 - **LPF** — Low-pass inside the feedback. Lower gives a duller, woodier ring; 20 kHz is off.
 - **Low** — Keeps everything below this out of the comb, so a kick keeps its weight while the top rings. I set it around 150 Hz on drum loops.
+- **Env** — The input's level bends the tuning, up to an octave either way: hits pitch the ring up (or down, negative) and it settles back as they fade.
 - **Keytrk** — The tuning follows the track's notes (inserts). At 100%, it plays in tune with your MIDI.
 - **Sign** — Plus is string-like (peaks at the harmonics). Minus is hollow and an octave lower (peaks between them), like blowing over a bottle.
 - **Speed / Depth / Phase** — The internal LFO that bends the tuning. Depth up to an octave. Speed in steps (16 = one bar). Phase restarts it on each note (inserts). Slow and shallow gives a vibrato-like shimmer.
+- **Shape** — The built-in LFO's wave. S&H on a synced Speed gives a new tuned note every cycle.
 - **Mix** — 100% gives the deepest comb; any dry fills the notches back in and softens it.
 
 ---
@@ -346,6 +356,7 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Freq (X)** — Cutoff.
 - **Reso (Y)** — Resonance, up to the edge of self-oscillation.
 - **Drive** — Saturates the input and the resonance, so the resonance growls and compresses on loud material instead of just getting louder. This makes high Reso usable on drums.
+- **Env** — The input's level opens the cutoff, up to four octaves: an auto-wah. With Freq low, Reso around 50% and Env up, every hit quacks. Negative closes the filter on hits instead, for a ducking, breathing sound.
 - **Keytrk** — The cutoff follows the notes (inserts), so high notes don't get muffled.
 - **Speed / Depth / Phase / Lag / Shape** — The internal LFO. Speed in steps (4 = a quarter note), Depth up to ±4 octaves, Phase restarts it on notes, Lag offsets the right channel for stereo motion, Shape picks the wave. Square at 4 steps is a dubstep-style wobble; Ramp is a rising pump; S&H is a random filter.
 - **Spread** — Pulls the left and right cutoffs apart, up to an octave. It's wider and more alive.
@@ -429,7 +440,9 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Alt (Y)** — Blends toward the opposite shift. Halfway sounds like ring modulation.
 - **Fdbk** — Sends the shifted sound back in, so each pass shifts again: endlessly climbing or falling spirals. Above 70% it's a dramatic effect.
 - **Spread** — Shifts left and right apart (up to 50 Hz) for a slow stereo swirl.
+- **Env** — The input's level moves the shift, up to 500 Hz either way, so loud notes clang further than quiet ones.
 - **Speed / Depth / Phase / Lag** — The LFO on the shift amount (up to ±200 Hz).
+- **Shape** — The LFO's wave. Square flips between two shifts; S&H jumps to a new one every cycle.
 - **Mix** — Dry/wet. Around 50% with a small Shift gives the classic "barber-pole phaser."
 
 ---
@@ -446,6 +459,7 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Spray** — Starts each grain at a random extra delay, smearing the pitch into a cloud. 30%+ goes ambient.
 - **Scale** — Snaps the shift (Tune plus Mod) to a scale, so the Mod LFO steps through notes instead of sliding. With Mod high and Scale on Penta, you get random pentatonic arpeggios.
 - **Mod / Speed** — An LFO on pitch, up to ±1 semitone. Low Mod is a chorus-like detune; higher is vibrato.
+- **Spread** — Pans each grain somewhere random as it starts, so the shifted sound scatters across the stereo field. With Spray up it becomes a wide, glittering cloud.
 - **HPF / LPF** — Filters on the wet sound. LPF tames octave-up fizz; HPF keeps octave-down from muddying.
 - **Mix** — Dry/wet.
 - **Reverse** — Plays each grain backwards, for a dreamy, reversed-shimmer texture.
@@ -462,6 +476,7 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Fdbk (Y)** — Resonance. Negative and positive give different notch patterns, so try both.
 - **Depth** — Sweep range around Freq.
 - **Freq** — Center of the sweep. Low centers are dark and throaty; high ones are airy.
+- **Env** — The input's level moves the notches, up to two octaves: play harder and the phaser opens up. Negative pushes them down on hits instead.
 - **Stages** — 0 is four stages (two notches, softer); 100% is six (three notches, deeper and more vocal).
 - **Shape** — Triangle at 0, ramps at the extremes for one-way sweeps.
 - **Sync** — Locks the sweep to the song.
@@ -482,6 +497,7 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Depth** — Amount of flanged signal. There's no separate Mix, so this is it.
 - **Tune** — Lowers the delay range: from flanging, through comb tones, to a short slapback.
 - **LPF** — Low-pass in the feedback; it tames harshness at high Fdbk.
+- **Spread** — Puts the right side's comb further along the sweep than the left's, so the endless rise moves across the stereo field. It's a gentle widening rather than a hard split.
 - **Sync** — One sweep per note value, locked to the song.
 - **Thru-0** — Through-zero flanging: the sweep passes through the dry and inverts, giving that deep null of two tape machines flanged by hand. It's the most "real" flange sound here.
 
@@ -497,6 +513,8 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Speed (Y)** — Drift speed. Slow (0.2–0.8 Hz) is lush; fast (3+ Hz) is a warbly vibrato chorus.
 - **Width** — Stereo width; 0 is mono.
 - **Shape** — Sine is smooth; Tri is the classic ensemble sweep.
+- **Voices** — One voice per side is a plain chorus (or a vibrato at full Mix); three is the lush ensemble. Fewer voices also cost less CPU.
+- **Sync** — Locks the voices to the song, a third of a cycle apart, so the shimmer pulses with the bar instead of drifting.
 - **Age** — Darkens the wet side and adds a little hiss, like a tired bucket-brigade chip. 30–50% sounds vintage.
 - **HPF** — Below this, the sound skips the chorus, so the bass stays mono and focused. 150–250 Hz is right for full mixes.
 - **Mix** — Dry/wet.
@@ -520,8 +538,8 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Hiss** — Tape noise; Model and Gens scale it. It's in the wet, so Mix takes it away.
 - **Tone** — Moves the band down or up by up to an octave, for a darker or brighter machine.
 - **Mix** — Dry/wet. At 100% you get the full tape; lower blends.
-- **Why it's darker than you might expect:** the tape runs at 24 kHz, so even Reel tops out around 11 kHz. Real tape loses that range anyway.
 - **Width** — Lets the right channel wobble on its own. A little is natural stereo tape; a lot is a wide, wobbly image.
+- **Why it's darker than you might expect:** the tape runs at 24 kHz, so even Reel tops out around 11 kHz. Real tape loses that range anyway.
 
 ---
 
@@ -538,6 +556,7 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Rumble** — Motor rumble below 40 Hz. Keep it low on full mixes, since it takes up headroom.
 - **Wow** — Pitch wander once per turn of the record.
 - **Speed** — 33, 45, 78. It sets the wow rate, and 78 is also narrower and noisier, like shellac.
+- **Skip** — Every so often the needle jumps back a groove and plays the last turn of the record again, one to three times, with a click at each jump. At 78 a turn is under a second, so skips are quick stutters; at 33 a whole 1.8 s loops. The repeated turn is stored as mono at 12 kHz (that's all an insert's memory holds for 1.8 s), so a skip goes a little dull and narrow, which suits a skipping record anyway.
 - **Width** — Stereo width above 150 Hz. Old records are narrower.
 - **Mix** — The surface noise is part of the wet.
 
@@ -559,6 +578,8 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **SC HPF** — High-pass on the detector only. Raise it to 100–150 Hz on a full mix, so the kick stops pumping everything.
 - **Glue** — Program-dependent release: quick peaks recover fast, sustained squeezing recovers slower. It's the "bus compressor" feel; 50% on a drum bus.
 - **Mix** — Parallel compression: crush it hard and blend it in at 30–50% for punch without losing dynamics.
+- **Detect** — Peak catches every transient; RMS follows the average loudness over about 10 ms, which is smoother and more musical on pads, vocals and full mixes.
+- **Link** — 100% compresses both sides together, so the stereo image holds. Lower lets each side react more to its own level, down to two separate compressors at 0.
 
 ---
 
@@ -593,6 +614,7 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Sense** — How quick the detectors are. High is twitchy and catches every little transient; low is broad.
 - **Gate** — Below this level nothing changes, so quiet noise isn't pumped up.
 - **Band** — What the detector listens to. Low shapes the kick without reacting to hats; High shapes hats and snares without the kick triggering it.
+- **B.Freq** — Moves the Band's split up or down by up to two octaves, so Low can listen just to a sub kick (−1) or Mid can find a snare's crack (+1).
 - **Clip** — Drives the output into a soft clipper. A little stops boosted attacks from spiking; a lot is the dense, loud front of a clipped drum bus.
 - **Output / Mix** — Trim and blend.
 
@@ -675,6 +697,8 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Rotate** — Shifts the pattern, so you can put the accent somewhere else in the bar.
 - **Random** — Swaps steps for random levels, but repeats every 8 cycles, so it's consistent every playthrough.
 - **Attack / Release** — Fade in and out of each pulse. A few ms avoids clicks; longer is a soft, breathing gate.
+- **Stereo** — Runs the right side's pattern up to 8 steps behind the left's, so the gate bounces from side to side. 2 or 3 steps on a pad sounds great.
+- **Mode** — Volume gates the level (the classic trance gate). Filter gates a low-pass instead, so the gaps go dark rather than silent, which keeps a pad's body there.
 
 ---
 

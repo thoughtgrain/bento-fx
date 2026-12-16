@@ -16,7 +16,8 @@
 //  Window), which smears the pitch into a cloud. Scale snaps the shift (Tune
 //  plus Mod) to a Major, Minor or Pentatonic interval above or below, so the
 //  Mod LFO steps through notes instead of sliding. Reverse plays each grain
-//  backwards. The window is now a rotating pair (no sine per frame) and the
+//  backwards. Spread pans each grain somewhere random as it starts, so the
+//  shifted sound scatters across the stereo field. The window is now a rotating pair (no sine per frame) and the
 //  heads' delays a line worked out once a block. With no input and the ring
 //  played out, it sleeps.
 //
@@ -30,7 +31,7 @@
 #define MAC_L	TG_MAC_L
 #define MAC_R	TG_MAC_R
 
-enum { kTune, kFeedback, kWindow, kSpray, kScale, kModDepth, kModSpeed, kHPF, kLPF, kMix, kReverse, kParamCount };
+enum { kTune, kFeedback, kWindow, kSpray, kScale, kModDepth, kModSpeed, kSpread, kHPF, kLPF, kMix, kReverse, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -41,6 +42,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "scale", "Scale", 0.0f,   3.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
 	{ "dep",   "Mod",   0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },	// Up to +-1 semitone
 	{ "spd",   "Speed", 0.05f,  10.0f,    0.5f,     mp_unit_hz,      mp_curve_exp },
+	{ "spread", "Spread", 0.0f,  1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 	{ "hpf",   "HPF",   20.0f,  4000.0f,  20.0f,    mp_unit_hz,      mp_curve_exp },
 	{ "lpf",   "LPF",   200.0f, 20000.0f, 20000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "mix",   "Mix",   0.0f,   1.0f,     0.5f,     mp_unit_percent, mp_curve_linear },
@@ -50,7 +52,7 @@ static const mp_param_desc k_params[kParamCount] =
 
 static const char* const k_scale_names[] = { "Chrom", "Major", "Minor", "Penta" };
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_scale_names, 0, 0, 0, 0, 0, k_off_on };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_scale_names, 0, 0, 0, 0, 0, 0, k_off_on };
 
 // Scales as semitone sets (bit n: n semitones above the root, the original pitch)
 static const unsigned k_scales[] = { 0xFFFu, 0xAB5u, 0x5ADu, 0x295u };
@@ -68,6 +70,7 @@ typedef struct
 	tg_ramp		mix;
 	unsigned	primed;
 	float		off1, off2;		// Spray: each head's extra delay for its current grain
+	float		pan1, pan2;		// Spread: each head's pan for its current grain, -1..1
 	unsigned	seed;
 	unsigned	quiet, hold;
 } grainshift_state;
@@ -116,7 +119,7 @@ static float quantize(float semis, unsigned set)
 	return best;
 }
 
-static void grainshift_process(void* state, const mp_fx_block* blk)
+static void grainshift_run(void* state, const mp_fx_block* blk)
 {
 	grainshift_state* st = (grainshift_state*)state;
 	const float* p = blk->params;
@@ -180,6 +183,10 @@ static void grainshift_process(void* state, const mp_fx_block* blk)
 	float hp_l = st->hp[0], hp_r = st->hp[1], lp_l = st->lp[0], lp_r = st->lp[1];
 	float fb_l = st->fb[0], fb_r = st->fb[1];
 	float off1 = st->off1, off2 = st->off2;
+	// Spread: each grain is panned somewhere random as it starts, up to all
+	// the way out; the output's pan follows the two heads' windows
+	float spread = p[kSpread];
+	float pan1 = st->pan1, pan2 = st->pan2;
 	const float scale = 1.0f / (32767.0f * 32767.0f);		// Q15 samples times Q15 weights
 	unsigned checked = (filled < kLineFrames);
 
@@ -187,6 +194,7 @@ static void grainshift_process(void* state, const mp_fx_block* blk)
 	// inside one, the second head's offset is fixed and nothing wraps, so
 	// the frame loop has no checks; at a boundary a head starts its grain
 	// (silent then), maybe with a new spray
+	float wet_l[256], wet_r[256];				// (Blocks over 256 frames run in parts: see grainshift_process)
 	unsigned i = 0;
 	while (i < frames)
 	{
@@ -201,6 +209,18 @@ static void grainshift_process(void* state, const mp_fx_block* blk)
 			if (need < (float)n)
 				n = (unsigned)need + 1u;
 		}
+		// Spread's pan across this segment: it follows the heads' windows, so
+		// work it out at both ends and ramp the left gain (the right is 2 - it)
+		float w1a = 0.5f - 0.5f * c;
+		float g_end = g + mean_dg * (float)n;
+		float w1b = 0.5f - 0.5f * tg_sin1(tg_wrap(g_end + 0.25f));
+		float gl0 = 1.0f - (pan2 + (pan1 - pan2) * w1a);
+		float gl1 = 1.0f - (pan2 + (pan1 - pan2) * w1b);
+		// The wet's gains carry Mix and the pan together, ramped over the segment
+		float mix1 = mix + mix_step * (float)n;
+		float wgl = mix * gl0, wgr = mix * (2.0f - gl0);
+		float wgl_step = (mix1 * gl1 - wgl) / (float)n, wgr_step = (mix1 * (2.0f - gl1) - wgr) / (float)n;
+		unsigned i_seg = i;
 		for (unsigned end = i + n; i < end; i++)
 		{
 			float xl = blk->in_l[i], xr = blk->in_r[i];
@@ -247,9 +267,8 @@ static void grainshift_process(void* state, const mp_fx_block* blk)
 
 			// No safety limiter needed: the heads' windows sum to 1 and the
 			// filters only cut, so nothing here builds up past the input
-			blk->out_l[i] = xl + (lp_l - xl) * mix;
-			blk->out_r[i] = xr + (lp_r - xr) * mix;
-			mix += mix_step;
+			wet_l[i] = lp_l;						// Out in a pass of its own, below
+			wet_r[i] = lp_r;
 
 			// Advance the grain and turn the window's cos
 			g += dg;
@@ -259,6 +278,19 @@ static void grainshift_process(void* state, const mp_fx_block* blk)
 			c = c2;
 			pos++;
 		}
+		// The segment out: dry plus the wet, with Mix and Spread's pan
+		{
+			float dry = 1.0f - mix;
+			for (unsigned k = i_seg; k < i; k++)
+			{
+				blk->out_l[k] = blk->in_l[k] * dry + wet_l[k] * wgl;
+				blk->out_r[k] = blk->in_r[k] * dry + wet_r[k] * wgr;
+				dry -= mix_step;
+				wgl += wgl_step;
+				wgr += wgr_step;
+			}
+		}
+		mix = mix1;
 		if (edge <= g)
 		{
 			if (1.0f <= g)
@@ -266,9 +298,14 @@ static void grainshift_process(void* state, const mp_fx_block* blk)
 				g -= 1.0f;
 				if (spraying)		// Head 1 starts a grain: a new spray
 					off1 = spray * 0.5f * (tg_noise(&st->seed) + 1.0f);
+				pan1 = spread * tg_noise(&st->seed);
 			}
-			else if (spraying)		// Head 2 starts a grain
-				off2 = spray * 0.5f * (tg_noise(&st->seed) + 1.0f);
+			else
+			{
+				if (spraying)		// Head 2 starts a grain
+					off2 = spray * 0.5f * (tg_noise(&st->seed) + 1.0f);
+				pan2 = spread * tg_noise(&st->seed);
+			}
 		}
 	}
 	if (!spraying)
@@ -280,12 +317,36 @@ static void grainshift_process(void* state, const mp_fx_block* blk)
 	st->ratio = ratio;
 	st->off1 = off1;
 	st->off2 = off2;
+	st->pan1 = pan1;
+	st->pan2 = pan2;
 	st->hp[0] = tg_flush(hp_l);
 	st->hp[1] = tg_flush(hp_r);
 	st->lp[0] = tg_flush(lp_l);
 	st->lp[1] = tg_flush(lp_r);
 	st->fb[0] = tg_flush(fb_l);
 	st->fb[1] = tg_flush(fb_r);
+}
+
+// Blocks of up to 256 frames at a time (the output pass keeps the wet in
+// two arrays that size)
+static void grainshift_process(void* state, const mp_fx_block* blk)
+{
+	if (blk->frames <= 256u)
+	{
+		grainshift_run(state, blk);
+		return;
+	}
+	for (unsigned i0 = 0; i0 < blk->frames; i0 += 256u)
+	{
+		mp_fx_block part = *blk;
+		part.in_l = blk->in_l + i0;
+		part.in_r = blk->in_r + i0;
+		part.out_l = blk->out_l + i0;
+		part.out_r = blk->out_r + i0;
+		part.frames = (blk->frames - i0 < 256u) ? blk->frames - i0 : 256u;
+		part.note_count = 0;
+		grainshift_run(state, &part);
+	}
 }
 
 const mp_fx_desc mp_grainshift_desc =

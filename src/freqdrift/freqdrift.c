@@ -28,7 +28,7 @@
 #define kMaxShift	2500.0f		// Hz at full Shift
 #define kChunk		32u
 
-enum { kShift, kAlt, kFeedback, kSpread, kSpeed, kDepth, kPhase, kLag, kMix, kParamCount };
+enum { kShift, kAlt, kFeedback, kSpread, kEnv, kSpeed, kDepth, kShape, kPhase, kLag, kMix, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -36,15 +36,17 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "alt",    "Alt",    0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "fdbk",   "Fdbk",   0.0f,  0.95f, 0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "spread", "Spread", -1.0f, 1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },	// Up to 50 Hz apart
+	{ "env",    "Env",    -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },	// The input's level moves it
 	{ "speed",  "Speed",  0.02f, 20.0f, 0.3f,  mp_unit_hz,      mp_curve_exp },
 	{ "depth",  "Depth",  0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },	// Up to +-200 Hz
+	{ "shape",  "Shape",  0.0f,   5.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "phase",  "Phase",  0.0f,  4.0f,  0.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "lag",    "Lag",    0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "mix",    "Mix",    0.0f,  1.0f,  1.0f,  mp_unit_percent, mp_curve_linear },
 };
 
 
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_tg_phase_names, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, k_tg_lfo_names, k_tg_phase_names, 0, 0 };
 
 // Hilbert allpass pair (Olli Niemitalo's design), as squared coefficients
 static const float k_ap_a[4] = { 0.47940086558884f, 0.87621849353931f, 0.976597589508199f, 0.997499255935139f };
@@ -68,6 +70,10 @@ typedef struct
 	float		fb_peak;
 	float		fb_gain;		// Eases back when the feedback peaks past 1
 	unsigned	quiet, hold;
+	float		envf;			// Env's follower
+	float		in_peak;		// Last block's input peak (|L| + |R|, near enough), for Env
+	float		held;			// The LFO's S&H value
+	unsigned	seed;
 } freqdrift_state;
 
 
@@ -180,15 +186,23 @@ static void freqdrift_process(void* state, const mp_fx_block* blk)
 	float start = tg_start_phase(p[kPhase]);
 	if (0.0f <= start  &&  tg_note_on(blk))
 		st->lfo = start;
-	st->lfo = tg_wrap(st->lfo + (float)frames * p[kSpeed] / st->sample_rate);
+	float next = st->lfo + (float)frames * p[kSpeed] / st->sample_rate;
+	if (1.0f <= next)
+		st->held = tg_noise(&st->seed);
+	st->lfo = tg_wrap(next);
+	unsigned shape = tg_choice(p[kShape]);
+	if (TG_LFO_SH < shape)
+		shape = TG_LFO_SH;
+	// Env: the input's level moves the shift, up to 500 Hz either way
+	float env_hz = (p[kEnv] != 0.0f) ? 500.0f * p[kEnv] * tg_env_run(&st->envf, st->in_peak, frames, st->sample_rate) : 0.0f;
 
 	// Each channel's shift for this block, and the rotation that makes it
 	float rot_c[2], rot_s[2];
 	float s = p[kShift];
 	for (unsigned c = 0; c < 2; c++)
 	{
-		float lfo = tg_sin1(tg_wrap(st->lfo + (c ? 0.5f * p[kLag] : 0.0f)));
-		float hz = s * s * s * kMaxShift + 200.0f * p[kDepth] * lfo + (c ? 25.0f : -25.0f) * p[kSpread];
+		float lfo = tg_lfo(tg_wrap(st->lfo + (c ? 0.5f * p[kLag] : 0.0f)), shape, st->held);
+		float hz = s * s * s * kMaxShift + 200.0f * p[kDepth] * lfo + (c ? 25.0f : -25.0f) * p[kSpread] + env_hz;
 		float w = TG_TWO_PI * hz / st->sample_rate;
 		rot_c[c] = cosf(w);
 		rot_s[c] = sinf(w);
@@ -211,6 +225,7 @@ static void freqdrift_process(void* state, const mp_fx_block* blk)
 	float fbk = p[kFeedback];
 	unsigned feeding = (0.0f < fbk);
 	float peak = 0.0f;
+	float in_pk = 0.0f;
 	for (unsigned i0 = 0; i0 < frames; i0 += kChunk)
 	{
 		unsigned n = (frames - i0 < kChunk) ? frames - i0 : kChunk;
@@ -261,6 +276,7 @@ static void freqdrift_process(void* state, const mp_fx_block* blk)
 			else \
 			{ \
 				float xl = blk->in_l[i0 + j], xr = blk->in_r[i0 + j]; \
+				in_pk = fmaxf(in_pk, fabsf(xl) + fabsf(xr)); \
 				blk->out_l[i0 + j] = tg_safe(xl + (wl - xl) * m); \
 				blk->out_r[i0 + j] = tg_safe(xr + (wr - xr) * m); \
 				m += mix_step; \
@@ -305,6 +321,7 @@ static void freqdrift_process(void* state, const mp_fx_block* blk)
 			st->b[c].y1[k] = tg_flush(st->b[c].y1[k]); st->b[c].y2[k] = tg_flush(st->b[c].y2[k]);
 		}
 	}
+	st->in_peak = 0.5f * in_pk;
 }
 
 const mp_fx_desc mp_freqdrift_desc =

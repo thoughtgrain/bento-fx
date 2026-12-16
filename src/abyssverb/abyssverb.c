@@ -35,7 +35,7 @@
 #define kPreSize	2048u		// 170 ms at 12 kHz
 #define kModMax		9.0f		// Mod depth at 100%, ticks (0.75 ms)
 
-enum { kDecay, kMix, kPre, kEarly, kFreq, kGain, kHPF, kLPF, kMod, kWidth, kFreeze, kParamCount };
+enum { kDecay, kMix, kPre, kEarly, kFreq, kGain, kHPF, kLPF, kMod, kWidth, kDuck, kFreeze, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -49,12 +49,13 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "lpf",  "LPF",   500.0f, 20000.0f, 12000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "mod",  "Mod",   0.0f,   1.0f,     0.25f,    mp_unit_percent, mp_curve_linear },
 	{ "width", "Width", 0.0f,  1.5f,     1.0f,     mp_unit_percent, mp_curve_linear },
+	{ "duck",  "Duck",  0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 	{ "freeze", "Freeze", 0.0f, 1.0f,    0.0f,     mp_unit_choice,  mp_curve_linear },
 };
 
 
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on };
 
 // Full line lengths at 12 kHz, and where their rings sit (2048 shorts each)
 static const unsigned k_len[kLines] = { 599, 727, 853, 967, 1103, 1249, 1361, 1499 };
@@ -92,6 +93,8 @@ typedef struct
 	unsigned	quiet, hold;
 	float		mix;
 	float		wet_mk;			// The full-wet makeup (dB) last block ended on
+	tg_duck		duck;
+	float		in_peak;		// Last block's input peak (L + R), for Duck
 	unsigned	primed;
 } abyssverb_state;
 
@@ -317,6 +320,13 @@ static void abyssverb_process(void* state, const mp_fx_block* blk)
 	float wet_step = (wet_gain(p[kMix], mk1) - wet) / (float)frames;
 	st->mix = p[kMix];
 	st->wet_mk = mk1;
+	// Duck: the wet dips while the input plays (folded into the wet's ramp)
+	{
+		float dk_step, dk0 = tg_duck_run(&st->duck, 0.5f * st->in_peak, p[kDuck], frames, st->sample_rate, &dk_step);
+		float wet1 = (wet + wet_step * (float)frames) * (dk0 + dk_step * (float)frames);
+		wet *= dk0;
+		wet_step = (wet1 - wet) / (float)frames;
+	}
 	st->primed = 1;
 
 	// Asleep: input and tail below -80 dB long enough that nothing's in flight
@@ -387,10 +397,12 @@ static void abyssverb_process(void* state, const mp_fx_block* blk)
 
 	// The network ticks once every four frames; the output steps in a
 	// straight line between ticks, four frames behind
+	float in_pk = 0.0f;
 	for (unsigned i = 0; i < frames; i++)
 	{
 		float xl = in_l[i], xr = in_r[i];
 		float x = xl + xr;
+		in_pk = fmaxf(in_pk, fabsf(x));
 		in_hp += (x - in_hp) * hp_coef;
 		in_lp += ((x - in_hp) - in_lp) * lp_coef;
 		acc += in_lp;
@@ -422,6 +434,7 @@ static void abyssverb_process(void* state, const mp_fx_block* blk)
 	}
 	st->phase = phase;
 	st->pending = acc;
+	st->in_peak = in_pk;
 	st->w_l = wl;
 	st->w_r = wr;
 

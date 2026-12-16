@@ -48,7 +48,7 @@
 #define kWindow		1500.0f		// The shifter's head spacing, ticks (62 ms)
 #define kModMax		6.0f		// Mod depth at 100%, ticks
 
-enum { kShimmer, kDecay, kRise, kInterval, kSize, kTone, kLowCut, kPre, kFreeze, kMix, kMod, kParamCount };
+enum { kShimmer, kDecay, kRise, kInterval, kSize, kTone, kLowCut, kPre, kDetune, kDuck, kFreeze, kMix, kMod, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -60,6 +60,8 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "tone",   "Tone",     1000.0f, 11000.0f, 6000.0f, mp_unit_hz,  mp_curve_exp },
 	{ "lowc",   "Low Cut",  20.0f, 1000.0f, 150.0f, mp_unit_hz,      mp_curve_exp },
 	{ "pre",    "Pre",      0.0f,  150.0f,  20.0f,  mp_unit_ms,      mp_curve_linear },
+	{ "detune", "Detune",   0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
+	{ "duck",   "Duck",     0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "freeze", "Freeze",   0.0f,  1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "mix",    "Mix",      0.0f,  1.0f,    0.35f,  mp_unit_percent, mp_curve_linear },
 	{ "mod",    "Mod",      0.0f,  1.0f,    0.4f,   mp_unit_percent, mp_curve_linear },
@@ -68,7 +70,7 @@ static const mp_param_desc k_params[kParamCount] =
 static const char* const k_interval_names[] = { "Octave", "Fifth", "Oct+Fifth", "Down Oct" };
 static const float k_ratios[4] = { 2.0f, 1.4983071f, 2.9966142f, 0.5f };
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, k_interval_names, 0, 0, 0, 0, k_off_on, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, k_interval_names, 0, 0, 0, 0, 0, 0, k_off_on, 0, 0 };
 
 // The network's lengths at Size 100% (ticks at 12 kHz, 80 to 121 ms), and
 // the diffusers'
@@ -97,6 +99,9 @@ typedef struct
 	tg_ramp		mix;
 	unsigned	primed;
 	unsigned	quiet, hold;
+	tg_duck		duck;
+	float		in_peak;		// Last block's input peak (pair sums), for Duck
+	float		det_phase;		// Detune's slow drift
 } halorise_state;
 
 
@@ -224,6 +229,11 @@ static void halorise_process(void* state, const mp_fx_block* blk)
 	if (3u < iv)
 		iv = 3u;
 	float ratio = k_ratios[iv];
+	// Detune: the shifter's pitch drifts up to 30 cents either way at about
+	// 0.3 Hz, so each pass comes back a little off and the halo choruses
+	// against the tail (one shifter, so it moves rather than splits)
+	st->det_phase = tg_wrap(st->det_phase + 0.3f * (float)frames / st->sample_rate);
+	ratio *= tg_pow2(p[kDetune] * (30.0f / 1200.0f) * tg_sin1(st->det_phase));
 	float sh_inc = (1.0f - ratio) / kWindow;				// Head phase per tick
 	float shim = freeze ? 0.0f : 0.55f * p[kShimmer];
 	float rise = p[kRise];
@@ -239,6 +249,8 @@ static void halorise_process(void* state, const mp_fx_block* blk)
 
 	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
 	st->primed = 1;
+	float dk_step, dk = tg_duck_run(&st->duck, st->in_peak, p[kDuck], frames, st->sample_rate, &dk_step);
+	float in_pk = 0.0f;
 
 	// Locals, so they stay in registers
 	short* const buf = st->buf;
@@ -295,6 +307,7 @@ static void halorise_process(void* state, const mp_fx_block* blk)
 #define IN_LP(j)	(in_l[j] + in_r[j])
 #define IN_TICK(x) \
 		{ \
+			in_pk = fmaxf(in_pk, fabsf(x)); \
 			in_lp += ((x) * ig - in_lp) * in_lp_c; \
 			in_hp += (in_lp - in_hp) * lowc_c; \
 			xt[nt++] = in_lp - in_hp; \
@@ -506,9 +519,10 @@ static void halorise_process(void* state, const mp_fx_block* blk)
 #define OUT(j, wl, wr) \
 		{ \
 			float il = in_l[j], ir = in_r[j]; \
-			out_l[j] = il + ((wl) - il) * mix; \
-			out_r[j] = ir + ((wr) - ir) * mix; \
+			out_l[j] = il + ((wl) * dk - il) * mix; \
+			out_r[j] = ir + ((wr) * dk - ir) * mix; \
 			mix += mix_step; \
+			dk += dk_step; \
 		}
 		if (ph0  &&  0u < n)						// This chunk starts on a tick
 		{
@@ -568,6 +582,7 @@ static void halorise_process(void* state, const mp_fx_block* blk)
 	st->ph = ph;
 	st->tail_peak = peak;
 	tg_ramp_end(&st->mix, p[kMix]);
+	st->in_peak = 0.25f * in_pk;			// (Pairs of frames, both sides)
 }
 
 static unsigned halorise_tail(void* state)

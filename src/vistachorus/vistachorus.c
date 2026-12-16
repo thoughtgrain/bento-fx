@@ -19,6 +19,11 @@
 //  LFO (the triangle's even sweep is the classic ensemble sound). With no
 //  input, it sleeps.
 //
+//  Voices picks how many taps per side, 1 to 3: one is a plain chorus or
+//  vibrato, three the ensemble. Sync locks the voices to the song (4 bars
+//  to 1/16), a third of a cycle apart, instead of drifting at their own
+//  rates.
+//
 
 #include "../tg_dsp.h"
 
@@ -26,7 +31,7 @@
 #define kVoices		3
 #define kSub		8u			// Ticks between LFO updates (16 frames)
 
-enum { kDepth, kSpeed, kWidth, kShape, kAge, kHPF, kMix, kParamCount };
+enum { kDepth, kSpeed, kWidth, kShape, kVoiceCount, kSync, kAge, kHPF, kMix, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -34,6 +39,8 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "speed", "Speed", 0.05f, 8.0f,    0.6f,  mp_unit_hz,      mp_curve_exp },
 	{ "width", "Width", 0.0f,  1.0f,    0.8f,  mp_unit_percent, mp_curve_linear },
 	{ "shape", "Shape", 0.0f,  1.0f,    0.0f,  mp_unit_choice,  mp_curve_linear },
+	{ "voices", "Voices", 0.0f, 2.0f,   2.0f,  mp_unit_choice,  mp_curve_linear },
+	{ "sync",  "Sync",  0.0f,  7.0f,    0.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "age",   "Age",   0.0f,  1.0f,    0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "hpf",   "HPF",   20.0f, 2000.0f, 150.0f, mp_unit_hz,     mp_curve_exp },
 	{ "mix",   "Mix",   0.0f,  1.0f,    0.5f,  mp_unit_percent, mp_curve_linear },
@@ -41,7 +48,8 @@ static const mp_param_desc k_params[kParamCount] =
 
 
 static const char* const k_shape_names[] = { "Sine", "Tri" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, k_shape_names, 0, 0, 0 };
+static const char* const k_voice_names[] = { "1", "2", "3" };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, k_shape_names, k_voice_names, k_tg_sync_names, 0, 0, 0 };
 
 static const float k_centers[kVoices] = { 9.0f, 13.0f, 17.5f };		// ms
 static const float k_rates[kVoices] = { 1.0f, 0.83f, 1.21f };		// Relative LFO speeds
@@ -118,6 +126,27 @@ static void vistachorus_process(void* state, const mp_fx_block* blk)
 	float ms = 0.001f * tick_rate;
 	float hp_coef = tg_onepole_coef(p[kHPF], st->sample_rate);
 	float inc = p[kSpeed] / tick_rate;
+	// Voices: how many taps per side (fewer is thinner, and lighter)
+	unsigned nv = tg_choice(p[kVoiceCount]) + 1u;
+	if (kVoices < nv)
+		nv = kVoices;
+	// Sync: the voices lock to the song, a third of a cycle apart, all at
+	// the synced rate (free, they run at their own multiples of Speed)
+	unsigned sync = tg_choice(p[kSync]);
+	if (TG_SYNC_COUNT <= sync)
+		sync = TG_SYNC_COUNT - 1u;
+	float rates[kVoices] = { k_rates[0], k_rates[1], k_rates[2] };
+	if (sync)
+	{
+		float steps = k_tg_sync_steps[sync];
+		inc = 1.0f / (steps * tg_step_frames(blk->transport, st->sample_rate) * 0.5f);	// Per tick (two frames)
+		for (unsigned v = 0; v < kVoices; v++)
+		{
+			rates[v] = 1.0f;
+			if (blk->transport->playing)
+				st->phase[v] = tg_wrap(tg_sync_phase(blk->transport, steps) + (float)v * (1.0f / 3.0f));
+		}
+	}
 	unsigned tri = tg_choice(p[kShape]);
 	float age = p[kAge];
 	float age_coef = tg_onepole_coef(10000.0f * tg_exp2(-2.0f * age), tick_rate);	// 10 kHz .. 2.5 kHz
@@ -155,9 +184,28 @@ static void vistachorus_process(void* state, const mp_fx_block* blk)
 		dr[v] = st->dr[v];
 		sl[v] = sr[v] = 0.0f;
 	}
-	const float scale = 1.0f / (32767.0f * 1.7320508f);	// Short to float, and the three voices add in power (1/sqrt 3)
+	static const float k_vscale[kVoices] = { 1.0f, 0.70710678f, 0.57735027f };	// The voices add in power (1/sqrt n)
+	const float scale = k_vscale[nv - 1u] / 32767.0f;
 	unsigned ticks_to_update = 0;
 	float depth = depth0;
+
+#define TAPS(N) \
+	_Pragma("GCC unroll 3") \
+	for (unsigned v = 0; v < (N); v++) \
+	{ \
+				unsigned a = (unsigned)dl[v], b = (unsigned)dr[v]; \
+				float fa = dl[v] - (float)a, fb = dr[v] - (float)b; \
+				float a0 = (float)data[(pos - a) & (kLineTicks - 1u)], a1 = (float)data[(pos - a - 1u) & (kLineTicks - 1u)]; \
+				float b0 = (float)data[(pos - b) & (kLineTicks - 1u)], b1 = (float)data[(pos - b - 1u) & (kLineTicks - 1u)]; \
+				if (!full  &&  filled <= a + 1u) \
+					a0 = a1 = 0.0f; \
+				if (!full  &&  filled <= b + 1u) \
+					b0 = b1 = 0.0f; \
+				tl += a0 + (a1 - a0) * fa; \
+				tr += b0 + (b1 - b0) * fb; \
+				dl[v] += sl[v]; \
+				dr[v] += sr[v]; \
+	}
 
 	for (unsigned i = 0; i < frames; i++)
 	{
@@ -185,7 +233,7 @@ static void vistachorus_process(void* state, const mp_fx_block* blk)
 				depth += depth_step * (float)(2u * kSub);
 				for (unsigned v = 0; v < kVoices; v++)
 				{
-					st->phase[v] = tg_wrap(st->phase[v] + inc * k_rates[v] * (float)kSub);
+					st->phase[v] = tg_wrap(st->phase[v] + inc * rates[v] * (float)kSub);
 					float swing = fminf(depth, 1.0f) * 6.0f * ms * lfo_of(st->phase[v], tri);
 					sl[v] = (k_centers[v] * ms + swing - dl[v]) * (1.0f / (float)kSub);
 					sr[v] = (k_centers[v] * ms - swing - dr[v]) * (1.0f / (float)kSub);
@@ -200,21 +248,11 @@ static void vistachorus_process(void* state, const mp_fx_block* blk)
 			filled += (filled < kLineTicks);
 			float tl = 0.0f, tr = 0.0f;
 			unsigned full = (kLineTicks <= filled);
-#pragma GCC unroll 3
-			for (unsigned v = 0; v < kVoices; v++)
+			switch (nv)	// One unrolled loop per voice count
 			{
-				unsigned a = (unsigned)dl[v], b = (unsigned)dr[v];
-				float fa = dl[v] - (float)a, fb = dr[v] - (float)b;
-				float a0 = (float)data[(pos - a) & (kLineTicks - 1u)], a1 = (float)data[(pos - a - 1u) & (kLineTicks - 1u)];
-				float b0 = (float)data[(pos - b) & (kLineTicks - 1u)], b1 = (float)data[(pos - b - 1u) & (kLineTicks - 1u)];
-				if (!full  &&  filled <= a + 1u)
-					a0 = a1 = 0.0f;
-				if (!full  &&  filled <= b + 1u)
-					b0 = b1 = 0.0f;
-				tl += a0 + (a1 - a0) * fa;
-				tr += b0 + (b1 - b0) * fb;
-				dl[v] += sl[v];
-				dr[v] += sr[v];
+			case 1u: TAPS(1) break;
+			case 2u: TAPS(2) break;
+			default: TAPS(3) break;
 			}
 			pos++;
 			tl *= scale;
@@ -242,6 +280,7 @@ static void vistachorus_process(void* state, const mp_fx_block* blk)
 		mix += mix_step;
 	}
 
+#undef TAPS
 	st->pos = pos;
 	st->filled = filled;
 	st->odd = odd;

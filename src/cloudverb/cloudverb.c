@@ -54,7 +54,7 @@
 #define kLines		8
 #define kModMax		18.0f		// Mod depth at 100%, ticks either way (1.5 ms)
 
-enum { kDecay, kBloom, kSize, kPre, kMod, kSpeed, kTone, kHPF, kFreeze, kMix, kWidth, kParamCount };
+enum { kDecay, kBloom, kSize, kPre, kMod, kSpeed, kTone, kHPF, kDuck, kFreeze, kMix, kWidth, kParamCount };
 
 #define CLOUD_PARAMS(pre_max) \
 	{ "dec",   "Decay",  0.3f,   60.0f,   6.0f,   mp_unit_none,    mp_curve_exp }, \
@@ -65,6 +65,7 @@ enum { kDecay, kBloom, kSize, kPre, kMod, kSpeed, kTone, kHPF, kFreeze, kMix, kW
 	{ "speed", "Speed",  0.05f,  3.0f,    0.5f,   mp_unit_hz,      mp_curve_exp }, \
 	{ "tone",  "Tone",   0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear }, \
 	{ "hpf",   "HPF",    20.0f,  1000.0f, 120.0f, mp_unit_hz,      mp_curve_exp }, \
+	{ "duck",  "Duck",   0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear }, \
 	{ "freeze", "Freeze", 0.0f,  1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear }, \
 	{ "mix",   "Mix",    0.0f,   1.0f,    0.35f,  mp_unit_percent, mp_curve_linear }, \
 	{ "width", "Width",  0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear }
@@ -87,7 +88,7 @@ static const mp_param_desc k_params_live[kLiveCount] =
 
 static const char* const k_off_on[] = { "Off", "On" };
 static const char* const* const k_choices[kParamCount] =
-	{ 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, 0, 0 };
+	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, 0, 0 };
 
 // Each line's length as a share of the longest (no simple ratios between them)
 static const float k_rel[kLines] = { 0.381f, 0.447f, 0.519f, 0.601f, 0.683f, 0.771f, 0.879f, 1.0f };
@@ -138,6 +139,8 @@ typedef struct
 	unsigned	primed;
 	float		tail_peak;
 	unsigned	quiet, hold;
+	tg_duck		duck;
+	float		in_peak;		// Last block's input peak (L + R), for Duck
 } cloud_state;
 
 // Per-block settings for the network
@@ -350,6 +353,14 @@ static void cloud_process_p(void* state, const mp_fx_block* blk, const float* p,
 	float dry_step = (tg_clamp(2.0f - 2.0f * mix1, 0.0f, 1.0f) - dry) / (float)frames;
 	float wet_step = (tg_clamp(2.0f * mix1, 0.0f, 1.0f) - wet) / (float)frames;
 	st->mix = mix1;
+	// Duck: the wet dips while the input plays (folded into the wet's ramp)
+	if (0.0f < p[kDuck]  ||  st->duck.gain < 1.0f)
+	{
+		float dk_step, dk0 = tg_duck_run(&st->duck, 0.5f * st->in_peak, p[kDuck], frames, st->sample_rate, &dk_step);
+		float wet1 = (wet + wet_step * (float)frames) * (dk0 + dk_step * (float)frames);
+		wet *= dk0;
+		wet_step = (wet1 - wet) / (float)frames;
+	}
 	st->primed = 1;
 
 	// Asleep: input and tail below -80 dB long enough that nothing's in flight
@@ -413,12 +424,14 @@ static void cloud_process_p(void* state, const mp_fx_block* blk, const float* p,
 	float wl = st->w_l, wr = st->w_r, dwl = st->dw_l, dwr = st->dw_r;
 	unsigned phase = st->phase;
 	unsigned checked = (st->filled < st->ring_max);
+	float in_pk = 0.0f;
 
 	// The frame loop, twice: with Mix ramping, and (most of the time) without
 #define FRAME_LOOP(RAMP) \
 	for (unsigned i = 0; i < frames; i++) \
 	{ \
 		float xl = in_l[i], xr = in_r[i]; \
+		in_pk = fmaxf(in_pk, fabsf(xl + xr)); \
 		in_lp += (0.5f * (xl + xr) - in_lp) * lp_coef; \
 		acc += in_lp; \
 		wl += dwl; \
@@ -461,6 +474,7 @@ static void cloud_process_p(void* state, const mp_fx_block* blk, const float* p,
 	st->tail_peak = fabsf(st->cur_l) + fabsf(st->cur_r) + fabsf(wl) + fabsf(wr);
 	st->in_hp = tg_flush(in_hp);
 	st->in_lp = tg_flush(in_lp);
+	st->in_peak = in_pk;
 	for (unsigned k = 0; k < kLines; k++)
 		st->shelf[k] = tg_flush(st->shelf[k]);
 }
