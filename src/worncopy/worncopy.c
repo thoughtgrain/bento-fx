@@ -40,7 +40,7 @@
 
 #define kLineFrames	16384u		// Half-rate stereo frames: 0.68 s at 48 kHz, 64 KB
 
-enum { kWow, kFailure, kFlutter, kSaturate, kModel, kGens, kStop, kHiss, kTone, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kWidth, kParamCount };
+enum { kWow, kFailure, kFlutter, kSaturate, kModel, kGens, kStop, kHiss, kTone, kMix, kWidth, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -54,18 +54,14 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "hiss",  "Hiss",     0.0f,   1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "tone",  "Tone",     -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "mix",   "Mix",      0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
-	TG_MOD_PARAMS(9),
 	{ "width", "Width",    0.0f,   1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 };
 
-// The mod LFO's destinations (Dest 1, 2, ...)
-static const unsigned char k_mod_to[] = { kWow, kFlutter, kSaturate, kFailure, kGens, kHiss, kTone, kWidth, kMix };
-static const char* const k_mod_names[] = { "Off", "Wow", "Flutter", "Saturate", "Failure", "Gens", "Hiss", "Tone", "Width", "Mix" };
 static const char* const k_model_names[] = { "Cassette", "VHS", "Reel", "Microcass" };
 // Stop: Off, or on with how long the motor takes to stop (and spin back up)
 static const char* const k_stop_names[] = { "Off", "Quick", "Normal", "Slow" };
 static const float k_stop_s[4] = { 0.5f, 0.2f, 0.5f, 1.2f };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_model_names, 0, k_stop_names, 0, 0, 0, TG_MOD_CHOICES(k_mod_names), 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_model_names, 0, k_stop_names, 0, 0, 0, 0 };
 
 // The machines: band edges, hiss, wow and flutter scale, drive scale
 typedef struct { float lp, hp, hiss, wow, flutter, drive; } model;
@@ -103,7 +99,6 @@ typedef struct
 	tg_ramp		mix;
 	unsigned	primed;
 	unsigned	quiet, hold;
-	tg_mod		mod;				// The mod LFO
 } worncopy_state;
 
 
@@ -159,8 +154,7 @@ static inline float hs_tap(const tg_hstereo* h, float d, unsigned ch)
 static void worncopy_process(void* state, const mp_fx_block* blk)
 {
 	worncopy_state* st = (worncopy_state*)state;
-	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = blk->params;
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate;
 	unsigned stop_on = tg_choice(p[kStop]);

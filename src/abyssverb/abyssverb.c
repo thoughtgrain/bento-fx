@@ -32,7 +32,7 @@
 #define kPreSize	2048u		// 170 ms at 12 kHz
 #define kModMax		9.0f		// Mod depth at 100%, ticks (0.75 ms)
 
-enum { kDecay, kMix, kPre, kFreq, kGain, kHPF, kLPF, kMod, kFreeze, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
+enum { kDecay, kMix, kPre, kFreq, kGain, kHPF, kLPF, kMod, kFreeze, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -45,15 +45,11 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "lpf",  "LPF",   500.0f, 20000.0f, 12000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "mod",  "Mod",   0.0f,   1.0f,     0.25f,    mp_unit_percent, mp_curve_linear },
 	{ "freeze", "Freeze", 0.0f, 1.0f,    0.0f,     mp_unit_choice,  mp_curve_linear },
-	TG_MOD_PARAMS(6),
 };
 
-// The mod LFO's destinations (Dest 1, 2, ...): Freq, Gain, HPF, LPF, Mix, Mod
-static const unsigned char k_mod_to[] = { kFreq, kGain, kHPF, kLPF, kMix, kMod };
-static const char* const k_mod_names[] = { "Off", "Freq", "Gain", "HPF", "LPF", "Mix", "Mod" };
 
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, k_off_on };
 
 // Full line lengths at 12 kHz, and where their rings sit (2048 shorts each)
 static const unsigned k_len[kLines] = { 599, 727, 853, 967, 1103, 1249, 1361, 1499 };
@@ -88,7 +84,6 @@ typedef struct
 	float		mix;
 	float		wet_mk;			// The full-wet makeup (dB) last block ended on
 	unsigned	primed;
-	tg_mod		mod;			// The mod LFO
 } abyssverb_state;
 
 // Per-block settings for the network
@@ -275,8 +270,7 @@ static float wet_gain(float mix, float mk_db)
 static void abyssverb_process(void* state, const mp_fx_block* blk)
 {
 	abyssverb_state* st = (abyssverb_state*)state;
-	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = blk->params;
 	unsigned frames = blk->frames;
 	const float* in_l = blk->in_l;
 	const float* in_r = blk->in_r;

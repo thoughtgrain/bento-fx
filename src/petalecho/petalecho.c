@@ -23,7 +23,7 @@
 #define kHalfFrames		16384u						// Per channel: 341 ms of half-rate samples
 #define kMaxDelay		(2.0f * (float)kHalfFrames - 64.0f)
 
-enum { kFeedback, kTime, kDrive, kFilter, kWidth, kMod, kAge, kDuck, kFreeze, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kSkew, kParamCount };
+enum { kFeedback, kTime, kDrive, kFilter, kWidth, kMod, kAge, kDuck, kFreeze, kMix, kSkew, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -37,16 +37,12 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "duck",  "Duck",   0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "freeze", "Freeze", 0.0f, 1.0f,  0.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "mix",   "Mix",    0.0f,  1.0f,  0.35f, mp_unit_percent, mp_curve_linear },
-	TG_MOD_PARAMS(9),
 	{ "skew",  "Skew",   -1.0f, 1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 };
 
-// The mod LFO's destinations (Dest 1, 2, ...): Fdbk, Filter, Drive, Mod, Skew, Width, Age, Duck, Mix
-static const unsigned char k_mod_to[] = { kFeedback, kFilter, kDrive, kMod, kSkew, kWidth, kAge, kDuck, kMix };
-static const char* const k_mod_names[] = { "Off", "Fdbk", "Filter", "Drive", "Mod", "Skew", "Width", "Age", "Duck", "Mix" };
 
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, k_tg_div_names, 0, 0, 0, 0, 0, 0, k_off_on, 0, TG_MOD_CHOICES(k_mod_names), 0 };
+static const char* const* const k_choices[kParamCount] = { 0, k_tg_div_names, 0, 0, 0, 0, 0, 0, k_off_on, 0, 0 };
 
 typedef struct
 {
@@ -65,7 +61,6 @@ typedef struct
 	float			held_l, held_r;	// Age's sample hold
 	unsigned		hold_count;
 	unsigned		quiet, hold;
-	tg_mod		mod;			// The mod LFO
 } petalecho_state;
 
 
@@ -106,8 +101,7 @@ static inline float read_half(const short* data, unsigned pos, unsigned filled, 
 static void petalecho_process(void* state, const mp_fx_block* blk)
 {
 	petalecho_state* st = (petalecho_state*)state;
-	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = blk->params;
 	unsigned frames = blk->frames;
 
 	unsigned div = tg_choice(p[kTime]);

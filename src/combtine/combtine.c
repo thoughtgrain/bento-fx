@@ -36,7 +36,7 @@
 
 #define kLineTicks		4096u		// 170 ms at 24 kHz: down to 20 Hz an octave below
 
-enum { kFreq, kFeedback, kDetune, kLPF, kLow, kKeytrk, kSign, kSpeed, kDepth, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kPhase, kParamCount };
+enum { kFreq, kFeedback, kDetune, kLPF, kLow, kKeytrk, kSign, kSpeed, kDepth, kMix, kPhase, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -50,16 +50,12 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "speed",  "Speed",  0.125f, 64.0f,    8.0f,     mp_unit_none,    mp_curve_exp },	// Steps per cycle
 	{ "depth",  "Depth",  0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 	{ "mix",    "Mix",    0.0f,   1.0f,     1.0f,     mp_unit_percent, mp_curve_linear },
-	TG_MOD_PARAMS(8),
 	{ "phase",  "Phase",  0.0f,   4.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
 };
 
-// The mod LFO's destinations (Dest 1, 2, ...): Freq, Fdbk, LPF, Detune, Depth, Speed, Low, Mix
-static const unsigned char k_mod_to[] = { kFreq, kFeedback, kLPF, kDetune, kDepth, kSpeed, kLow, kMix };
-static const char* const k_mod_names[] = { "Off", "Freq", "Fdbk", "LPF", "Detune", "Depth", "Speed", "Low", "Mix" };
 
 static const char* const k_sign_names[] = { "Plus", "Minus" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_sign_names, 0, 0, 0, TG_MOD_CHOICES(k_mod_names), k_tg_phase_names };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_sign_names, 0, 0, 0, k_tg_phase_names };
 
 typedef struct
 {
@@ -80,7 +76,6 @@ typedef struct
 	float		lowo[2];		// And one off its output
 	float		tail_peak;
 	unsigned	quiet, hold;
-	tg_mod		mod;			// The mod LFO
 } combtine_state;
 
 
@@ -109,8 +104,7 @@ static void combtine_init(void* state, const mp_init_info* info)
 static void combtine_process(void* state, const mp_fx_block* blk)
 {
 	combtine_state* st = (combtine_state*)state;
-	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = blk->params;
 	unsigned frames = blk->frames;
 	float tick_rate = 0.5f * st->sample_rate;
 

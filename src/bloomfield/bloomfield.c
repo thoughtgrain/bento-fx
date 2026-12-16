@@ -47,7 +47,7 @@
 #define kCatch		600u		// Wait after a note starts before the pad records (25 ms)
 #define kEdge		48.0f		// Fades at a repeat's ends (2 ms)
 
-enum { kFreeze, kGlitch, kSize, kSens, kOctave, kSwell, kSustain, kError, kTexture, kHold, kMix, kMDest, kMDepth, kMRate, kMSync, kSpread, kParamCount };
+enum { kFreeze, kGlitch, kSize, kSens, kOctave, kSwell, kSustain, kError, kTexture, kHold, kMix, kSpread, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -62,16 +62,12 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "tex",    "Texture", -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "hold",   "Hold",    0.0f,   1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "mix",    "Mix",     0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
-	TG_MOD_PARAMS_SINE(9),			// No LFO Wave (sine only): the 16-control limit
 	{ "spread", "Spread",  0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
 };
 
-// The mod LFO's destinations (Dest 1, 2, ...)
-static const unsigned char k_mod_to[] = { kFreeze, kGlitch, kSize, kSwell, kSustain, kError, kTexture, kSpread, kMix };
-static const char* const k_mod_names[] = { "Off", "Freeze", "Glitch", "Size", "Swell", "Sustain", "Error", "Texture", "Spread", "Mix" };
 static const char* const k_octave_names[] = { "Down", "Off", "Up" };
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_octave_names, 0, 0, 0, 0, k_off_on, 0, TG_MOD_CHOICES_SINE(k_mod_names), 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_octave_names, 0, 0, 0, 0, k_off_on, 0, 0 };
 
 typedef struct
 {
@@ -127,7 +123,6 @@ typedef struct
 	tg_ramp		mix;
 	unsigned	primed;
 	unsigned	quiet, hold;
-	tg_mod		mod;			// The mod LFO
 } bloomfield_state;
 
 
@@ -218,8 +213,7 @@ static __attribute__((noinline)) void new_grain(grain* g, unsigned* seed, float 
 static void bloomfield_process(void* state, const mp_fx_block* blk)
 {
 	bloomfield_state* st = (bloomfield_state*)state;
-	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, TG_MOD_SINE_ONLY | kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = blk->params;
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate, hr = 0.5f * sr;
 	unsigned* const buf = st->buf;

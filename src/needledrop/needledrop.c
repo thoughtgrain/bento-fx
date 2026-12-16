@@ -30,7 +30,7 @@
 #define kLineFrames		2048u		// 42 ms of stereo, interleaved 16-bit
 #define kSub			16u			// Frames between Wow updates
 
-enum { kWear, kCrackle, kDensity, kHiss, kRumble, kWow, kSpeed, kWidth, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
+enum { kWear, kCrackle, kDensity, kHiss, kRumble, kWow, kSpeed, kWidth, kMix, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -43,15 +43,11 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "speed",  "Speed",   0.0f, 2.0f, 0.0f, mp_unit_choice,  mp_curve_linear },
 	{ "width",  "Width",   0.0f, 1.0f, 0.8f, mp_unit_percent, mp_curve_linear },
 	{ "mix",    "Mix",     0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
-	TG_MOD_PARAMS(8),
 };
 
-// The mod LFO's destinations (Dest 1, 2, ...): Wear, Crackle, Density, Hiss, Rumble, Wow, Width, Mix
-static const unsigned char k_mod_to[] = { kWear, kCrackle, kDensity, kHiss, kRumble, kWow, kWidth, kMix };
-static const char* const k_mod_names[] = { "Off", "Wear", "Crackle", "Density", "Hiss", "Rumble", "Wow", "Width", "Mix" };
 
 static const char* const k_speed_names[] = { "33", "45", "78" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_speed_names, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_speed_names, 0, 0 };
 
 // Per speed: turns per second (the wow rate), the top end's ceiling, and
 // how much more surface noise
@@ -79,7 +75,6 @@ typedef struct
 	tg_ramp		mix;
 	unsigned	primed;
 	unsigned	quiet, hold;
-	tg_mod		mod;			// The mod LFO
 } needledrop_state;
 
 
@@ -115,8 +110,7 @@ static inline float rnd01(unsigned* seed)
 static void needledrop_process(void* state, const mp_fx_block* blk)
 {
 	needledrop_state* st = (needledrop_state*)state;
-	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = blk->params;
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate;
 	const float* in_l = blk->in_l;
