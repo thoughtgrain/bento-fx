@@ -26,7 +26,7 @@
 #define kTaps			3
 #define kSub			16u			// Frames between tap updates
 
-enum { kSpeed, kFeedback, kDepth, kTune, kLPF, kSync, kThru, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
+enum { kSpeed, kFeedback, kDepth, kTune, kLPF, kSync, kThru, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -37,15 +37,11 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "lpf",   "LPF",   500.0f, 20000.0f, 8000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "sync",  "Sync",  0.0f,   7.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "thru",  "Thru-0", 0.0f,  1.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
-	TG_MOD_PARAMS(5),
 };
 
-// The mod LFO's destinations (Dest 1, 2, ...): Tune, Fdbk, Depth, Speed, LPF
-static const unsigned char k_mod_to[] = { kTune, kFeedback, kDepth, kSpeed, kLPF };
-static const char* const k_mod_names[] = { "Off", "Tune", "Fdbk", "Depth", "Speed", "LPF" };
 
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, k_tg_sync_names, k_off_on, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, k_tg_sync_names, k_off_on };
 
 typedef struct
 {
@@ -58,7 +54,6 @@ typedef struct
 	tg_ramp		depth;
 	unsigned	primed;
 	unsigned	quiet, hold;
-	tg_mod		mod;			// The mod LFO
 } spiralflange_state;
 
 
@@ -96,8 +91,7 @@ static inline void read2(const short* ring, unsigned pos, float d, float* l, flo
 static void spiralflange_process(void* state, const mp_fx_block* blk)
 {
 	spiralflange_state* st = (spiralflange_state*)state;
-	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = blk->params;
 	unsigned frames = blk->frames;
 
 	// Asleep: no input, and the feedback has died away

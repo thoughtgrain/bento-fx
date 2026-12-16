@@ -21,7 +21,7 @@
 
 #include "../tg_dsp.h"
 
-enum { kThresh, kRatio, kMakeup, kAttack, kRelease, kKnee, kAuto, kSCHPF, kGlue, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
+enum { kThresh, kRatio, kMakeup, kAttack, kRelease, kKnee, kAuto, kSCHPF, kGlue, kMix, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -35,17 +35,13 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "schp", "SC HPF",  20.0f,  500.0f,  20.0f,  mp_unit_hz,      mp_curve_exp },
 	{ "glue", "Glue",    0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "mix",  "Mix",     0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
-	TG_MOD_PARAMS(8),
 };
 
-// The mod LFO's destinations (Dest 1, 2, ...): Thresh, Makeup, Attack, Release, Knee, Glue, SC HPF, Mix
-static const unsigned char k_mod_to[] = { kThresh, kMakeup, kAttack, kRelease, kKnee, kGlue, kSCHPF, kMix };
-static const char* const k_mod_names[] = { "Off", "Thresh", "Makeup", "Attack", "Release", "Knee", "Glue", "SC HPF", "Mix" };
 
 static const char* const k_ratio_names[] = { "1.5:1", "2:1", "3:1", "4:1", "6:1", "8:1", "16:1", "20:1" };
 static const float k_ratios[] = { 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f, 16.0f, 20.0f };
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, k_ratio_names, 0, 0, 0, 0, k_off_on, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, k_ratio_names, 0, 0, 0, 0, k_off_on, 0, 0, 0 };
 
 typedef struct
 {
@@ -56,7 +52,6 @@ typedef struct
 	float		held;			// Glue: the reduction, averaged over about 300 ms
 	tg_ramp		makeup, mix;
 	unsigned	primed;
-	tg_mod		mod;			// The mod LFO
 } squeeze_state;
 
 
@@ -78,8 +73,7 @@ static void squeeze_init(void* state, const mp_init_info* info)
 static void squeeze_process(void* state, const mp_fx_block* blk)
 {
 	squeeze_state* st = (squeeze_state*)state;
-	float mod_copy[kParamCount];
-	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
+	const float* p = blk->params;
 	unsigned frames = blk->frames;
 
 	unsigned r = tg_choice(p[kRatio]);
