@@ -99,6 +99,7 @@ typedef struct
 	float		tail_peak;
 	unsigned	quiet, hold;
 	float		mix;
+	float		wet_mk;			// The full-wet makeup (dB) last block ended on
 	unsigned	primed;
 	tg_mod		mod;			// The mod LFO
 } ironverb_state;
@@ -238,6 +239,27 @@ static __attribute__((noinline)) void tick_fast(ironverb_state* st, float x, con
 	core_tick(st, x, cs, 0u);
 }
 
+// The full-wet makeup, by Size (dB at 0, 25%, ... 100%), measured on a drum
+// mix: at 100% Mix it came out 4-8 dB under the dry.
+static const float k_wet_db[5] = { 3.3f, 3.3f, 6.8f, 6.2f, 7.0f };
+
+static float full_wet_makeup(float size)
+{
+	float x = tg_clamp(size, 0.0f, 1.0f) * 4.0f;
+	unsigned i = (unsigned)x;
+	if (3u < i)
+		i = 3u;
+	return k_wet_db[i] + (k_wet_db[i + 1u] - k_wet_db[i]) * (x - (float)i);
+}
+
+// The wet's gain: full by 50% Mix (the dry stays full up to there), and past
+// 50%, as the dry fades out, the makeup comes in, all of it at 100%
+static float wet_gain(float mix, float mk_db)
+{
+	float over = tg_clamp(2.0f * mix - 1.0f, 0.0f, 1.0f);
+	return tg_clamp(2.0f * mix, 0.0f, 1.0f) * tg_db(mk_db * over);
+}
+
 static void ironverb_process(void* state, const mp_fx_block* blk)
 {
 	ironverb_state* st = (ironverb_state*)state;
@@ -252,10 +274,13 @@ static void ironverb_process(void* state, const mp_fx_block* blk)
 	unsigned freeze = blk->engaged  &&  tg_choice(p[kFreeze]);
 
 	float mix0 = st->primed ? st->mix : p[kMix];
-	float dry = tg_clamp(2.0f - 2.0f * mix0, 0.0f, 1.0f), wet = tg_clamp(2.0f * mix0, 0.0f, 1.0f);
+	float mk1 = full_wet_makeup(p[kSize]);
+	float mk0 = st->primed ? st->wet_mk : mk1;
+	float dry = tg_clamp(2.0f - 2.0f * mix0, 0.0f, 1.0f), wet = wet_gain(mix0, mk0);
 	float dry_step = (tg_clamp(2.0f - 2.0f * p[kMix], 0.0f, 1.0f) - dry) / (float)frames;
-	float wet_step = (tg_clamp(2.0f * p[kMix], 0.0f, 1.0f) - wet) / (float)frames;
+	float wet_step = (wet_gain(p[kMix], mk1) - wet) / (float)frames;
 	st->mix = p[kMix];
+	st->wet_mk = mk1;
 	st->primed = 1;
 
 	// Asleep: input and tail below -80 dB long enough that nothing's in flight

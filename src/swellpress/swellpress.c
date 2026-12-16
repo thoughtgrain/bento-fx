@@ -12,7 +12,8 @@
 //  limiter (infinite ratio), and past that it over-compresses, so the
 //  harder you play, the quieter it gets, and the release slows down: sag,
 //  like a pedal on a dying battery. The level the compression takes at Sens
-//  comes back automatically, so turning Dynamics up holds the level.
+//  comes back automatically, plus a measured 8 dB more at full sag, so
+//  turning Dynamics up holds the level.
 //
 //  Physics: in the middle the reduction follows the level the ordinary way
 //  (Attack and Release). Left hangs it on a spring that tracks that, tuned
@@ -22,7 +23,10 @@
 //  more the harder it works.
 //
 //  Swell: each new note (a jump in level) drops the gain to nothing and
-//  fades it back in, like a volume pedal. Dyn EQ tilts the tone around EQ
+//  fades it back in, like a volume pedal. On a busy part the gain never
+//  gets all the way back, so a makeup (up to +18 dB) follows the energy
+//  that gets through against the energy that went in, over about a
+//  second: the level holds while the attacks soften. Dyn EQ tilts the tone around EQ
 //  Freq by up to 9 dB in proportion to the reduction: up brightens what's
 //  being squeezed, down darkens it. Gate closes the sound between notes.
 //
@@ -62,6 +66,7 @@ typedef struct
 	float		gain;			// The gain it last reached (linear, before Output)
 	float		fast, slow;		// Swell's onset detector: two level followers
 	float		swell;			// Swell's gain now, 0..1
+	float		sw_in, sw_out;	// Energy into Swell and through it, over about a second, for the makeup
 	unsigned	falling;		// 1 while Swell is dropping the gain for a new note
 	unsigned	since;			// Ticks since the last onset
 	float		gate;			// The gate's gain now
@@ -81,6 +86,7 @@ static void swellpress_reset(void* state)
 	memset(st, 0, sizeof(*st));
 	st->sample_rate = sr;
 	st->gain = st->swell = st->gate = 1.0f;
+	st->sw_in = st->sw_out = 0.0f;
 	st->lo_g = st->hi_g = 1.0f;
 	st->seed = 0x2468ACE1u;
 	st->since = 1000000u;			// Ready for an onset straight away
@@ -119,8 +125,13 @@ static void swellpress_process(void* state, const mp_fx_block* blk)
 	float rel4 = coef4(tg_ms_coef(p[kRelease] * (1.0f + 3.0f * sag), sr));
 
 	// Automatic makeup: half of what the slope takes from a 0 dB signal, so
-	// Dynamics and Sens change the feel more than the level
-	float makeup_db = 0.5f * fminf(slope, 1.0f) * -thr;
+	// Dynamics and Sens change the feel more than the level, and past 50%
+	// (where louder comes out quieter) a measured 8 dB more at the top.
+	// Swell's own makeup is added below, from how far down it holds things.
+	float makeup_db = 0.5f * fminf(slope, 1.0f) * -thr + 8.0f * sag;
+	float sw_in = st->sw_in, sw_out = st->sw_out;
+	float swell_mk = (0.0f < p[kSwell]  &&  1e-9f < sw_in) ? tg_clamp(sqrtf(sw_in / fmaxf(sw_out, sw_in * (1.0f / 64.0f))), 1.0f, 8.0f) : 1.0f;	// Up to +18 dB
+	makeup_db += tg_gain_db(swell_mk);
 	tg_ramp_begin(&st->out, tg_db(p[kOutput] + makeup_db), frames, st->primed);
 	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
 	st->primed = 1;
@@ -140,6 +151,7 @@ static void swellpress_process(void* state, const mp_fx_block* blk)
 	float fast_r = coef4(tg_ms_coef(40.0f, sr));			// (It jumps straight up to a peak)
 	float slow_c = coef4(tg_ms_coef(120.0f, sr));
 	unsigned refractory = (unsigned)(0.06f * sr) >> 2;		// 60 ms between onsets, in ticks
+	float sw_c = coef4(tg_ms_coef(1000.0f, sr));			// Swell's level, over about a second
 
 	// Gate: threshold -80 .. -30 dB; opens in 1 ms, closes at Release
 	float gate_amt = p[kGate];
@@ -236,6 +248,9 @@ static void swellpress_process(void* state, const mp_fx_block* blk)
 			gate = 1.0f;
 
 		float target = tg_db_fast(-red) * swell * gate;
+		float l2 = level * level;
+		sw_in += (l2 - sw_in) * sw_c;
+		sw_out += (l2 * swell * swell - sw_out) * sw_c;
 		float g_step = (target - gain) / (float)n;
 
 		// Dyn EQ's band gains for this tick
@@ -268,6 +283,8 @@ static void swellpress_process(void* state, const mp_fx_block* blk)
 	st->fast = tg_flush(fast);
 	st->slow = tg_flush(slow);
 	st->swell = swell;
+	st->sw_in = tg_flush(sw_in);
+	st->sw_out = tg_flush(sw_out);
 	st->gate = gate;
 	st->lp[0] = tg_flush(lp_l);
 	st->lp[1] = tg_flush(lp_r);

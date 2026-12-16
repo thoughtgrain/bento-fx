@@ -65,6 +65,7 @@ typedef struct
 	unsigned	note;			// The note holding the envelope open
 	float		note_ratio;		// The last note, relative to C4
 	float		peak;			// How much is still in the filter
+	float		makeup;			// The Type makeup last block ended on (0: none yet)
 	unsigned	quiet, hold;
 	tg_mod		mod;			// The mod LFO
 } morphfilter_state;
@@ -89,6 +90,33 @@ static void morphfilter_init(void* state, const mp_init_info* info)
 }
 
 // Run the envelope for n frames
+// Makeup by Type (columns: 0, 25%, ... 100%) and Reso (rows: 0, 40%,
+// 80% and up), in dB, measured on pink noise with the cutoff at 1 kHz. The
+// morph crossfades outputs that are a quarter-cycle apart, which loses up
+// to 3 dB between types, and band-pass narrows as Reso rises: without this
+// the middle of the pad sat 8 dB under the dry.
+static const float k_makeup_db[3][5] =
+{
+	{ 0.8f, 5.8f, 6.3f, 8.6f, 5.0f },
+	{ 0.4f, 5.7f, 7.9f, 8.5f, 4.0f },
+	{ 0.0f, 4.9f, 11.4f, 7.2f, 1.6f },
+};
+
+static float type_makeup(float type, float reso)
+{
+	float tx = tg_clamp(type, 0.0f, 1.0f) * 4.0f, rx = tg_clamp(reso, 0.0f, 0.8f) * 2.5f;
+	unsigned ti = (unsigned)tx, ri = (unsigned)rx;
+	if (3u < ti)
+		ti = 3u;
+	if (1u < ri)
+		ri = 1u;
+	tx -= (float)ti;
+	rx -= (float)ri;
+	float a = k_makeup_db[ri][ti] + (k_makeup_db[ri][ti + 1u] - k_makeup_db[ri][ti]) * tx;
+	float b = k_makeup_db[ri + 1u][ti] + (k_makeup_db[ri + 1u][ti + 1u] - k_makeup_db[ri + 1u][ti]) * tx;
+	return tg_db(a + (b - a) * rx);
+}
+
 static void run_env(morphfilter_state* st, const float* p, unsigned n)
 {
 	if (n == 0)
@@ -210,6 +238,9 @@ static void morphfilter_process(void* state, const mp_fx_block* blk)
 	float w_lp = (t < 0.5f) ? 1.0f - 2.0f * t : 0.0f;
 	float w_hp = (0.5f < t) ? 2.0f * t - 1.0f : 0.0f;
 	float w_bp = 1.0f - w_lp - w_hp;
+	float mk1 = type_makeup(t, p[kReso]);
+	float mk = (0.0f < st->makeup) ? st->makeup : mk1, mk_step = (mk1 - mk) / (float)frames;
+	st->makeup = mk1;
 
 	// Drive: into the input (soft), and on the band state, where the
 	// resonance lives
@@ -236,10 +267,11 @@ static void morphfilter_process(void* state, const mp_fx_block* blk)
 				xl = tg_sat_soft(xl * in_gain) * in_norm;
 				xr = tg_sat_soft(xr * in_gain) * in_norm;
 			}
+			mk += mk_step;
 			tg_svf_out o = tg_svf_tick(&fl, xl, &c);
-			blk->out_l[i] = tg_safe(w_lp * o.lp + bp * o.bp + w_hp * o.hp);
+			blk->out_l[i] = tg_safe((w_lp * o.lp + bp * o.bp + w_hp * o.hp) * mk);
 			o = tg_svf_tick(&fr, xr, &c);
-			blk->out_r[i] = tg_safe(w_lp * o.lp + bp * o.bp + w_hp * o.hp);
+			blk->out_r[i] = tg_safe((w_lp * o.lp + bp * o.bp + w_hp * o.hp) * mk);
 			if (driven)
 			{
 				fl.ic1 = tg_sat(fl.ic1 * res_gain) * res_norm;

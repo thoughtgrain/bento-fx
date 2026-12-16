@@ -86,7 +86,7 @@ You don't have to copy them all. Each effect is its own folder (Cloud Verb and C
 | [Ring Bank](#ring-bank) | Filter | Reso / Sweep | Resonant filterbank: seven ringing bands that sing at the top, with a sweepable multimode contour |
 | [Six String](#six-string) | Filter | Style / Pitch | Pad only. Six plucked strings the sound plays: smooth hum, strummed on every hit, or snapped plucks |
 | [Spiral Flange](#spiral-flange) | Multi | Speed / Fdbk | Barber-pole flanger that sweeps forever in one direction |
-| [Squeeze](#squeeze) | Compressor | Thresh / Makeup | Stereo compressor with a sidechain high-pass |
+| [Squeeze](#squeeze) | Compressor | Thresh / Ratio | Stereo compressor with a sidechain high-pass |
 | [Step Echo](#step-echo) | Delay & Loop | Fdbk / Int B | Delay whose clock steps through intervals, so the repeats come back as a melody |
 | [Step Gate](#step-gate) | Other | Depth / Length | 16-step rhythmic gate locked to the song |
 | [Strip EQ](#strip-eq) | EQ | Mid Hz / Mid | Mixing-desk EQ: shelves, sweepable mid, cuts |
@@ -157,7 +157,7 @@ One reverb from small rooms to vast halls. **Decay** sets both how long it rings
 | Control | Range | Default | What it does |
 |---|---|---|---|
 | Decay | 0.2–30 s | 2.5 s | **X.** Time to fall 60 dB, and the size of the space |
-| Mix | 0–100% | 40% | **Y.** Dry/wet |
+| Mix | 0–100% | 40% | **Y.** Dry/wet. Past 50%, as the dry fades out, the wet gets a makeup by Decay, so short tails at full wet don't drop away |
 | Pre | 0–150 ms | 15 ms | Pre-delay before the reverb starts |
 | Freq | 500 Hz–16 kHz | 4 kHz | Where the tail's treble damping starts |
 | Gain | 0–100% | 50% | How much treble above Freq survives each pass. 100% keeps it bright; lower is darker |
@@ -437,7 +437,7 @@ Distortion with character. In order: overdrive → blend toward the full-wave re
 | Control | Range | Default | What it does |
 |---|---|---|---|
 | Drive | 0–100% | 40% | **X.** Overdrive (gain up to about 40×). The level is matched as you turn it, so at ordinary levels it stays within a few dB: Drive changes the tone, not the volume. Very hot input comes out a little quieter, as distortion does |
-| Rect | 0–100% | 0% | **Y.** Blend toward the rectified signal |
+| Rect | 0–100% | 0% | **Y.** Blend toward the rectified signal. A measured trim by Drive and Rect keeps the level steady (rectifying otherwise lost up to 12 dB) |
 | Bias | 0–100% | 0% | Pushes the wave off center into the saturator: even harmonics, and at the top a sputtering, gated edge like a dying fuzz |
 | HPF | −100% to +100% | 0% | High-pass from 20 Hz up to 2.5 kHz. Negative puts it **before** the distortion (tighter, less mud); positive puts it **after** (thinner) |
 | LPF | 200 Hz–20 kHz | 12 kHz | Output low-pass (tames fizz) |
@@ -496,7 +496,7 @@ A bright, dense character reverb in the spirit of early digital plates, with wid
 | Control | Range | Default | What it does |
 |---|---|---|---|
 | Size | 30–100% | 80% | **X.** Scales every tank length: small is boxy and metallic, large is a plate |
-| Mix | 0–100% | 40% | **Y.** Dry/wet |
+| Mix | 0–100% | 40% | **Y.** Dry/wet. Past 50%, as the dry fades out, the wet gets a makeup by Size, so full wet holds its level |
 | Fdbk | 0–98% | 70% | Decay (70% is about 3 s; 95% is about 13 s) |
 | Bright | 0–100% | 60% | Treble in the tail (damping from 1.5 kHz up to the reverb's 5.4 kHz top; Air adds shimmer above it) |
 | Pre | 0–150 ms | 10 ms | Pre-delay |
@@ -515,7 +515,7 @@ A resonant filter that morphs smoothly from low-pass through band-pass to high-p
 | Control | Range | Default | What it does |
 |---|---|---|---|
 | Freq | 20 Hz–20 kHz | 800 Hz | **X.** Cutoff |
-| Type | 0–100% | 0% | **Y.** 0 = low-pass, 50% = band-pass, 100% = high-pass, with smooth morphing between |
+| Type | 0–100% | 0% | **Y.** 0 = low-pass, 50% = band-pass, 100% = high-pass, with smooth morphing between. A makeup by Type and Reso keeps the in-between settings as loud as low-pass |
 | Reso | 0–100% | 40% | Resonance |
 | Drive | 0–100% | 0% | Saturates the input and the resonance, as in Dusk LP |
 | Env | −100% to +100% | 0% | Envelope amount, up to ±5 octaves. Negative closes the filter on each note |
@@ -704,12 +704,12 @@ A stereo-linked compressor. The detector listens to a high-passed copy of the in
 | Control | Range | Default | What it does |
 |---|---|---|---|
 | Thresh | −48 to 0 dB | −18 dB | **X.** Level where compression starts |
-| Makeup | 0–24 dB | 0 dB | **Y.** Gain added afterwards |
-| Ratio | 1.5:1 … 20:1 | 4:1 | How hard it compresses above Thresh |
+| Ratio | 1.5:1 … 20:1 | 4:1 | **Y.** How hard it compresses above Thresh |
+| Makeup | 0–24 dB | 0 dB | Gain added afterwards, on top of Auto |
 | Attack | 0.1–100 ms | 10 ms | How fast it clamps down |
 | Release | 10 ms–2 s | 150 ms | How fast it lets go |
 | Knee | 0–12 dB | 6 dB | How gradually compression starts. 0 is a hard knee; 6 dB is the old fixed knee |
-| Auto | Off, On | On | Adds back about the gain the compressor takes, so the level holds as you push Thresh down |
+| Auto | Off, On | On | Adds back what the compressor takes from a signal at −12 dB, about what a mix's loud parts lose, so the level holds as you push Thresh down or Ratio up (within about 1 dB across the pad) |
 | SC HPF | 20–500 Hz | 20 Hz | High-pass on the detector only. Raise it to stop the kick from pumping everything |
 | Glue | 0–100% | 0% | Program-dependent release, as bus compressors have: quick peaks recover at Release, held reduction recovers up to four times slower, so a mix holds together instead of pumping |
 | Mix | 0–100% | 100% | Blend in the uncompressed sound (parallel compression) |
@@ -780,7 +780,7 @@ Dynamics sets the slope above Sens. 0 does nothing, 50% is a limiter (infinite r
 | Control | Range | Default | What it does |
 |---|---|---|---|
 | Dynamics | 0–100% | 50% | **X.** Compression (0–50%), limiting (50%), sag (50–100%) |
-| Swell | 0–100% | 0% | **Y.** Off at 0. Each new note's gain drops to nothing and fades back in, over 20 ms to 2 s |
+| Swell | 0–100% | 0% | **Y.** Off at 0. Each new note's gain drops to nothing and fades back in, over 20 ms to 2 s. On a busy part the gain never gets all the way back, so a makeup (up to +18 dB) follows what gets through: the attacks soften, the level holds |
 | Sens | −48–0 dB | −24 dB | Where it starts working (the threshold) |
 | Attack | 0.1–100 ms | 8 ms | How fast it clamps down |
 | Release | 10 ms–2 s | 200 ms | How fast it lets go (up to 4× slower in sag) |
@@ -947,36 +947,36 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 |---|---|---|---|
 | Great Hall | 133% | 37% | 29.1% |
 | Spiral Flange | 129% | 30% | 25.0% |
-| Abyss Verb | 100% | 31% | 25.7% |
-| Iron Verb | 87% | 33% | 29.1% |
+| Abyss Verb | 100% | 31% | 25.9% |
+| Iron Verb | 87% | 33% | 29.3% |
 | Freq Drift | 77% | 31% | 29.9% |
 | Grain Shift | 74% | 36% | 29.1% |
 | Petal Echo | 70% | 22% | 26.3% |
 | Vista Chorus | 69% | 34% | 27.4% |
 | Band Stack | 60% | 39% | 29.8% |
 | Phase Blend | 56% | 20% | 21.6% |
-| Crease Filter | 55% | 38% | 27.0% |
+| Crease Filter | 55% | 38% | 27.1% |
 | Tape Wow | 54% | 25% | 28.9% |
 | Hot Echo | 54% | 20% | 24.0% |
 | Crumble | 49% | 26% | 27.4% |
 | Comb Tine | 45% | 15% | 21.0% |
-| Grit Forge | 39% | 23% | 27.9% |
+| Grit Forge | 39% | 23% | 28.2% |
 | Strip EQ | 39% | 24% | 29.9% |
 | Kit Glitch | 36% | 26% | 26.8% |
 | Precision EQ | 32% | 19% | 21.1% |
 | Punch Shaper | 31% | 18% | 24.9% |
 | Squeeze | 30% | 14% | 15.0% |
 | Dusk LP | 19% | 13% | 24.3% |
-| Morph Filter | 17% | 10% | 29.6% |
+| Morph Filter | 17% | 10% | 22.2% |
 | Step Gate | 8% | 6% | 7.8% |
 | Needle Drop | new | new | 28.9% |
 | Bloom Field | new | new | 29.9% |
 | Halo Rise | new | new | 29.6% |
 | Worn Copy | new | new | 25.6% |
-| Swell Press | new | new | 23.1% |
+| Swell Press | new | new | 24.2% |
 | Echo Memory | new | new | 29.4% |
 | Data Rot | new | new | 28.5% |
-| Twin Drive | new | new | 27.9% |
+| Twin Drive | new | new | 29.6% |
 | Step Echo | new | new | 22.7% |
 | Clock Shift | new | new | 20.7% |
 | Over Top | new | new | 24.7% |
@@ -1123,6 +1123,14 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **Level and noise fixes, from a measured review of every effect:**
+  - **Squeeze:** Y is now Ratio, not Makeup (which made the middle of the pad 12 dB louder), and Auto restores what a −12 dB signal loses. The pad holds within about 1 dB.
+  - **Swell Press:** Swell gets a makeup that follows the energy getting through (it dropped up to 25 dB on drums), and full sag gets 8 dB more. Within 3 dB across the pad.
+  - **Grit Forge:** a trim by Drive and Rect (Rect cost up to 12 dB).
+  - **Morph Filter:** a makeup by Type and Reso (the middle of the pad sat 8 dB low).
+  - **Twin Drive:** a DC blocker after the fuzz, which clips off-center on purpose and left a 0 Hz offset 26 dB under the signal.
+  - **Crease Filter:** its cutoff glides across each block, every 16 frames, instead of stepping once a block, so an LFO sweep on Freq no longer zippers (stray energy from −50 down to −78 dB).
+  - **Abyss Verb and Iron Verb:** past 50% Mix, as the dry fades out, the wet gets a makeup by Decay or Size; short tails at full wet were 4–9 dB under the dry. Below 50% nothing changes.
 - **Two new pad-only string effects.** **Tone Ring** is a string resonator you play by sliding: X picks a note in a scale over three octaves, each new note pings the string, and Y sets how long it rings and how much of the mix it takes. It comes in four plugins (Minor, Major, Penta and Dorian, all in C) that share one folder. **Six String** is six strings in an open chord that the sound plays: X goes from a smooth hum through strumming on every hit to snapped plucks, and Y sets the root. Both run their strings at 24 kHz and stay under 30% CPU, Tone Ring measured mid-slide.
 - **One control order for every insert.** Knobs 1 and 2 are now always the effect's X and Y, then the core sound, then shaping, Mix and the LFO, with the least-used control last (see the conventions in [Effect reference](#effect-reference)). The LFO's five controls now run Dest, Amt, Rate, Sync, Wave, in the order you set them up. Nothing was renamed and nothing sounds different: the bento saves settings by name, so saved projects load exactly as before, and the audio from every effect is identical, sample for sample, to the old order.
 - **New effect: Needle Drop**, a record player: crackle, hiss, rumble, wow, wear, width and speed.
