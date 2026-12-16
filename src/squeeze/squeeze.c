@@ -21,13 +21,13 @@
 
 #include "../tg_dsp.h"
 
-enum { kThresh, kMakeup, kRatio, kAttack, kRelease, kKnee, kAuto, kSCHPF, kGlue, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
+enum { kThresh, kRatio, kMakeup, kAttack, kRelease, kKnee, kAuto, kSCHPF, kGlue, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "thr",  "Thresh",  -48.0f, 0.0f,    -18.0f, mp_unit_db,      mp_curve_linear },
-	{ "mup",  "Makeup",  0.0f,   24.0f,   0.0f,   mp_unit_db,      mp_curve_linear },
 	{ "rat",  "Ratio",   0.0f,   7.0f,    3.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "mup",  "Makeup",  0.0f,   24.0f,   0.0f,   mp_unit_db,      mp_curve_linear },
 	{ "atk",  "Attack",  0.1f,   100.0f,  10.0f,  mp_unit_ms,      mp_curve_exp },
 	{ "rel",  "Release", 10.0f,  2000.0f, 150.0f, mp_unit_ms,      mp_curve_exp },
 	{ "knee", "Knee",    0.0f,   12.0f,   6.0f,   mp_unit_db,      mp_curve_linear },
@@ -45,7 +45,7 @@ static const char* const k_mod_names[] = { "Off", "Thresh", "Makeup", "Attack", 
 static const char* const k_ratio_names[] = { "1.5:1", "2:1", "3:1", "4:1", "6:1", "8:1", "16:1", "20:1" };
 static const float k_ratios[] = { 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f, 16.0f, 20.0f };
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, k_ratio_names, 0, 0, 0, k_off_on, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, k_ratio_names, 0, 0, 0, 0, k_off_on, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct
 {
@@ -90,9 +90,9 @@ static void squeeze_process(void* state, const mp_fx_block* blk)
 	float atk = tg_ms_coef(p[kAttack], st->sample_rate);
 	float rel = tg_ms_coef(p[kRelease], st->sample_rate);
 	float sc_coef = tg_onepole_coef(p[kSCHPF], st->sample_rate);
-	// Auto: about half the reduction a signal at 0 dB would get, so the
-	// level holds roughly steady as Thresh comes down
-	float makeup_db = p[kMakeup] + (tg_choice(p[kAuto]) ? 0.5f * slope * -thr : 0.0f);
+	// Auto: the reduction a signal at -12 dB would get, which is about what
+	// a mix's loud parts lose, so the level holds as Thresh comes down
+	float makeup_db = p[kMakeup] + (tg_choice(p[kAuto]) ? slope * fmaxf(-12.0f - thr, 0.0f) : 0.0f);
 	tg_ramp_begin(&st->makeup, tg_db(makeup_db), frames, st->primed);
 	tg_ramp_begin(&st->mix, p[kMix], frames, st->primed);
 	st->primed = 1;
@@ -170,7 +170,7 @@ const mp_fx_desc mp_squeeze_desc =
 {
 	MP_ABI_VERSION, "com.thoughtgrain.squeeze", "Squeeze", MP_VERSION(1, 2, 0),
 	kParamCount, k_params,
-	kThresh, kMakeup,
+	kThresh, kRatio,
 	sizeof(squeeze_state), 0,
 	squeeze_init, squeeze_reset, squeeze_process, 0,
 	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,

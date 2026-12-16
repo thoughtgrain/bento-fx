@@ -60,6 +60,7 @@ typedef struct
 	tg_ramp		in_gain, out_gain, fold, dist;
 	unsigned	primed;
 	float		peak;			// How much is still in the filters
+	float		g, g2, k;		// The cutoff (and an octave up) and damping last block ended on (g 0: none yet)
 	unsigned	quiet, hold;
 	tg_mod		mod;			// The mod LFO
 } creasefilter_state;
@@ -209,28 +210,45 @@ static void creasefilter_process(void* state, const mp_fx_block* blk)
 
 	// Pass 2: the filter (its type picked once, here, not every frame), then
 	// the distortion, blended toward a hard-driven saturator
+	// The cutoff and resonance glide from where the last block ended,
+	// with the coefficients remade every 16 frames: set once a block, a
+	// fast sweep (the mod LFO on Freq) stepped audibly.
 	unsigned type = tg_choice(p[kType]);
-	float g = tg_svf_g(p[kFreq], st->sample_rate);
-	float g2 = tg_svf_g(p[kFreq] * 2.0f, st->sample_rate);
-	float k = 2.0f - 1.9f * p[kReso];
-	tg_svf_coef ck = tg_svf_make(g, k), c14 = tg_svf_make(g, 1.414f), cn = tg_svf_make(g, k + 0.3f);
-	tg_svf_coef c2_1 = tg_svf_make(g2, 1.0f), c2n = tg_svf_make(g2, k + 0.3f);
+	float g1 = tg_svf_g(p[kFreq], st->sample_rate);
+	float h1 = tg_svf_g(p[kFreq] * 2.0f, st->sample_rate);
+	float k1 = 2.0f - 1.9f * p[kReso];
+	unsigned had = (0.0f < st->g);
+	float g0 = had ? st->g : g1, h0 = had ? st->g2 : h1, k0 = had ? st->k : k1;
+	st->g = g1;
+	st->g2 = h1;
+	st->k = k1;
+	float inv_n = 1.0f / (float)frames;
+	float g_step = (g1 - g0) * inv_n, h_step = (h1 - h0) * inv_n, k_step = (k1 - k0) * inv_n;
 	tg_svf al = st->a[0], ar = st->a[1], bl = st->b[0], br = st->b[1];
 
 #define PASS2(T) \
-	for (unsigned i = 0; i < frames; i++) \
+	for (unsigned i0 = 0; i0 < frames; i0 += 16u) \
 	{ \
-		float xl = filter(T, &al, &bl, out_l[i], &ck, &c14, &cn, &c2_1, &c2n); \
-		float xr = filter(T, &ar, &br, out_r[i], &ck, &c14, &cn, &c2_1, &c2n); \
-		if (distorting) \
+		unsigned n_ = (frames - i0 < 16u) ? frames - i0 : 16u; \
+		float mid_ = (float)i0 + 0.5f * (float)n_; \
+		float g = g0 + g_step * mid_, k = k0 + k_step * mid_; \
+		float g2 = h0 + h_step * mid_; \
+		tg_svf_coef ck = tg_svf_make(g, k), c14 = tg_svf_make(g, 1.414f), cn = tg_svf_make(g, k + 0.3f); \
+		tg_svf_coef c2_1 = tg_svf_make(g2, 1.0f), c2n = tg_svf_make(g2, k + 0.3f); \
+		for (unsigned i = i0; i < i0 + n_; i++) \
 		{ \
-			xl += (tg_sat(xl * dgain) - xl) * ds; \
-			xr += (tg_sat(xr * dgain) - xr) * ds; \
-			ds += ds_step; \
-			dgain += dgain_step; \
+			float xl = filter(T, &al, &bl, out_l[i], &ck, &c14, &cn, &c2_1, &c2n); \
+			float xr = filter(T, &ar, &br, out_r[i], &ck, &c14, &cn, &c2_1, &c2n); \
+			if (distorting) \
+			{ \
+				xl += (tg_sat(xl * dgain) - xl) * ds; \
+				xr += (tg_sat(xr * dgain) - xr) * ds; \
+				ds += ds_step; \
+				dgain += dgain_step; \
+			} \
+			out_l[i] = tg_safe(xl); \
+			out_r[i] = tg_safe(xr); \
 		} \
-		out_l[i] = tg_safe(xl); \
-		out_r[i] = tg_safe(xr); \
 	}
 	switch (type)
 	{

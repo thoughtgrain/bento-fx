@@ -80,14 +80,41 @@ static void gritforge_init(void* state, const mp_init_info* info)
 // bit quieter, as distortion does.
 static const float k_trim_db[11] = { 0.0f, -1.6f, -5.2f, -7.7f, -9.0f, -9.3f, -9.2f, -8.9f, -8.6f, -8.1f, -7.7f };
 
-static float drive_trim(float drv)
+// And by Rect (rows: Drive 0, 20%, ... 100%; columns: Rect 0, 25%, ...
+// 100%), measured on a drum mix. Rectifying folds the negative half up,
+// which moves energy to DC (the output's high-pass takes it out) and an
+// octave up, so without this, Rect made it up to 12 dB quieter, the more so
+// the harder it was driven.
+static const float k_rect_db[6][5] =
+{
+	{ 0.0f, 2.3f, 4.6f, 5.8f, 4.7f },
+	{ 0.0f, 2.3f, 4.8f, 6.2f, 5.1f },
+	{ 0.0f, 2.4f, 5.2f, 7.3f, 6.6f },
+	{ 0.0f, 2.4f, 5.5f, 8.7f, 8.9f },
+	{ 0.0f, 2.5f, 5.7f, 9.6f, 10.9f },
+	{ 0.0f, 2.5f, 5.8f, 10.3f, 12.5f },
+};
+
+static float drive_trim(float drv, float rect)
 {
 	float x = tg_clamp(drv, 0.0f, 1.0f) * 10.0f;
 	unsigned i = (unsigned)x;
 	if (9u < i)
 		i = 9u;
 	float f = x - (float)i;
-	return tg_db(k_trim_db[i] + (k_trim_db[i + 1u] - k_trim_db[i]) * f);
+	float db = k_trim_db[i] + (k_trim_db[i + 1u] - k_trim_db[i]) * f;
+
+	float dx = tg_clamp(drv, 0.0f, 1.0f) * 5.0f, rx = tg_clamp(rect, 0.0f, 1.0f) * 4.0f;
+	unsigned di = (unsigned)dx, ri = (unsigned)rx;
+	if (4u < di)
+		di = 4u;
+	if (3u < ri)
+		ri = 3u;
+	dx -= (float)di;
+	rx -= (float)ri;
+	float a = k_rect_db[di][ri] + (k_rect_db[di][ri + 1u] - k_rect_db[di][ri]) * rx;
+	float b = k_rect_db[di + 1u][ri] + (k_rect_db[di + 1u][ri + 1u] - k_rect_db[di + 1u][ri]) * rx;
+	return tg_db(db + a + (b - a) * dx);
 }
 
 static void gritforge_process(void* state, const mp_fx_block* blk)
@@ -119,10 +146,10 @@ static void gritforge_process(void* state, const mp_fx_block* blk)
 	st->primed = 1;
 
 	// The output: dry (1 - Mix) plus wet (Mix times the drive's level
-	// compensation, 1 / (1 + 1.5 Drive), and the measured trim), both ramped
+	// compensation, 1 / (1 + 1.5 Drive), and the measured trims), both ramped
 	float dry = 1.0f - mix, dry_step = -mix_step;
-	float wet = mix * drive_trim(drv) / (1.0f + 1.5f * drv);
-	float wet_step = (p[kMix] * drive_trim(p[kDrive]) / (1.0f + 1.5f * p[kDrive]) - wet) / (float)frames;
+	float wet = mix * drive_trim(drv, rect) / (1.0f + 1.5f * drv);
+	float wet_step = (p[kMix] * drive_trim(p[kDrive], p[kRect]) / (1.0f + 1.5f * p[kDrive]) - wet) / (float)frames;
 
 	// Bias: up to 0.8 into the saturator; its own output there is taken back off
 	float bias = 0.8f * p[kBias];

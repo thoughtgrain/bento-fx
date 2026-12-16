@@ -615,8 +615,8 @@ Every effect except the three EQs and the pad-only ones (Over Top, Cloud Verb, T
 **Start here:** the defaults (Thresh −18 dB, Ratio 4:1, Attack 10 ms, Release 150 ms, Auto on) are a solid all-rounder.
 
 - **Thresh (X)** — Where compression starts. Turn it down until the peaks sound controlled, then back off a little.
-- **Makeup (Y)** — Gain after compression.
-- **Ratio** — 2–4:1 for gentle control, 8:1+ for hard leveling, 20:1 as a limiter.
+- **Ratio (Y)** — 2–4:1 for gentle control, 8:1+ for hard leveling, 20:1 as a limiter. On the pad, Y steps through the eight ratios, so pushing up squashes harder while Auto holds the level.
+- **Makeup** — Gain after compression, on top of Auto. It used to be on Y, which made the middle of the pad 12 dB louder than dry.
 - **Attack** — Fast (under 5 ms) catches transients and flattens punch. Slower (10–30 ms) lets the hit through and clamps the body, which makes it *more* punchy.
 - **Release** — Fast pumps; slow smooths. Around 100–200 ms is natural for most material.
 - **Knee** — Soft (6–12 dB) is transparent; 0 is a hard, obvious knee.

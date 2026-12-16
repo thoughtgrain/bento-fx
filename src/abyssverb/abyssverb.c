@@ -86,6 +86,7 @@ typedef struct
 	float		tail_peak;
 	unsigned	quiet, hold;
 	float		mix;
+	float		wet_mk;			// The full-wet makeup (dB) last block ended on
 	unsigned	primed;
 	tg_mod		mod;			// The mod LFO
 } abyssverb_state;
@@ -247,6 +248,30 @@ static __attribute__((noinline)) void tick_fast(abyssverb_state* st, float x, co
 	core_tick(st, x, cs, 0u);
 }
 
+// The full-wet makeup, by Decay (dB at 0.2, 0.4, 0.8, 1.5, 2.5, 5, 10 and
+// 20 s), measured on a drum mix: a short tail carries less energy than the
+// dry it replaces, so at 100% Mix short settings came out 6-9 dB down.
+static const float k_wet_db[8] = { 5.2f, 7.3f, 8.3f, 6.2f, 6.9f, 2.9f, 1.2f, 0.0f };
+static const float k_wet_s[8] = { 0.2f, 0.4f, 0.8f, 1.5f, 2.5f, 5.0f, 10.0f, 20.0f };
+
+static float full_wet_makeup(float decay)
+{
+	if (decay <= k_wet_s[0])
+		return k_wet_db[0];
+	for (unsigned i = 1; i < 8u; i++)
+		if (decay < k_wet_s[i])
+			return k_wet_db[i - 1u] + (k_wet_db[i] - k_wet_db[i - 1u]) * (decay - k_wet_s[i - 1u]) / (k_wet_s[i] - k_wet_s[i - 1u]);
+	return 0.0f;
+}
+
+// The wet's gain: full by 50% Mix (the dry stays full up to there), and past
+// 50%, as the dry fades out, the makeup comes in, all of it at 100%
+static float wet_gain(float mix, float mk_db)
+{
+	float over = tg_clamp(2.0f * mix - 1.0f, 0.0f, 1.0f);
+	return tg_clamp(2.0f * mix, 0.0f, 1.0f) * tg_db(mk_db * over);
+}
+
 static void abyssverb_process(void* state, const mp_fx_block* blk)
 {
 	abyssverb_state* st = (abyssverb_state*)state;
@@ -272,10 +297,13 @@ static void abyssverb_process(void* state, const mp_fx_block* blk)
 
 	// Mix: dry full up to 50%, wet full from 50%; ramped
 	float mix0 = st->primed ? st->mix : p[kMix];
-	float dry = tg_clamp(2.0f - 2.0f * mix0, 0.0f, 1.0f), wet = tg_clamp(2.0f * mix0, 0.0f, 1.0f);
+	float mk1 = full_wet_makeup(p[kDecay]);
+	float mk0 = st->primed ? st->wet_mk : mk1;
+	float dry = tg_clamp(2.0f - 2.0f * mix0, 0.0f, 1.0f), wet = wet_gain(mix0, mk0);
 	float dry_step = (tg_clamp(2.0f - 2.0f * p[kMix], 0.0f, 1.0f) - dry) / (float)frames;
-	float wet_step = (tg_clamp(2.0f * p[kMix], 0.0f, 1.0f) - wet) / (float)frames;
+	float wet_step = (wet_gain(p[kMix], mk1) - wet) / (float)frames;
 	st->mix = p[kMix];
+	st->wet_mk = mk1;
 	st->primed = 1;
 
 	// Asleep: input and tail below -80 dB long enough that nothing's in flight

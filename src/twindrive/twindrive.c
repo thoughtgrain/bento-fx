@@ -66,6 +66,7 @@ typedef struct
 	float		sample_rate;
 	float		aa_a[2][2], aa_b[2][2];	// The clippers' anti-aliasing memory, per channel
 	float		lp_a[2], lp_b[2], hp_b[2];
+	float		dc[2];					// The wet's DC blocker, per channel
 	tg_ramp		ga, gb, wa, wb, mix;	// Drive gains and output weights, ramped
 	unsigned	primed;
 	unsigned	quiet, hold;
@@ -169,6 +170,7 @@ static void twindrive_process(void* state, const mp_fx_block* blk)
 
 	float ca = tg_onepole_coef(p[kToneA], sr), cb = tg_onepole_coef(p[kToneB], sr);
 	float chp = tg_onepole_coef(150.0f, sr);
+	float cdc = tg_onepole_coef(10.0f, sr);	// The fuzz clips off-center on purpose, which leaves DC: a 10 Hz high-pass takes it out
 	float unbias = tg_sat(kBiasB);
 
 	for (unsigned c = 0; c < 2u; c++)
@@ -176,7 +178,7 @@ static void twindrive_process(void* state, const mp_fx_block* blk)
 		const float* in = c ? blk->in_r : blk->in_l;
 		float* out = c ? blk->out_r : blk->out_l;
 		float ax = st->aa_a[c][0], af = st->aa_a[c][1], bx = st->aa_b[c][0], bf = st->aa_b[c][1];
-		float lpa = st->lp_a[c], lpb = st->lp_b[c], hpb = st->hp_b[c];
+		float lpa = st->lp_a[c], lpb = st->lp_b[c], hpb = st->hp_b[c], dcw = st->dc[c];
 		float ga = st->ga.value, gb = st->gb.value, w1 = st->wa.value, w2 = st->wb.value, mix = st->mix.value;
 		float ga_s = st->ga.step, gb_s = st->gb.step, w1_s = st->wa.step, w2_s = st->wb.step, mix_s = st->mix.step;
 
@@ -209,6 +211,8 @@ static void twindrive_process(void* state, const mp_fx_block* blk)
 				float x = in[i]; \
 				float ya, yb, wet; \
 				BODY \
+				dcw += (wet - dcw) * cdc; \
+				wet -= dcw; \
 				out[i] = tg_clamp(x + (wet - x) * mix, -1.5f, 1.5f); \
 			} \
 			ga += ga_s * fn; \
@@ -243,6 +247,7 @@ static void twindrive_process(void* state, const mp_fx_block* blk)
 		st->lp_a[c] = tg_flush(lpa);
 		st->lp_b[c] = tg_flush(lpb);
 		st->hp_b[c] = tg_flush(hpb);
+		st->dc[c] = tg_flush(dcw);
 	}
 
 	tg_ramp_end(&st->ga, gain_a);
