@@ -34,7 +34,7 @@
 #define kPreSize	2048u		// 170 ms at 12 kHz
 #define kModMax		8.0f		// Mod depth at 100%, ticks (0.67 ms)
 
-enum { kSize, kMix, kFeedback, kBright, kPre, kDiffuse, kLowCut, kAir, kMod, kFreeze, kWidth, kParamCount };
+enum { kSize, kMix, kFeedback, kBright, kPre, kDiffuse, kLowCut, kAir, kMod, kGate, kDuck, kFreeze, kWidth, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -47,13 +47,15 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "lowc",  "Low Cut", 20.0f, 1000.0f, 100.0f, mp_unit_hz,      mp_curve_exp },
 	{ "air",   "Air",     0.0f,  1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "mod",   "Mod",     0.0f,  1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
+	{ "gate",  "Gate",    0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },	// 0 = off
+	{ "duck",  "Duck",    0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "freeze", "Freeze", 0.0f,  1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "width", "Width",   0.0f,  1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
 };
 
 
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, 0 };
 
 // Tank pieces at 12 kHz and full Size, their rings, and where the rings sit
 enum { ap_a1, dl_a1, ap_a2, dl_a2, ap_b1, dl_b1, ap_b2, dl_b2, kTank };
@@ -96,6 +98,10 @@ typedef struct
 	unsigned	quiet, hold;
 	float		mix;
 	float		wet_mk;			// The full-wet makeup (dB) last block ended on
+	tg_duck		duck;
+	float		in_peak;		// Last block's input peak (L + R), for Gate and Duck
+	float		gate_left;		// Gate: frames until it closes
+	float		gate_g;			// Its gain now, 0..1
 	unsigned	primed;
 } ironverb_state;
 
@@ -275,6 +281,30 @@ static void ironverb_process(void* state, const mp_fx_block* blk)
 	float wet_step = (wet_gain(p[kMix], mk1) - wet) / (float)frames;
 	st->mix = p[kMix];
 	st->wet_mk = mk1;
+
+	// Gate and Duck, folded into the wet's ramp. Gate: the gated plate. Any
+	// input above -30 dB holds it open; when the input stops, the tail holds
+	// for 500 ms (low Gate) down to 100 ms (100%), then shuts in 8 ms.
+	{
+		float pk = 0.5f * st->in_peak;
+		float gate = p[kGate], g1 = 1.0f;
+		if (0.0f < gate)
+		{
+			if (0.0316f < pk)
+				st->gate_left = (0.5f - 0.4f * gate) * st->sample_rate;
+			else
+				st->gate_left -= (float)frames;
+			float want = (0.0f < st->gate_left) ? 1.0f : 0.0f;
+			float move = (float)frames / (0.008f * st->sample_rate);
+			g1 = st->gate_g + tg_clamp(want - st->gate_g, -move, move);
+		}
+		float g0 = st->primed ? st->gate_g : g1;
+		st->gate_g = g1;
+		float dk_step, dk0 = tg_duck_run(&st->duck, pk, p[kDuck], frames, st->sample_rate, &dk_step);
+		float wet1 = (wet + wet_step * (float)frames) * (dk0 + dk_step * (float)frames) * g1;
+		wet *= dk0 * g0;
+		wet_step = (wet1 - wet) / (float)frames;
+	}
 	st->primed = 1;
 
 	// Asleep: input and tail below -80 dB long enough that nothing's in flight
@@ -341,9 +371,11 @@ static void ironverb_process(void* state, const mp_fx_block* blk)
 
 	// The tank ticks once every four frames; the output steps in a straight
 	// line between ticks, four frames behind
+	float in_pk = 0.0f;
 	for (unsigned i = 0; i < frames; i++)
 	{
 		float xl = in_l[i], xr = in_r[i];
+		in_pk = fmaxf(in_pk, fabsf(xl + xr));
 		in_lp += ((xl + xr) - in_lp) * in_coef;
 		acc += in_lp;
 
@@ -381,6 +413,7 @@ static void ironverb_process(void* state, const mp_fx_block* blk)
 		dry += dry_step;
 		wet += wet_step;
 	}
+	st->in_peak = in_pk;
 	st->phase = phase;
 	st->pending = acc;
 	st->w_l = wl;

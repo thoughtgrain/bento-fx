@@ -19,6 +19,10 @@
 //  collapses into the deep null of two tape machines flanged by hand. With
 //  no input and the feedback died away, it sleeps.
 //
+//  Spread puts the right side's comb further along the sweep than the
+//  left's (it reads the same taps, weighted toward the next one), so the
+//  sweep moves across the stereo field instead of down the middle.
+//
 
 #include "../tg_dsp.h"
 
@@ -26,7 +30,7 @@
 #define kTaps			3
 #define kSub			16u			// Frames between tap updates
 
-enum { kSpeed, kFeedback, kDepth, kTune, kLPF, kSync, kThru, kParamCount };
+enum { kSpeed, kFeedback, kDepth, kTune, kLPF, kSpread, kSync, kThru, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -35,13 +39,14 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "depth", "Depth", 0.0f,   1.0f,     0.7f,    mp_unit_percent, mp_curve_linear },
 	{ "tune",  "Tune",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "lpf",   "LPF",   500.0f, 20000.0f, 8000.0f, mp_unit_hz,      mp_curve_exp },
+	{ "spread", "Spread", 0.0f, 1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "sync",  "Sync",  0.0f,   7.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "thru",  "Thru-0", 0.0f,  1.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 };
 
 
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, k_tg_sync_names, k_off_on };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_tg_sync_names, k_off_on };
 
 typedef struct
 {
@@ -159,6 +164,11 @@ static void spiralflange_process(void* state, const mp_fx_block* blk)
 	// taps half a cycle apart (two Hann windows that far apart also sum to
 	// exactly 1), which pays for reading the delayed dry.
 	unsigned taps = thru ? 2u : kTaps;
+	// Spread: the right side reads the same taps with their windows moved
+	// toward the next tap, up to a whole tap (a third of the sweep, half of
+	// it with Thru-0), so its comb sits further along than the left's and
+	// the sweep moves across the stereo field. No extra reads.
+	float spread = tg_clamp(p[kSpread], 0.0f, 1.0f);
 	float sdepth = wet_sign * depth, sdepth_step = wet_sign * depth_step;	// Depth, with Thru-0's inversion in
 	float spacing = 1.0f / (float)taps;
 	float wnorm = (2.0f / (float)taps) * 32767.0f;		// Window weights in Q15
@@ -184,6 +194,13 @@ static void spiralflange_process(void* state, const mp_fx_block* blk)
 			wb[t] = (int)(w * fr + 0.5f);
 			wa[t] = (int)(w + 0.5f) - wb[t];
 		}
+		int ra[kTaps], rb[kTaps];		// The right side's weights
+		for (unsigned t = 0; t < kTaps; t++)
+		{
+			unsigned u = (t + 1u < taps) ? t + 1u : 0u;
+			ra[t] = wa[t] + (int)(spread * (float)(wa[u] - wa[t]));
+			rb[t] = wb[t] + (int)(spread * (float)(wb[u] - wb[t]));
+		}
 		unsigned ddi = (unsigned)dry_d;
 		float dfr = dry_d - (float)ddi;
 		int dwb = 0, dwa = 0;
@@ -197,11 +214,12 @@ static void spiralflange_process(void* state, const mp_fx_block* blk)
 		const unsigned* fr32 = (const unsigned*)ring;
 		const unsigned M = kLineFrames - 1u;
 
-#define TAP(acc_l, acc_r, d, a, b) \
+#define TAP(acc_l, acc_r, d, a, b) TAP2(acc_l, acc_r, d, a, b, a, b)
+#define TAP2(acc_l, acc_r, d, a, b, a_r, b_r) \
 		{ \
 			unsigned u0 = fr32[(pos - (d)) & M], u1 = fr32[(pos - (d) - 1u) & M]; \
 			acc_l = TG_MAC_L(TG_MAC_L(acc_l, u0, a), u1, b); \
-			acc_r = TG_MAC_R(TG_MAC_R(acc_r, u0, a), u1, b); \
+			acc_r = TG_MAC_R(TG_MAC_R(acc_r, u0, a_r), u1, b_r); \
 		}
 #define SPAN(THRU) \
 		for (unsigned i = i0; i < i0 + n; i++) \
@@ -216,10 +234,10 @@ static void spiralflange_process(void* state, const mp_fx_block* blk)
 				dr = (float)qr * q30; \
 			} \
 			int al = 0, ar = 0; \
-			TAP(al, ar, di[0], wa[0], wb[0]) \
-			TAP(al, ar, di[1], wa[1], wb[1]) \
+			TAP2(al, ar, di[0], wa[0], wb[0], ra[0], rb[0]) \
+			TAP2(al, ar, di[1], wa[1], wb[1], ra[1], rb[1]) \
 			if (!(THRU)) \
-				TAP(al, ar, di[2], wa[2], wb[2]) \
+				TAP2(al, ar, di[2], wa[2], wb[2], ra[2], rb[2]) \
 			float wl = (float)al * q30, wr = (float)ar * q30; \
 			lp_l += (wl - lp_l) * lp_coef; \
 			lp_r += (wr - lp_r) * lp_coef; \
@@ -241,6 +259,7 @@ static void spiralflange_process(void* state, const mp_fx_block* blk)
 			SPAN(0)
 		}
 #undef TAP
+#undef TAP2
 #undef SPAN
 	}
 	st->pos = pos;

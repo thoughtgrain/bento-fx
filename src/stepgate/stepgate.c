@@ -17,6 +17,11 @@
 //  outline inside Length: Square (as before), Down (a hit that decays: the
 //  pumping, sidechain-style gate), Up (a swell), or Tri.
 //
+//  Stereo runs the right side's pattern up to 8 steps behind the left's, so
+//  the gate bounces across the field. Mode: Volume gates the level, Filter
+//  gates a low-pass (150 Hz closed, open wide), so the gaps go dark instead
+//  of silent, the way a filter-gated pad does.
+//
 //  The next SDK allows 16 controls a plugin, so the 16 Step
 //  knobs are gone and Pattern now holds 16 patterns. The first, Classic, is
 //  what the Step knobs were set to by default, so a new Step Gate sounds as
@@ -27,7 +32,7 @@
 
 #define kSteps	16
 
-enum { kDepth, kLength, kPattern, kRate, kShape, kSwing, kRotate, kRandom, kAttack, kRelease, kParamCount };
+enum { kDepth, kLength, kPattern, kRate, kShape, kSwing, kRotate, kRandom, kAttack, kRelease, kStereo, kMode, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -41,6 +46,8 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "random", "Random",  0.0f, 1.0f,   0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "atk",    "Attack",  0.5f, 100.0f, 2.0f,  mp_unit_ms,      mp_curve_exp },
 	{ "rel",    "Release", 1.0f, 500.0f, 25.0f, mp_unit_ms,      mp_curve_exp },
+	{ "stereo", "Stereo",  0.0f, 8.0f,   0.0f,  mp_unit_int,     mp_curve_linear },	// Steps the right side runs behind
+	{ "mode",   "Mode",    0.0f, 1.0f,   0.0f,  mp_unit_choice,  mp_curve_linear },
 };
 
 
@@ -73,8 +80,9 @@ static const char* const k_shape_names[] = { "Square", "Down", "Up", "Tri" };
 
 static const char* const k_rate_names[] = { "1/32", "1/16", "1/8", "1/4" };
 static const float k_rate_steps[] = { 0.5f, 1.0f, 2.0f, 4.0f };		// In 16ths
+static const char* const k_mode_names[] = { "Volume", "Filter" };
 static const char* const* const k_choices[kParamCount] =
-{ 0, 0, k_pattern_names, k_rate_names, k_shape_names, 0, 0, 0, 0, 0 };
+{ 0, 0, k_pattern_names, k_rate_names, k_shape_names, 0, 0, 0, 0, 0, 0, k_mode_names };
 
 typedef struct
 {
@@ -87,6 +95,8 @@ typedef struct
 	float		env;
 	tg_ramp		depth;
 	unsigned	primed;
+	float		env_r, level_r;	// The right side's gate, Stereo steps behind
+	float		lp[2];			// Filter mode's low-passes
 } stepgate_state;
 
 
@@ -171,6 +181,8 @@ static void stepgate_process(void* state, const mp_fx_block* blk)
 			st->t = into;
 			st->to_next = (second ? short_frames : long_frames) - into;
 			st->level = step_level(st, p, step);
+			unsigned off = (unsigned)tg_clamp(p[kStereo] + 0.5f, 0.0f, 8.0f);
+			st->level_r = off ? step_level(st, p, (step + kSteps - off) % kSteps) : st->level;
 		}
 	}
 	else if (!st->primed)
@@ -186,8 +198,20 @@ static void stepgate_process(void* state, const mp_fx_block* blk)
 	st->depth.value = p[kDepth];
 	st->primed = 1;
 
+	// Stereo: the right side runs the pattern this many steps behind
+	unsigned offset = (unsigned)tg_clamp(p[kStereo] + 0.5f, 0.0f, 8.0f);
+	unsigned stereo = (0u < offset);
+	// Mode: Volume gates the level; Filter gates a low-pass instead, from
+	// 150 Hz closed to wide open, so the gaps go dark rather than silent
+	unsigned filt = (tg_choice(p[kMode]) == 1u);
+	float c_min = tg_onepole_coef(150.0f, st->sample_rate);
+
 	// Locals, so they stay in registers; a new step (rare) goes through the struct
 	float to_next = st->to_next, t = st->t, env = st->env, level = st->level;
+	float env_r = st->env_r, level_r = st->level_r;
+	float lp_l = st->lp[0], lp_r = st->lp[1];
+	if (!stereo)
+		level_r = level;
 
 	for (unsigned i = 0; i < frames; i++)
 	{
@@ -199,20 +223,43 @@ static void stepgate_process(void* state, const mp_fx_block* blk)
 			if (st->step == 0u)
 				st->cycle++;
 			level = step_level(st, p, st->step);
+			level_r = stereo ? step_level(st, p, (st->step + kSteps - offset) % kSteps) : level;
 		}
 
-		float target = 0.0f;
+		float shape_g = 1.0f;
 		if (t < open_frames)
 		{
 			float u = t * inv_open;			// 0..1 through the pulse
-			target = (shape == 0u) ? level : (shape == 1u) ? level * (1.0f - u) : (shape == 2u) ? level * u
-				: level * (1.0f - fabsf(2.0f * u - 1.0f));
+			shape_g = (shape == 0u) ? 1.0f : (shape == 1u) ? 1.0f - u : (shape == 2u) ? u : 1.0f - fabsf(2.0f * u - 1.0f);
 		}
+		else
+			shape_g = 0.0f;
+		float target = level * shape_g;
 		env += (target - env) * ((env < target) ? atk : rel);
 		float g = 1.0f - depth * (1.0f - env);
+		float gr = g;
+		if (stereo)
+		{
+			float target_r = level_r * shape_g;
+			env_r += (target_r - env_r) * ((env_r < target_r) ? atk : rel);
+			gr = 1.0f - depth * (1.0f - env_r);
+		}
+		else
+			env_r = env;
 
-		blk->out_l[i] = blk->in_l[i] * g;
-		blk->out_r[i] = blk->in_r[i] * g;
+		float xl = blk->in_l[i], xr = blk->in_r[i];
+		if (filt)
+		{
+			lp_l += (xl - lp_l) * (c_min + (1.0f - c_min) * g * g);
+			lp_r += (xr - lp_r) * (c_min + (1.0f - c_min) * gr * gr);
+			blk->out_l[i] = lp_l;
+			blk->out_r[i] = lp_r;
+		}
+		else
+		{
+			blk->out_l[i] = xl * g;
+			blk->out_r[i] = xr * gr;
+		}
 		depth += depth_step;
 		t += 1.0f;
 		to_next -= 1.0f;
@@ -221,6 +268,10 @@ static void stepgate_process(void* state, const mp_fx_block* blk)
 	st->t = t;
 	st->level = level;
 	st->env = tg_flush(env);
+	st->env_r = tg_flush(env_r);
+	st->level_r = level_r;
+	st->lp[0] = tg_flush(lp_l);
+	st->lp[1] = tg_flush(lp_r);
 }
 
 const mp_fx_desc mp_stepgate_desc =

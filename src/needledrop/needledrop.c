@@ -29,8 +29,9 @@
 
 #define kLineFrames		2048u		// 42 ms of stereo, interleaved 16-bit
 #define kSub			16u			// Frames between Wow updates
+#define kSkipShorts		22000u		// Skip's memory: one turn at 33 (1.8 s) of mono at 12 kHz
 
-enum { kWear, kCrackle, kDensity, kHiss, kRumble, kWow, kSpeed, kWidth, kMix, kParamCount };
+enum { kWear, kCrackle, kDensity, kHiss, kRumble, kWow, kSpeed, kSkip, kWidth, kMix, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -41,13 +42,14 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "rumble", "Rumble",  0.0f, 1.0f, 0.15f, mp_unit_percent, mp_curve_linear },
 	{ "wow",    "Wow",     0.0f, 1.0f, 0.2f, mp_unit_percent, mp_curve_linear },
 	{ "speed",  "Speed",   0.0f, 2.0f, 0.0f, mp_unit_choice,  mp_curve_linear },
+	{ "skip",   "Skip",    0.0f, 1.0f, 0.0f, mp_unit_percent, mp_curve_linear },	// 0 = off
 	{ "width",  "Width",   0.0f, 1.0f, 0.8f, mp_unit_percent, mp_curve_linear },
 	{ "mix",    "Mix",     0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
 };
 
 
 static const char* const k_speed_names[] = { "33", "45", "78" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_speed_names, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_speed_names, 0, 0, 0 };
 
 // Per speed: turns per second (the wow rate), the top end's ceiling, and
 // how much more surface noise
@@ -58,6 +60,11 @@ static const float k_surface[3] = { 1.0f, 1.0f, 1.8f };
 typedef struct
 {
 	short*		ring;			// Interleaved stereo
+	short*		skip;			// Skip's memory (mono, a quarter of the rate)
+	unsigned	sk_w, sk_filled, sk_n;	// Its write index, how much is in it, frames toward the next
+	float		sk_acc;
+	unsigned	sk_on, sk_reps, sk_left, sk_len;	// A skip: on, repeats to go, frames left in this one, the turn
+	float		sk_r, sk_start;	// Where it reads, and where each repeat starts
 	float		sample_rate;
 	unsigned	pos, filled;
 	float		turn, flutter;	// Wow and flutter phases, 0..1
@@ -86,6 +93,7 @@ static void needledrop_reset(void* state)
 	unsigned hold = st->hold;
 	memset(st, 0, sizeof(*st));
 	st->ring = ring;
+	st->skip = ring + 2u * kLineFrames;
 	st->sample_rate = sr;
 	st->hold = hold;
 	st->seed = 0x9E3779B9u;
@@ -97,6 +105,7 @@ static void needledrop_init(void* state, const mp_init_info* info)
 {
 	needledrop_state* st = (needledrop_state*)state;
 	st->ring = (short*)info->buffer;
+	st->skip = st->ring + 2u * kLineFrames;
 	st->sample_rate = info->sample_rate;
 	st->hold = tg_hold_blocks(0.05f, info->sample_rate);
 	needledrop_reset(state);
@@ -166,9 +175,93 @@ static void needledrop_process(void* state, const mp_fx_block* blk)
 	float swing = p[kWow] * 0.0015f * sr;
 	float turn_inc = k_turns[speed] * (float)kSub / sr, flutter_inc = 6.5f * (float)kSub / sr;
 
+	// Skip: the needle jumps back a groove now and then and plays the last
+	// turn of the record again, one to three times, with a click at each
+	// jump. Skip sets how often: up to every other turn at 100%. The turn is
+	// kept as mono at 12 kHz (all an insert's memory allows for 1.8 s), so a
+	// skip sounds a little dull and narrow, as a skipping record does.
+	unsigned sk_len = (unsigned)(0.25f * sr / k_turns[speed]);
+	if (kSkipShorts - 4u < sk_len)
+		sk_len = kSkipShorts - 4u;
+	if (!st->sk_on  &&  0.0f < p[kSkip]  &&  sk_len <= st->sk_filled
+		&&  rnd01(&st->seed) < 0.5f * p[kSkip] * k_turns[speed] * (float)frames / sr)
+	{
+		st->sk_on = 1u;
+		st->sk_reps = 1u + (st->seed >> 30) % 3u;
+		st->sk_len = sk_len;
+		st->sk_start = st->sk_r = (float)((st->sk_w + kSkipShorts - sk_len) % kSkipShorts);
+		st->sk_left = 4u * sk_len;
+		st->pop = 0.5f;
+		st->pop_l = st->pop_r = 1.0f;
+		st->pop_decay = 0.92f;
+		st->pop_left = 64u;
+	}
+	// While skipping, this block's playback is worked out first; it may end
+	// partway (sk_frames), and the live sound takes over from there
+	short* const skip = st->skip;
+	float skv[256];
+	unsigned sk_frames = 0;
+	if (st->sk_on)
+	{
+		const float s16k = 1.0f / 32767.0f;
+		unsigned lim = (frames < 256u) ? frames : 256u;
+		// The read point moves a quarter of a stored sample a frame, so each
+		// stored sample is read once and stepped across its four frames
+		float r = st->sk_r;
+		unsigned ri = (unsigned)r;
+		unsigned q = (unsigned)((r - (float)ri) * 4.0f + 0.5f) & 3u;		// Where in the four
+		while (sk_frames < lim)
+		{
+			unsigned r1 = (ri + 1u < kSkipShorts) ? ri + 1u : 0u;
+			float a = (float)skip[ri] * s16k, dv = ((float)skip[r1] * s16k - a) * 0.25f;
+			float v = a + dv * (float)q;
+			unsigned stop = 0;
+			for (; q < 4u  &&  sk_frames < lim; q++)
+			{
+				skv[sk_frames++] = v;
+				v += dv;
+				if (--st->sk_left == 0u)
+				{
+					if (--st->sk_reps)
+					{
+						ri = (unsigned)st->sk_start;	// Back a groove, again (the click lands at this block's start)
+						q = 0u;
+						st->sk_left = 4u * st->sk_len;
+						st->pop = 0.5f;
+						st->pop_l = st->pop_r = 1.0f;
+						st->pop_decay = 0.92f;
+						st->pop_left = 64u;
+						stop = 2u;
+					}
+					else
+						stop = 1u;
+					break;
+				}
+			}
+			if (stop == 1u)
+			{
+				st->sk_on = 0u;
+				break;
+			}
+			if (stop == 0u  &&  q == 4u)
+			{
+				q = 0u;
+				ri = r1;
+			}
+		}
+		st->sk_r = (float)ri + 0.25f * (float)q;
+	}
+
 	// Locals, so they stay in registers
 	short* const ring = st->ring;
-	unsigned pos = st->pos, filled = st->filled;
+	// The line starts silent: cleared once when it starts (or wakes), so the
+	// loop needn't check what's been written
+	if (st->filled == 0u)
+	{
+		memset(st->ring, 0, 2u * kLineFrames * sizeof(short));
+		st->filled = kLineFrames;
+	}
+	unsigned pos = st->pos;
 	float d = st->delay;
 	float lp1_l = st->lp1[0], lp1_r = st->lp1[1], lp2_l = st->lp2[0], lp2_r = st->lp2[1];
 	float side_hp = st->side_hp;
@@ -195,7 +288,6 @@ static void needledrop_process(void* state, const mp_fx_block* blk)
 		rum1 += (rn - rum1) * rum_coef16;
 		rum2 += (rum1 - rum2) * rum_coef16;
 		float rum_step = (rumble * rum2 - rum_now) / (float)n;
-		unsigned checked = (filled < kLineFrames);
 
 		for (unsigned i = i0; i < i0 + n; i++)
 		{
@@ -203,14 +295,14 @@ static void needledrop_process(void* state, const mp_fx_block* blk)
 			short* w = ring + 2u * (pos & (kLineFrames - 1u));
 			w[0] = tg_to_short(xl);
 			w[1] = tg_to_short(xr);
-			if (checked)
-				filled++;
 
 			// Wow: read the wandering delay (silent until written)
 			unsigned di = (unsigned)d;
 			float fr = d - (float)di;
 			float yl = 0.0f, yr = 0.0f;
-			if (!checked  ||  di + 1u < filled)
+			if (i < sk_frames)
+				yl = yr = skv[i];					// Skipping: the last turn instead
+			else
 			{
 				const short* a = ring + 2u * ((pos - di) & (kLineFrames - 1u));
 				const short* b = ring + 2u * ((pos - di - 1u) & (kLineFrames - 1u));
@@ -280,8 +372,46 @@ static void needledrop_process(void* state, const mp_fx_block* blk)
 	}
 
 	tg_ramp_end(&st->mix, p[kMix]);
+
+	// Skip's memory: the live sound, every fourth frame (the average of the
+	// four, both sides), unless a skip is playing it back
+	if (!st->sk_on  &&  0.0f < p[kSkip])
+	{
+		unsigned w = st->sk_w, nk = st->sk_n;
+		float acc = st->sk_acc;
+		unsigned i = sk_frames;
+		for (; i < frames  &&  nk != 0u; i++)		// Finish a group of four left from the last block
+		{
+			acc += in_l[i] + in_r[i];
+			if (++nk == 4u)
+			{
+				skip[w] = tg_to_short(acc * 0.125f);
+				w = (w + 1u < kSkipShorts) ? w + 1u : 0u;
+				acc = 0.0f;
+				nk = 0u;
+			}
+		}
+		unsigned written = 0;
+		for (; i + 4u <= frames; i += 4u)			// Then whole groups
+		{
+			float a = (in_l[i] + in_r[i]) + (in_l[i + 1u] + in_r[i + 1u]) + (in_l[i + 2u] + in_r[i + 2u]) + (in_l[i + 3u] + in_r[i + 3u]);
+			skip[w] = tg_to_short(a * 0.125f);
+			w = (w + 1u < kSkipShorts) ? w + 1u : 0u;
+			written++;
+		}
+		for (; i < frames; i++)					// And the start of the next
+		{
+			acc += in_l[i] + in_r[i];
+			nk++;
+		}
+		st->sk_filled = (st->sk_filled + written + 1u < kSkipShorts) ? st->sk_filled + written + 1u : kSkipShorts;
+		st->sk_w = w;
+		st->sk_n = nk;
+		st->sk_acc = acc;
+	}
+	else if (!st->sk_on)
+		st->sk_filled = 0u;							// Off: nothing kept, so turning it on starts fresh
 	st->pos = pos;
-	st->filled = filled;
 	st->delay = d;
 	st->lp1[0] = tg_flush(lp1_l);
 	st->lp1[1] = tg_flush(lp1_r);
@@ -308,7 +438,7 @@ const mp_fx_desc mp_needledrop_desc =
 	MP_ABI_VERSION, "com.thoughtgrain.needledrop", "Needle Drop", MP_VERSION(1, 2, 0),
 	kParamCount, k_params,
 	kWear, kCrackle,
-	sizeof(needledrop_state), 2u * kLineFrames * sizeof(short),
+	sizeof(needledrop_state), (2u * kLineFrames + kSkipShorts) * sizeof(short),
 	needledrop_init, needledrop_reset, needledrop_process, 0,
 	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
 	k_choices, "Thoughtgrain", MP_CATEGORY_MULTI,

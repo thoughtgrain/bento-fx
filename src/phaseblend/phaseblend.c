@@ -25,7 +25,7 @@
 #define kStages		6
 #define kSubBlock	16u
 
-enum { kSpeed, kFeedback, kDepth, kFreq, kStageMix, kShape, kSync, kLag, kFbTap, kMix, kParamCount };
+enum { kSpeed, kFeedback, kDepth, kFreq, kEnv, kStageMix, kShape, kSync, kLag, kFbTap, kMix, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -33,6 +33,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "fdbk",   "Fdbk",   -0.9f,  0.9f,    0.4f,   mp_unit_percent, mp_curve_linear },
 	{ "depth",  "Depth",  0.0f,   1.0f,    0.6f,   mp_unit_percent, mp_curve_linear },
 	{ "freq",   "Freq",   80.0f,  8000.0f, 700.0f, mp_unit_hz,      mp_curve_exp },
+	{ "env",    "Env",    -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },	// The input's level moves it
 	{ "stages", "Stages", 0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },	// 0 = four, 100% = six
 	{ "shape",  "Shape",  -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },	// -100% falling, 0 triangle, +100% rising
 	{ "sync",   "Sync",   0.0f,   7.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
@@ -43,7 +44,7 @@ static const mp_param_desc k_params[kParamCount] =
 
 
 static const char* const k_fbtap_names[] = { "Out", "4th" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_tg_sync_names, 0, k_fbtap_names, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, k_tg_sync_names, 0, k_fbtap_names, 0 };
 
 typedef struct
 {
@@ -55,6 +56,7 @@ typedef struct
 	tg_ramp		mix;
 	unsigned	primed;
 	unsigned	quiet, hold;
+	float		envf;			// Env's follower
 } phaseblend_state;
 
 
@@ -136,6 +138,9 @@ static void phaseblend_process(void* state, const mp_fx_block* blk)
 	float zr0 = st->z[1][0], zr1 = st->z[1][1], zr2 = st->z[1][2], zr3 = st->z[1][3], zr4 = st->z[1][4], zr5 = st->z[1][5];
 	float fb_l = st->fb[0], fb_r = st->fb[1];
 	float phase = st->phase;
+	// Env: the input's level moves the notches, up to 2 octaves either way
+	float env_oct = (p[kEnv] != 0.0f) ? 2.0f * p[kEnv] * tg_env_run(&st->envf, tg_block_peak(blk), frames, st->sample_rate) : 0.0f;
+	float base_hz = p[kFreq] * tg_pow2(env_oct);
 
 	for (unsigned i0 = 0; i0 < frames; i0 += kSubBlock)
 	{
@@ -143,8 +148,8 @@ static void phaseblend_process(void* state, const mp_fx_block* blk)
 
 		// The sweep, once every 16 frames
 		float ph_l = phase, ph_r = tg_wrap(phase + 0.5f * p[kLag]);
-		float al = coef(p[kFreq] * tg_pow2(4.0f * p[kDepth] * (shaped_lfo(ph_l, p[kShape]) - 0.5f)), st->sample_rate);
-		float ar = coef(p[kFreq] * tg_pow2(4.0f * p[kDepth] * (shaped_lfo(ph_r, p[kShape]) - 0.5f)), st->sample_rate);
+		float al = coef(base_hz * tg_pow2(4.0f * p[kDepth] * (shaped_lfo(ph_l, p[kShape]) - 0.5f)), st->sample_rate);
+		float ar = coef(base_hz * tg_pow2(4.0f * p[kDepth] * (shaped_lfo(ph_r, p[kShape]) - 0.5f)), st->sample_rate);
 		phase = tg_wrap(phase + inc * (float)n);
 
 		for (unsigned i = i0; i < i0 + n; i++)

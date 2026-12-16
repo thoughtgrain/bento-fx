@@ -36,7 +36,7 @@
 
 #define kLineTicks		4096u		// 170 ms at 24 kHz: down to 20 Hz an octave below
 
-enum { kFreq, kFeedback, kDetune, kLPF, kLow, kKeytrk, kSign, kSpeed, kDepth, kMix, kPhase, kParamCount };
+enum { kFreq, kFeedback, kDetune, kLPF, kLow, kEnv, kKeytrk, kSign, kSpeed, kDepth, kShape, kMix, kPhase, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -45,17 +45,19 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "detune", "Detune", 0.0f,   1.0f,     0.1f,     mp_unit_percent, mp_curve_linear },	// Up to a semitone apart
 	{ "lpf",    "LPF",    200.0f, 20000.0f, 20000.0f, mp_unit_hz,      mp_curve_exp },	// 20 kHz = open
 	{ "low",    "Low",    20.0f,  1000.0f,  20.0f,    mp_unit_hz,      mp_curve_exp },	// 20 Hz = everything goes through the comb
+	{ "env",    "Env",    -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },	// The input's level moves it
 	{ "key",    "Keytrk", 0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 	{ "sign",   "Sign",   0.0f,   1.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
 	{ "speed",  "Speed",  0.125f, 64.0f,    8.0f,     mp_unit_none,    mp_curve_exp },	// Steps per cycle
 	{ "depth",  "Depth",  0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
+	{ "shape",  "Shape",  0.0f,   5.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "mix",    "Mix",    0.0f,   1.0f,     1.0f,     mp_unit_percent, mp_curve_linear },
 	{ "phase",  "Phase",  0.0f,   4.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
 };
 
 
 static const char* const k_sign_names[] = { "Plus", "Minus" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_sign_names, 0, 0, 0, k_tg_phase_names };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, k_sign_names, 0, 0, k_tg_lfo_names, 0, k_tg_phase_names };
 
 typedef struct
 {
@@ -76,6 +78,9 @@ typedef struct
 	float		lowo[2];		// And one off its output
 	float		tail_peak;
 	unsigned	quiet, hold;
+	float		envf;			// Env's follower
+	float		held;			// The LFO's S&H value
+	unsigned	seed;
 } combtine_state;
 
 
@@ -131,8 +136,16 @@ static void combtine_process(void* state, const mp_fx_block* blk)
 	float start = tg_start_phase(p[kPhase]);
 	if (0.0f <= start  &&  tg_note_on(blk))
 		st->phase = start;
-	st->phase = tg_wrap(st->phase + (float)frames / (p[kSpeed] * tg_step_frames(blk->transport, st->sample_rate)));
-	float lfo = tg_sin1(st->phase);
+	float next = st->phase + (float)frames / (p[kSpeed] * tg_step_frames(blk->transport, st->sample_rate));
+	if (1.0f <= next)
+		st->held = tg_noise(&st->seed);
+	st->phase = tg_wrap(next);
+	unsigned shape = tg_choice(p[kShape]);
+	if (TG_LFO_SH < shape)
+		shape = TG_LFO_SH;
+	float lfo = tg_lfo(st->phase, shape, st->held);
+	// Env: the input's level moves the tuning, up to an octave either way
+	float env_oct = (p[kEnv] != 0.0f) ? p[kEnv] * tg_env_run(&st->envf, tg_block_peak(blk), frames, st->sample_rate) : 0.0f;
 
 	float fb = ((tg_choice(p[kSign]) == 1u) ? -1.0f : 1.0f) * p[kFeedback];
 	unsigned open = (19900.0f <= p[kLPF]);		// LPF at the top: no filtering at all
@@ -143,7 +156,7 @@ static void combtine_process(void* state, const mp_fx_block* blk)
 	for (unsigned c = 0; c < 2; c++)
 	{
 		float det = (c ? 0.5f : -0.5f) * p[kDetune] / 12.0f;
-		float hz = p[kFreq] * key * tg_exp2(p[kDepth] * lfo + det);
+		float hz = p[kFreq] * key * tg_exp2(p[kDepth] * lfo + det + env_oct);
 		target[c] = (unsigned)tg_clamp(tick_rate / hz + 0.5f, 2.0f, (float)(kLineTicks - 2u));
 	}
 	if (!st->primed)

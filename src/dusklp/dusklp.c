@@ -21,13 +21,14 @@
 
 #include "../tg_dsp.h"
 
-enum { kFreq, kReso, kDrive, kKeytrk, kSpeed, kDepth, kShape, kPhase, kLag, kSpread, kParamCount };
+enum { kFreq, kReso, kDrive, kEnv, kKeytrk, kSpeed, kDepth, kShape, kPhase, kLag, kSpread, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "freq",   "Freq",   20.0f,  20000.0f, 1200.0f, mp_unit_hz,      mp_curve_exp },
 	{ "reso",   "Reso",   0.0f,   1.0f,     0.3f,    mp_unit_percent, mp_curve_linear },
 	{ "drive",  "Drive",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
+	{ "env",    "Env",    -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },	// The input's level moves it
 	{ "key",    "Keytrk", 0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "speed",  "Speed",  0.125f, 64.0f,    4.0f,    mp_unit_none,    mp_curve_exp },	// Steps per LFO cycle
 	{ "depth",  "Depth",  -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
@@ -38,7 +39,7 @@ static const mp_param_desc k_params[kParamCount] =
 };
 
 
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_tg_lfo_names, k_tg_phase_names, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, k_tg_lfo_names, k_tg_phase_names, 0, 0 };
 
 typedef struct
 {
@@ -53,6 +54,7 @@ typedef struct
 	unsigned	seed;
 	float		peak;			// How much is still in the filter
 	unsigned	quiet, hold;
+	float		envf;			// Env's follower
 } dusklp_state;
 
 
@@ -107,13 +109,16 @@ static void dusklp_process(void* state, const mp_fx_block* blk)
 		st->note_ratio = tg_note_ratio((unsigned)note);
 	float key = tg_pow2(p[kKeytrk] * tg_log2(st->note_ratio));
 
+	// Env: the input's level moves the cutoff, up to 4 octaves either way
+	float env_oct = (p[kEnv] != 0.0f) ? 4.0f * p[kEnv] * tg_env_run(&st->envf, tg_block_peak(blk), frames, st->sample_rate) : 0.0f;
+
 	// Cutoff for each channel at the end of this block; the block ramps to it
 	float g_end[2];
 	for (unsigned c = 0; c < 2; c++)
 	{
 		float lfo = tg_lfo(tg_wrap(st->phase + (c ? 0.5f * p[kLag] : 0.0f)), shape, st->held);
 		float spread = (c ? 0.5f : -0.5f) * p[kSpread];
-		float hz = p[kFreq] * key * tg_exp2(4.0f * p[kDepth] * lfo + spread);
+		float hz = p[kFreq] * key * tg_exp2(4.0f * p[kDepth] * lfo + spread + env_oct);
 		g_end[c] = tg_svf_g(hz, st->sample_rate);
 	}
 	float k = 2.0f - 1.95f * p[kReso];		// 2 = none, 0.05 = near self-oscillation

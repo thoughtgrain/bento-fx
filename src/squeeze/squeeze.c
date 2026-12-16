@@ -21,7 +21,7 @@
 
 #include "../tg_dsp.h"
 
-enum { kThresh, kRatio, kMakeup, kAttack, kRelease, kKnee, kAuto, kSCHPF, kGlue, kMix, kParamCount };
+enum { kThresh, kRatio, kMakeup, kAttack, kRelease, kKnee, kAuto, kSCHPF, kGlue, kMix, kDetect, kLink, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -35,13 +35,16 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "schp", "SC HPF",  20.0f,  500.0f,  20.0f,  mp_unit_hz,      mp_curve_exp },
 	{ "glue", "Glue",    0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "mix",  "Mix",     0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
+	{ "detect", "Detect", 0.0f,   1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "link", "Link",    0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
 };
 
 
 static const char* const k_ratio_names[] = { "1.5:1", "2:1", "3:1", "4:1", "6:1", "8:1", "16:1", "20:1" };
 static const float k_ratios[] = { 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f, 16.0f, 20.0f };
 static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, k_ratio_names, 0, 0, 0, 0, k_off_on, 0, 0, 0 };
+static const char* const k_detect_names[] = { "Peak", "RMS" };
+static const char* const* const k_choices[kParamCount] = { 0, k_ratio_names, 0, 0, 0, 0, k_off_on, 0, 0, 0, k_detect_names, 0 };
 
 typedef struct
 {
@@ -52,6 +55,8 @@ typedef struct
 	float		held;			// Glue: the reduction, averaged over about 300 ms
 	tg_ramp		makeup, mix;
 	unsigned	primed;
+	float		gr_r, held_r, gain_r;	// The right side's gain computer (Link under 100%)
+	float		ms[2];			// RMS detection's mean squares
 } squeeze_state;
 
 
@@ -61,7 +66,7 @@ static void squeeze_reset(void* state)
 	float sr = st->sample_rate;
 	memset(st, 0, sizeof(*st));
 	st->sample_rate = sr;
-	st->gain = 1.0f;
+	st->gain = st->gain_r = 1.0f;
 }
 
 static void squeeze_init(void* state, const mp_init_info* info)
@@ -101,55 +106,99 @@ static void squeeze_process(void* state, const mp_fx_block* blk)
 	float held4 = 1.0f - expf(-4.0f / (0.3f * st->sample_rate));	// 300 ms average, per 4 frames
 	float knee = fmaxf(p[kKnee], 0.01f), half = 0.5f * knee, inv_knee2 = 0.5f / knee;
 
+	// Detect: Peak (the louder sample of each 4) or RMS (a mean square over
+	// about 10 ms, +3 dB so a sine reads the same as with Peak). Link: at
+	// 100% one gain follows the louder side; lower, each side's level leans
+	// less on the other's, down to two compressors at 0.
+	unsigned rms = (tg_choice(p[kDetect]) == 1u);
+	float ms_c = 1.0f - expf(-4.0f / (0.01f * st->sample_rate));
+	float link = tg_clamp(p[kLink], 0.0f, 1.0f);
+	unsigned dual = (link < 1.0f);
+
 	// Locals, so they stay in registers
-	float sc_l = st->sc[0], sc_r = st->sc[1], gr = st->gr;
-	float gain = st->gain;
+	float sc_l = st->sc[0], sc_r = st->sc[1], gr = st->gr, gr_r = st->gr_r, held_r = st->held_r;
+	float ms_l = st->ms[0], ms_r = st->ms[1];
+	float gain = st->gain, gain_r = st->gain_r;
 	float makeup = st->makeup.value, makeup_step = st->makeup.step;
 	float mix = st->mix.value, mix_step = st->mix.step;
+
+// The gain computer on one level (dB): soft knee, then Glue's release
+#define COMPUTE(level_db, gr, held) \
+	{ \
+		float over = (level_db) - thr; \
+		float want; \
+		if (over <= -half) \
+			want = 0.0f; \
+		else if (over < half) \
+			want = slope * (over + half) * (over + half) * inv_knee2; \
+		else \
+			want = slope * over; \
+		held += (gr - held) * held4; \
+		float hold = glue * fminf(held * (1.0f / 6.0f), 1.0f); \
+		float rel_now = rel4 + (rel4_slow - rel4) * hold; \
+		gr += (want - gr) * ((gr < want) ? atk4 : rel_now); \
+	}
 
 	for (unsigned i0 = 0; i0 < frames; i0 += 4u)
 	{
 		unsigned n = (frames - i0 < 4u) ? frames - i0 : 4u;
-		float level = 0.0f;
+		float lv_l = 0.0f, lv_r = 0.0f, sq_l = 0.0f, sq_r = 0.0f;
 		for (unsigned i = i0; i < i0 + n; i++)
 		{
 			sc_l += (blk->in_l[i] - sc_l) * sc_coef;
 			sc_r += (blk->in_r[i] - sc_r) * sc_coef;
-			level = fmaxf(level, fmaxf(fabsf(blk->in_l[i] - sc_l), fabsf(blk->in_r[i] - sc_r)));
+			float dl = blk->in_l[i] - sc_l, dr = blk->in_r[i] - sc_r;
+			lv_l = fmaxf(lv_l, fabsf(dl));
+			lv_r = fmaxf(lv_r, fabsf(dr));
+			sq_l += dl * dl;
+			sq_r += dr * dr;
 		}
-		float level_db = tg_gain_db(fmaxf(level, 1e-5f));		// Fast 20 log10
-
-		// Soft knee, Knee dB wide: a curve from no reduction to the full
-		// slope that meets both smoothly
-		float over = level_db - thr;
-		float want;
-		if (over <= -half)
-			want = 0.0f;
-		else if (over < half)
-			want = slope * (over + half) * (over + half) * inv_knee2;
+		float db_l, db_r;
+		if (rms)
+		{
+			float inv_n = 1.0f / (float)n;
+			ms_l += (sq_l * inv_n - ms_l) * ms_c;
+			ms_r += (sq_r * inv_n - ms_r) * ms_c;
+			db_l = 3.0103f * tg_log2(fmaxf(ms_l, 1e-10f)) + 3.0f;	// 10 log10, plus 3 dB
+			db_r = 3.0103f * tg_log2(fmaxf(ms_r, 1e-10f)) + 3.0f;
+		}
 		else
-			want = slope * over;
+		{
+			db_l = tg_gain_db(fmaxf(lv_l, 1e-5f));				// Fast 20 log10
+			db_r = tg_gain_db(fmaxf(lv_r, 1e-5f));
+		}
+		float db_max = fmaxf(db_l, db_r);
+		if (dual)
+		{
+			COMPUTE(db_l + (db_max - db_l) * link, gr, held)
+			COMPUTE(db_r + (db_max - db_r) * link, gr_r, held_r)
+		}
+		else
+		{
+			COMPUTE(db_max, gr, held)
+			gr_r = gr;
+			held_r = held;
+		}
 
-		// Glue: the longer the reduction has been held (in dB, up to 6),
-		// the slower the release
-		held += (gr - held) * held4;
-		float hold = glue * fminf(held * (1.0f / 6.0f), 1.0f);
-		float rel_now = rel4 + (rel4_slow - rel4) * hold;
-		gr += (want - gr) * ((gr < want) ? atk4 : rel_now);
-
-		float target = tg_db_fast(-gr);
-		float g_step = (target - gain) / (float)n;
+		float target = tg_db_fast(-gr), target_r = dual ? tg_db_fast(-gr_r) : target;
+		float g_step = (target - gain) / (float)n, g_step_r = (target_r - gain_r) / (float)n;
 		for (unsigned i = i0; i < i0 + n; i++)
 		{
 			gain += g_step;
+			gain_r += g_step_r;
 			float in_l = blk->in_l[i], in_r = blk->in_r[i];
-			float g = gain * makeup;
-			blk->out_l[i] = tg_safe(in_l + (in_l * g - in_l) * mix);
-			blk->out_r[i] = tg_safe(in_r + (in_r * g - in_r) * mix);
+			blk->out_l[i] = tg_safe(in_l + (in_l * gain * makeup - in_l) * mix);
+			blk->out_r[i] = tg_safe(in_r + (in_r * gain_r * makeup - in_r) * mix);
 			makeup += makeup_step;
 			mix += mix_step;
 		}
 	}
+#undef COMPUTE
+	st->gain_r = gain_r;
+	st->gr_r = tg_flush(gr_r);
+	st->held_r = tg_flush(held_r);
+	st->ms[0] = tg_flush(ms_l);
+	st->ms[1] = tg_flush(ms_r);
 	st->gain = gain;
 
 	tg_ramp_end(&st->makeup, tg_db(makeup_db));

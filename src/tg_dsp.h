@@ -799,6 +799,55 @@ static inline float tg_follow(float* env, float x, float attack, float release)
 	return e;
 }
 
+// The louder channel's peak over a block of input (an effect that already
+// loops over its input can track the peak there instead, and use the last
+// block's: a block late is fine for ducking or gating)
+static inline float tg_block_peak(const mp_fx_block* blk)
+{
+	float pk = 0.0f;
+	for (unsigned i = 0; i < blk->frames; i++)
+		pk = fmaxf(pk, fmaxf(fabsf(blk->in_l[i]), fabsf(blk->in_r[i])));
+	return pk;
+}
+
+// Duck: dips a wet signal while the input plays and lets it back up in the
+// gaps. The input's block peak drives a follower that jumps up and falls
+// over about 250 ms; at Duck 100% a full-scale input takes the wet down
+// about 19 dB (gain 1 / (1 + 8 Duck^2 level)), the same curve as Petal
+// Echo's. Worked out once a block; returns the gain at the block's start
+// and its per-frame step, so the caller ramps it.
+typedef struct
+{
+	float	env, gain;		// gain 0: not started
+} tg_duck;
+
+static inline float tg_duck_run(tg_duck* d, float peak, float amount, unsigned frames, float sample_rate, float* step)
+{
+	float e = d->env;
+	float a = (float)frames / (0.25f * sample_rate);
+	e = (e < peak) ? peak : e + (peak - e) * (a / (1.0f + a));	// (a / (1 + a): 1 - e^-a, near enough for a < 0.1)
+	d->env = e;
+	float target = 1.0f / (1.0f + 8.0f * amount * amount * e);
+	float g0 = (0.0f < d->gain) ? d->gain : target;
+	d->gain = target;
+	*step = (target - g0) / (float)frames;
+	return g0;
+}
+
+// Env: the input's level as 0..1, for moving a control with the playing (an
+// auto-wah). A follower on the block peak, up in about 5 ms and down in
+// about 150 ms, read on a dB scale: -48 dB is 0, -6 dB is 1, so it follows
+// dynamics, not just the loudest hits.
+static inline float tg_env_run(float* env, float peak, unsigned frames, float sample_rate)
+{
+	float e = *env;
+	float a = (float)frames / (((e < peak) ? 0.005f : 0.15f) * sample_rate);
+	float c = a / (1.0f + a);			// About 1 - e^-a
+	e = tg_flush(e + (peak - e) * c);
+	*env = e;
+	return tg_clamp((tg_gain_db(fmaxf(e, 1e-6f)) + 48.0f) * (1.0f / 42.0f), 0.0f, 1.0f);
+}
+
 // A softer saturator, closer to 1.0's rational curve: x - a x^3 + b x^5, which
 // meets +-1 with a flat slope at +-1.87. No division, no branches.
 static inline float tg_sat_soft(float x)
