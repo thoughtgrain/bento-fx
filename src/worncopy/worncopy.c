@@ -7,9 +7,11 @@
 //
 //  The sound runs through a short delay line (stored at half rate, stereo
 //  interleaved) whose length moves: that's the pitch. Wow is the slow drift
-//  (a random wander plus a 0.55 Hz turn, up to about 1.5%), Flutter the fast
+//  (a random wander plus a turn at Speed, 0.55 Hz by default, up to about
+//  1.5% over Wow's first half and about two semitones at the top), Flutter the fast
 //  one (9 and 13 Hz plus a little jitter, with a matching shiver in level).
-//  Width lets the right channel drift on its own.
+//  Width lets the right channel drift on its own. Speed and the deep end of
+//  Wow came from Tape Wow, which this replaced.
 //
 //  Model picks the machine: its band (high- and low-pass), how much it
 //  hisses, and how much it wobbles. Gens is how many times the tape was
@@ -40,12 +42,13 @@
 
 #define kLineFrames	16384u		// Half-rate stereo frames: 0.68 s at 48 kHz, 64 KB
 
-enum { kWow, kFailure, kFlutter, kSaturate, kModel, kGens, kStop, kHiss, kTone, kMix, kWidth, kParamCount };
+enum { kWow, kFailure, kSpeed, kFlutter, kSaturate, kModel, kGens, kStop, kHiss, kTone, kMix, kWidth, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "wow",   "Wow",      0.0f,   1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "fail",  "Failure",  0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
+	{ "speed", "Speed",    0.2f,   9.0f,    0.55f,  mp_unit_hz,      mp_curve_exp },	// Wow's rate
 	{ "flut",  "Flutter",  0.0f,   1.0f,    0.2f,   mp_unit_percent, mp_curve_linear },
 	{ "sat",   "Saturate", 0.0f,   1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "model", "Model",    0.0f,   3.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
@@ -61,7 +64,7 @@ static const char* const k_model_names[] = { "Cassette", "VHS", "Reel", "Microca
 // Stop: Off, or on with how long the motor takes to stop (and spin back up)
 static const char* const k_stop_names[] = { "Off", "Quick", "Normal", "Slow" };
 static const float k_stop_s[4] = { 0.5f, 0.2f, 0.5f, 1.2f };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_model_names, 0, k_stop_names, 0, 0, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, k_model_names, 0, k_stop_names, 0, 0, 0, 0 };
 
 // The machines: band edges, hiss, wow and flutter scale, drive scale
 typedef struct { float lp, hp, hiss, wow, flutter, drive; } model;
@@ -194,9 +197,16 @@ static void worncopy_process(void* state, const mp_fx_block* blk)
 	float drive_norm = tg_pow2(-0.8f * tg_log2(drive));		// drive^-0.8: quiet parts gain a little, loud ones squash
 	unsigned driven = (0.0f < sat);
 
-	// Wow: up to 4 ms of swing at 0.55 Hz is about 1.5% pitch; flutter up to
-	// 0.05 ms at 9-13 Hz is about 0.3%, with up to 1 dB of level shiver
-	float wow = p[kWow] * m->wow * gs * 0.004f * sr;
+	// Wow: its pitch swing is 1.5% per 100% over the first half, then climbs
+	// to 22% at the top (the steady turn carries half of it: about two
+	// semitones on a cassette): from a worn cassette to a seasick warble. The swing that gives that depth shrinks as Speed
+	// rises (a delay moving faster bends the pitch more), so Wow stays the
+	// depth whatever the rate. Flutter up to 0.05 ms at 9-13 Hz is about
+	// 0.3%, with up to 1 dB of level shiver.
+	float wk = p[kWow], wo = fmaxf(wk - 0.5f, 0.0f);
+	float wow_depth = m->wow * gs * (0.015f * wk + 0.84f * wo * wo);
+	float wow_rate = tg_clamp(p[kSpeed], 0.2f, 9.0f);
+	float wow = fminf(wow_depth / (TG_TWO_PI * wow_rate), 0.12f) * sr;		// At most 120 ms of swing, so a stop still has room
 	float flut = p[kFlutter] * m->flutter * gs * 0.00005f * sr;
 	float shiver = p[kFlutter] * m->flutter * 0.06f;
 	float width = p[kWidth];
@@ -275,7 +285,7 @@ static void worncopy_process(void* state, const mp_fx_block* blk)
 	{
 		unsigned n = (frames - i0 < 16u) ? frames - i0 : 16u;
 		float fn = (float)n;
-		st->wphase = tg_wrap(st->wphase + 0.55f / sr * fn);
+		st->wphase = tg_wrap(st->wphase + wow_rate / sr * fn);
 		st->fphase[0] = tg_wrap(st->fphase[0] + 9.1f / sr * fn);
 		st->fphase[1] = tg_wrap(st->fphase[1] + 13.3f / sr * fn);
 		st->jit += (st->jit_target - st->jit) * 0.2f;

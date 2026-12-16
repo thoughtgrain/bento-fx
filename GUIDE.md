@@ -126,10 +126,12 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Decay (X)** — Time to fall 60 dB, and it sets the size of the space too: short decays sound like rooms, long ones like halls. Under 0.5 s you also get early reflections, which make it sound like a real small room.
 - **Mix (Y)** — See the note at the top: 50% is "both at full."
 - **Pre** — Pre-delay. 10–30 ms keeps the dry attack clear of the reverb, so a vocal or snare stays articulate. 60 ms+ is an obvious gap, a slap before the wash.
+- **Early** — Six panned reflections off the walls before the tail arrives, spaced with the room's size. Around 30% they give the space a shape; up high it sounds like a big, hard room. I took them from Great Hall when it folded into this one.
 - **Freq / Gain** — The treble damping. Freq is where it starts; Gain is how much treble above it survives each pass. Gain at 100% is bright and metallic; 30–50% is a natural, darker hall. Darker tails sit behind a mix better.
 - **HPF** — High-pass on what goes *in*. I keep it at 100–200 Hz on full mixes so the kick and bass don't turn into a muddy rumble in the tail.
 - **LPF** — Low-pass on what goes in. The reverb itself tops out around 5 kHz, so anything above 4.5 kHz sounds the same; use it below that to darken the input.
 - **Mod** — Slowly moves two delay lines, which breaks up the metallic ring long tails get. 25% is subtle; 60%+ gets a gentle chorus in the tail. Turn it down for drums if you want a dead-still room.
+- **Width** — 100% is the network as it is; 150% widens the tail until its left and right stop correlating, the way a big hall wraps around you. Pull it under 100% if the reverb is fighting the mix's stereo image.
 - **Freeze** — Holds the tail forever with no new input. Hit it at the end of a phrase to get an instant drone pad.
 
 ---
@@ -212,7 +214,7 @@ Eleven effects have the same five controls, together after Mix and in this order
 
 **Start here:** Time 1/8 dotted, Fdbk 45%, Width 60%, Mix 30%.
 
-- **Fdbk (X)** — Feedback.
+- **Fdbk (X)** — Feedback, up to 110%. Past 100% each repeat comes back louder until the saturation in the loop holds it, so a phrase swells into a wall of echoes (the trick Hot Echo used to do). Let go of the pad and it caps at 85%, so it fades.
 - **Time (Y)** — Delay time; it glides when changed.
 - **Drive** — Input saturation. A little warms things up; a lot makes the delay itself distort.
 - **Filter** — Tilt in the loop. Negative darkens each repeat (tape-like); positive thins it (lo-fi radio).
@@ -507,8 +509,9 @@ Eleven effects have the same five controls, together after Mix and in this order
 
 **Start here:** Model Cassette, Wow 30%, Flutter 20%, Saturate 30%, Gens 1. Then turn Gens up slowly and listen to it degrade.
 
-- **Wow (X)** — Slow pitch drift (up to about 1.5%), a mix of a random wander and a 0.55 Hz turn. 20–30% is "old tape"; 70%+ is seasick.
+- **Wow (X)** — Pitch drift, a mix of a random wander and a steady turn at Speed. Up to halfway it's subtle (up to about 1.5%): 20–30% is "old tape." Past that it climbs to about two semitones of warble at the top, which is seasick at slow Speeds and a deep vibrato at fast ones.
 - **Failure (Y)** — The machine misbehaving: dropouts, crinkles (the pitch dives and recovers) and, past halfway, sputters (a bad contact chattering). 10–20% is a tape that's seen some use. As a Live FX, Y gives you "break it" on demand.
+- **Speed** — How fast Wow turns, 0.2 to 9 Hz. Wow keeps its depth whatever the Speed, so at the top of Wow, slow is a seasick tape and fast is a deep vibrato (this is where Tape Wow's warble lives now).
 - **Flutter** — The fast shiver (9 and 13 Hz plus jitter), in pitch and a little in level. It's what makes tape sound like tape rather than a chorus. Keep it lower than Wow for realism.
 - **Saturate** — Tape drive. Quiet parts come up a little and loud ones squash, so it also acts like gentle compression. 30% is warm; 80%+ is crushed.
 - **Model** — The machine: its band, how much it hisses and wobbles. Cassette is the all-rounder. VHS is darker and steadier. Reel is the cleanest and widest. Microcass is narrow, noisy and wobbly: an answering machine or a dictaphone.

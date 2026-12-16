@@ -11,6 +11,10 @@
 //  glides the delay like a tape machine. As a Live FX the echoes ring out
 //  after you let go of the pad (with feedback capped so they always fade).
 //
+//  Fdbk goes to 110% (from Hot Echo, which this replaced): past 100% each
+//  repeat comes back louder until the loop's saturation holds it, so the
+//  echoes swell and smear into a wall. Width at 100% is a clean ping-pong.
+//
 //  1.2: Age wears the loop: each pass is cut to fewer bits (16 down to 5)
 //  and held for up to 6 ticks (24 kHz down to 4 kHz), so later repeats
 //  crumble more than early ones. Duck dips the echoes while you play and
@@ -27,7 +31,7 @@ enum { kFeedback, kTime, kDrive, kFilter, kWidth, kMod, kAge, kDuck, kFreeze, kM
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "fdbk",  "Fdbk",   0.0f,  1.0f,  0.45f, mp_unit_percent, mp_curve_linear },
+	{ "fdbk",  "Fdbk",   0.0f,  1.1f,  0.45f, mp_unit_percent, mp_curve_linear },	// Past 100% it swells, held by the loop's saturation
 	{ "time",  "Time",   0.0f,  12.0f, 8.0f,  mp_unit_choice,  mp_curve_linear },	// 1/8d
 	{ "drv",   "Drive",  0.0f,  1.0f,  0.1f,  mp_unit_percent, mp_curve_linear },
 	{ "filt",  "Filter", -1.0f, 1.0f,  -0.2f, mp_unit_percent, mp_curve_linear },	// - darker, + thinner
