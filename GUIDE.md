@@ -16,7 +16,7 @@ A few things hold for all of them, so I'll say them once:
 ## Contents
 
 - [The mod LFO (on eleven effects)](#the-mod-lfo)
-- Glitch and lo-fi: [Kit Glitch](#kit-glitch) · [Crumble](#crumble) · [Bloom Field](#bloom-field) · [Data Rot](#data-rot)
+- Glitch and lo-fi: [Kit Glitch](#kit-glitch) · [Key Warp](#key-warp) · [Crumble](#crumble) · [Bloom Field](#bloom-field) · [Data Rot](#data-rot)
 - Reverbs: [Abyss Verb](#abyss-verb) · [Iron Verb](#iron-verb) · [Halo Rise](#halo-rise) · [Cloud Verb (and Cloud Lite)](#cloud-verb)
 - Delays: [Petal Echo](#petal-echo) · [Step Echo](#step-echo) · [Clock Shift](#clock-shift) · [Echo Memory](#echo-memory)
 - Filters: [Band Stack](#band-stack) · [Comb Tine](#comb-tine) · [Crease Filter](#crease-filter) · [Dusk LP](#dusk-lp) · [Morph Filter](#morph-filter) · [Ring Bank](#ring-bank) · [Tone Ring](#tone-ring) · [Six String](#six-string)
@@ -56,6 +56,31 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **LFO** — Glitch on a 4-bar Ramp gives you a build that falls apart toward the drop. S&H on Chaos changes the flavor every bar.
 - **Repeat** (button) — A beat repeat. Hold it and the last step loops from that moment, as long as you hold. Change Grid first to pick the size of the loop: 1/8 for a chunky repeat, 1/32 for a buzz.
 - **Smash** (button) — Hold it for full Glitch. It's the fill button: leave Glitch low and hit Smash at the end of the bar.
+
+---
+
+## Key Warp
+
+**What I reach for it for:** making a synth feel like a strange, slightly broken instrument with a personality. Every key is a little off in its own way, and some keys bite back with a glitch. It turns a plain sequence into something that sounds hand-tuned and unstable.
+
+**Start here:** put it on a synth track. The default (Rand A at 35%, Glitch 25%) makes a few keys sour and a few keys glitchy. Play a scale slowly and listen for which is which, then write the part around them. For chords, try Tuning on Just with Detune at 100%: the home key's chords go smooth and still.
+
+- **Detune (X)** — How far off the keys are. 15–35% is "old synth that needs a service". 60%+ is properly microtonal, with keys landing between the notes. With Just, Pythag or Meantone, 100% is the real tuning.
+- **Glitch (Y)** — How many keys glitch. At 25% it's a few keys; play around them or lean on them. At 100% every note glitches.
+- **Chaos** — Low keeps it rhythmic: stutters and chops that sit in the groove. High brings reversed attacks, octave jumps and dives, which sound more like the synth is misfiring.
+- **Tuning** — Rand A, B and C are three different random keyboards. Just makes thirds and fifths pure in the project's key (and rough in distant keys, which is half the fun). Quarter drops the in-between keys a quarter tone for an instant Middle Eastern tilt. Stretch makes the low end flat and the top sharp, like an old piano.
+- **Mode** — Keys is the default and the point: the same key always does the same thing, so it's an instrument you can learn. Free rolls dice on every note, for when you want surprise instead.
+- **Rate** — How long a glitch lasts. 1/16 fits most parts. 1/32 is a quick hiccup, 1/8 a big gesture.
+- **Glide** — How fast the tuning slides between keys. Short is crisp. Push it up and each note swoops into its tuning, like a drunk portamento.
+- **Drift** — A slow wander of the pitch. A little makes it feel analog.
+- **Spread** — Left goes flat, right goes sharp. It's a wide, gentle chorus even with Detune at 0.
+- **Mix** — 100% is the bent sound alone. Around 50% the dry and the bent sound beat against each other.
+- **Smash** (button) — Hold it and every note glitches. Use it for a fill.
+- **Reroll** (button) — Deals a new random keyboard. Press it until you like which keys are sour, but note it goes back to the first set when the project reloads.
+
+**Why the whole sound bends, not each note.** It works on the audio coming out of the synth, where the notes are already mixed together, so a chord takes the newest key's tuning. On a mono line that's exactly per-key tuning. On chords it's more like the whole synth leaning with each new note.
+
+**As a Live FX** it can't see notes, so each hit in the audio counts as a new key. On drums or a loop that gives every hit its own tuning and the odd glitch.
 
 ---
 
