@@ -27,7 +27,7 @@ The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intens
 
 ## Installing
 
-You need bento firmware with plugin support (SDK 1.0 / plugin ABI 1.0).
+You need bento firmware 1.7.7 or later (plugin support for SDK 1.3). Older firmware refuses these plugins with "built for another SDK version": update the bento first.
 
 1. [Download this repo as a zip](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip) (or use the green **Code** button → **Download ZIP**) and unzip it. The plugins are in its [`Plugins/`](Plugins) folder. They're version 1.2, currently an alpha (see [How I tested them](#how-i-tested-them)).
 2. Copy the folders inside its `Plugins` folder into the `Plugins` folder at the root of your microSD card. If the card has no `Plugins` folder yet, copy the whole `Plugins` folder there.
@@ -946,16 +946,16 @@ For anything else, the bento plugins channel on the 1010music Discord is the pla
 
 ## Building from source
 
-You need the [1010music plugin SDK](https://1010music.com) (1.0), Python 3.8+, the Arm GNU Toolchain (`arm-none-eabi-gcc` with newlib), and a desktop C compiler for the tests. The SDK's developer guide walks through setup on Windows, macOS and Linux; `python <sdk>/tools/mpsdk.py doctor` checks it.
+You need the [1010music plugin SDK](https://1010music.com) (1.3), Python 3.8+, the Arm GNU Toolchain (`arm-none-eabi-gcc` with newlib), and a desktop C compiler for the tests. The SDK's developer guide walks through setup on Windows, macOS and Linux; `python <sdk>/tools/mpsdk.py doctor` checks it.
 
 From this repo's folder:
 
 ```sh
-# Build everything into build/Plugins (ready for the card)
+# Build everything into build/Plugins/Thoughtgrain (ready for the card)
 python <sdk>/tools/mpsdk.py build src/*/ --out build
 
 # Test one plugin the way the device will check it
-python <sdk>/tools/mpsdk.py test src/greathall
+python <sdk>/tools/mpsdk.py test src/kitglitch
 
 # Hear one on your computer (48 kHz WAV in; values are 0..1 per control, in order)
 python <sdk>/tools/mpsdk.py render src/dusklp drums.wav out.wav 0.5 0.8
@@ -1046,6 +1046,7 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **Built with SDK 1.3, so it needs bento firmware 1.7.7 or later.** Older firmware refuses every plugin here with "built for another SDK version". The code is the same, byte for byte: only the SDK version stamped in each plugin changed, so the sound and CPU are exactly as before. Because every `plugin.elf` is a new file, a plugin the bento refused after a crash (`crashed; replace the file`) loads again once you copy it over.
 - **New controls where the LFO came off.** Two shared building blocks, written once: **Duck** on Abyss Verb, Iron Verb, Cloud Lite and Halo Rise, and **Env** (the input's level moving the main control: an auto-wah) on Dusk LP, Comb Tine, Freq Drift and Phase Blend. And one-offs:
   - **Iron Verb:** Gate, the 80s gated plate.
   - **Halo Rise:** Detune, a slow drift on the shimmer.
