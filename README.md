@@ -1,6 +1,6 @@
 # bento-fx
 
-Forty audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
+Forty-one audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
 
 The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Almost every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**; Over Top, Cloud Verb, Tone Ring and Six String are pad-only, and Cloud Lite is insert-only. Every one that can be an insert fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only "over the top" three-band squash (**Over Top**), a resonant filterbank (**Ring Bank**), a lush modulated reverb in two sizes (**Cloud Verb** and **Cloud Lite**), two pad-only string effects (**Tone Ring**, a resonator you slide through a scale, and **Six String**, plucked strings the sound plays), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
 
@@ -45,11 +45,11 @@ You don't have to copy them all. Each effect is its own folder (Cloud Verb and C
 - **Over Top, Tone Ring and Six String are Live FX only.** They don't show up in the Track FX list, since their two controls are made for the pad.
 - **Tone Ring comes in five plugins:** Minor, Major, Penta (minor pentatonic) and Dorian each have their own scale and start on the project's root, and Tone Ring Key plays the project's scale. A pad has no knob to spare for a scale, so each is its own plugin. All five are in one folder and load together, at the cost of one.
 - **Cloud Verb is Live FX only, and Cloud Lite is its insert version.** They're one reverb in two plugins (one folder): the Live FX can use 256 KB of memory and an insert only 64, so Cloud Verb uses the room for longer lines and Cloud Lite fits the insert limit. Cloud Verb has just Space and Bloom, since a Live FX's other controls can't be reached.
-- Live FX get no note information, so anything that follows notes (Morph Filter's note envelope, Keytrk, Kit Glitch's Hits trigger, LFO restart on notes) only works as an insert. Morph Filter's **Source: Input** follows the audio instead, so it works as a Live FX too.
+- Live FX get no note information, so anything that follows notes (Morph Filter's note envelope, Keytrk, Kit Glitch's Hits trigger, LFO restart on notes) only works as an insert. Morph Filter's **Source: Input** follows the audio instead, so it works as a Live FX too. Key Warp listens for hits in the audio when it gets no notes.
 
 **As a track insert** (Mixer → select the track → **Track FX** → pick the effect → **Load**):
 - Every control gets a knob. Settings are saved with the project and with track patches.
-- The effect hears the track's notes, so Morph Filter's envelope, the **Keytrk** controls, Kit Glitch's **Hits** trigger and the LFOs' **Phase** option can follow your playing.
+- The effect hears the track's notes, so Morph Filter's envelope, the **Keytrk** controls, Kit Glitch's **Hits** trigger, Key Warp's per-key tunings and the LFOs' **Phase** option can follow your playing.
 - One insert per track, on up to eight tracks at once, and each track can use a different effect.
 
 ## The effects at a glance
@@ -74,6 +74,7 @@ You don't have to copy them all. Each effect is its own folder (Cloud Verb and C
 | [Grit Forge](#grit-forge) | Amp/Cabinet | Drive / Rect | Distortion, rectifier, and noise that rides the signal |
 | [Halo Rise](#halo-rise) | Reverb | Shimmer / Decay | Shimmer reverb: the tail climbs an octave (or a fifth) on every pass |
 | [Iron Verb](#iron-verb) | Reverb | Size / Mix | Bright, dense early-digital plate character |
+| [Key Warp](#key-warp) | Multi | Detune / Glitch | Every key gets its own tuning and its own glitch habits: sour and sweet keys, microtonal tunings, stutters and octave jumps on the notes |
 | [Morph Filter](#morph-filter) | Filter | Freq / Type | Low-pass → band-pass → high-pass morph with an ADSR or an envelope follower |
 | [Needle Drop](#needle-drop) | Multi | Wear / Crackle | A record player: crackle, hiss, rumble, wow and a worn, narrowing tone |
 | [Over Top](#over-top) | Compressor | Depth / Shape | Pad only. "Over the top" three-band upward and downward squash: X is how hard, Y is which kind |
@@ -494,6 +495,29 @@ A bright, dense character reverb in the spirit of early digital plates, with wid
 | Freeze | Button (latches) | Off | Holds the tank (see the conventions above) |
 | Wet | Button (hold) | Off | While you hold it, the mix goes all wet and the dry drops out: a wash to end a phrase on. Let go and it's back at Mix |
 
+### Key Warp
+
+Every key gets its own tuning and its own habits. As an insert it hears the track's notes: each one bends the sound a little sharp or flat, by an amount that belongs to that key, and some keys glitch when you play them. It's made for synths. As a Live FX (no notes) each hit in the audio counts as a new key, so it works on the pad too.
+
+The bend comes from a small pitch shifter, so the whole sound takes the newest key's tuning and a chord bends together. The sound comes out up to 30 ms late (15 on average), which is the shifter's reach.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Detune | 0–100% | 35% | **X.** How far the keys are off. With the Rand tunings, 100% is up to a semitone either way. With the others, 100% is the tuning as written, and less is partway there from equal temperament |
+| Glitch | 0–100% | 25% | **Y.** How many keys glitch when you play them (in Mode: Free, how often a note does), and how fast the stutters get |
+| Chaos | 0–100% | 40% | Which glitches. Low is rhythmic: stutters (the note's attack repeats 2 to 8 times) and gates (the step is chopped). High is wild: the first half of the step reversed, the step an octave up or down, and dives (the pitch starts an octave off and slides home) |
+| Tuning | Rand A, Rand B, Rand C, Just, Pythag, Meantone, Quarter, Stretch | Rand A | Where each key's tuning comes from. *Rand:* every key has a random offset of its own, always the same for that key, so the keyboard has sweet and sour spots. *Just, Pythag, Meantone:* historical tunings built on the project's root. *Quarter:* the five keys between the scale's whole steps drop a quarter tone. *Stretch:* flat below middle C and sharp above, a semitone at two octaves out |
+| Mode | Keys, Free | Keys | *Keys:* a key that glitches always glitches the same way, so you learn which keys bite. *Free:* every note rolls fresh dice |
+| Rate | 1/8, 1/16, 1/32 | 1/16 | How long a glitch lasts, at the tempo (it halves at slow tempos to fit in memory) |
+| Glide | 0–500 ms | 20 ms | How fast the tuning slides from one key's to the next |
+| Drift | 0–100% | 20% | A slow wander on top, up to 15 cents |
+| Spread | 0–100% | 30% | Bends the left side flat and the right sharp, up to 12 cents each, for width |
+| Mix | 0–100% | 100% | Dry/wet. Below 100% the dry and the bent sound beat against each other, like a chorus |
+| Smash | Button (hold) | Off | While you hold it, every note glitches |
+| Reroll | Button | Off | Press for a new random set: new tunings for Rand A, B and C, and new habits for every key. It goes back to the first set when the project reloads |
+
+With Detune, Drift and Spread all at 0 and no glitch playing, the sound passes straight through, untouched and with no delay.
+
 ### Morph Filter
 
 A resonant filter that morphs smoothly from low-pass through band-pass to high-pass, with an ADSR envelope on the cutoff. As an insert, every note-on starts the envelope and its note-off releases it. A held envelope also releases by itself after 8 s, in case a note-off goes missing.
@@ -864,6 +888,7 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 | Grit Forge | none | 4.8 KB |
 | Halo Rise | 29 KB | 7.6 KB |
 | Iron Verb | 31 KB | 6.5 KB |
+| Key Warp | 64 KB | 8.1 KB |
 | Morph Filter | none | 5.6 KB |
 | Needle Drop | 51 KB | 5.2 KB |
 | Over Top | none | 3.0 KB |
@@ -936,6 +961,7 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Cloud Lite | new | new | 29.6% |
 | Tone Ring | new | new | 29.4% |
 | Six String | new | new | 29.4% |
+| Key Warp | new | new | 29.0% |
 
 **Crumble was the one over the line, so I rewrote it.** The old loop ran the grid, stutter, recording, ring mod and drop-outs every frame whether they were doing anything or not, about 90 instructions a frame before it even reached the crusher. Now I split each block into stretches at every grid point and wherever a stutter or drop-out starts or ends. Inside a stretch nothing changes, so each stage gets its own small loop, and only runs if it's active. mu-law is all integers now: `1 + 255|x|` as a float is already the G.711 log curve in its bit pattern, so I round that pattern to the step with a reciprocal multiply and turn it straight back, with no float conversions in between. The dither takes one random number a frame for both channels. Even so, mu-law costs about twice what Linear does, so it holds each value for at least two frames (SRR 2). Worst case is now 27.4% with mu-law and 24.8% with Linear at SRR 1, everything on, LFO included (it was 34.1% and 32.7%). The defaults, and any setting without Dither, Freeze or Drop, sound the same as before. Those three still behave the same way, but their random numbers come out in a different order.
 
@@ -1027,6 +1053,13 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
 - **Levels:** each effect, run on a drum-and-pad loop, stays within a sensible range of the dry level.
 - **Speed:** instruction counts on an emulated Cortex-M7 (see [Performance](#performance)), and every changed plugin compared against the previous version's output on the same audio, so I knew which changes altered the sound and by how much.
 - **Fuzzing (new with the SDK 1.3 build):** every plugin runs 100,000 blocks of random audio (about 4.5 minutes) with everything changing under it at random: every control and button, the tempo (0 to 300 BPM), the key, the song starting, stopping and jumping, notes, the block size, and stretches of silence so the sleep paths run. It's built with the address and undefined-behavior sanitizers, so a read or write outside a plugin's memory, a hang, or a NaN stops the run. All 40 plugins pass three seeds. It found two real bugs, both fixed: Needle Drop's wow delay went below zero past about 40% Wow, which clicked loudly, and Bloom Field could ask for a grain longer than its memory with Octave up, Detune and Error together.
+- **Key Warp, measured:**
+  - Its tunings land where the table says: within 1.1 cents from middle C up, and within 3.5 cents in the two octaves below (the shifter splices the sound every 15 ms or so, which pulls low notes slightly). Half the Detune is half the offset, and the same key is off by the same amount every time.
+  - Spread at 100% measures 12.2 cents flat on the left and 12.1 sharp on the right.
+  - With everything at 0 its output is the input, sample for sample.
+  - A synth's level stays within about 1.7 dB of the dry while it's bent, and glitches don't change the level (within 0.3 dB at Glitch 100%).
+  - In Mode: Keys, playing a scale twice gives the same glitch on the same keys both times; in Free, 7 of 8 keys differ.
+  - With no notes, drum hits trigger it instead.
 - **Buttons and key, measured:**
   - Every hold button matches its knob at the value it stands in for, bit for bit (Wet and Mix 100%, Runaway and Fdbk at the top, Smash and Glitch 100%, Fill and Rate 1/32, Hold and Freeze 100%, Brake and a Normal Stop), and the sound returns when it's let go.
   - Kit Glitch's Repeat loops one step exactly (each pass correlates 1.00 with the last) for as long as it's held.
@@ -1085,6 +1118,7 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **New effect: Key Warp**, for synths. It follows the notes on the track and gives every key its own tuning (random sweet and sour keys, or just intonation, Pythagorean, meantone, quarter tones or a stretched piano on the project's root) and its own glitch habits: stutters, gates, reversed attacks, octave jumps and dives that land on the notes. Detune and Glitch are on the pad, with Smash and Reroll buttons. With no notes, hits in the audio stand in for them.
 - **Buttons, the project's key, and the cut controls back.** SDK 1.3 added buttons and the project's key, and it shows 32 controls after all, so the 16-control cap never came.
   - **Buttons** (inserts only, under the knobs). Latching: Freeze on the four reverbs and Petal Echo, Hold on Bloom Field, Loop on Clock Shift, Reverse on Grain Shift, Inverse on Data Rot, Thru-0 on Spiral Flange and Auto on Squeeze are now buttons (saved settings carry over), and Echo Memory gets a **Freeze**. Hold buttons, all new:
     - **Wet** on the four reverbs: all wet while held, a wash.
