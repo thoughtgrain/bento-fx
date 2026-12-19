@@ -21,6 +21,10 @@
 //  heads' delays a line worked out once a block. With no input and the ring
 //  played out, it sleeps.
 //
+//  1.3: Reverse is a latching button. Scale's last choice, Key, snaps the
+//  shift to the steps of the project's scale (counted from the original
+//  pitch, like the others).
+//
 
 #include "../tg_dsp.h"
 
@@ -39,20 +43,19 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "fdbk",  "Fdbk",  0.0f,   0.95f,    0.0f,     mp_unit_percent, mp_curve_linear },
 	{ "win",   "Window", 10.0f, 200.0f,   60.0f,    mp_unit_ms,      mp_curve_exp },
 	{ "spray", "Spray", 0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
-	{ "scale", "Scale", 0.0f,   3.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
+	{ "scale", "Scale", 0.0f,   4.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
 	{ "dep",   "Mod",   0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },	// Up to +-1 semitone
 	{ "spd",   "Speed", 0.05f,  10.0f,    0.5f,     mp_unit_hz,      mp_curve_exp },
 	{ "spread", "Spread", 0.0f,  1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 	{ "hpf",   "HPF",   20.0f,  4000.0f,  20.0f,    mp_unit_hz,      mp_curve_exp },
 	{ "lpf",   "LPF",   200.0f, 20000.0f, 20000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "mix",   "Mix",   0.0f,   1.0f,     0.5f,     mp_unit_percent, mp_curve_linear },
-	{ "rev",   "Reverse", 0.0f, 1.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
+	TG_TOGGLE("rev", "Reverse", 0.0f),
 };
 
 
-static const char* const k_scale_names[] = { "Chrom", "Major", "Minor", "Penta" };
-static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_scale_names, 0, 0, 0, 0, 0, 0, k_off_on };
+static const char* const k_scale_names[] = { "Chrom", "Major", "Minor", "Penta", "Key" };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_scale_names, 0, 0, 0, 0, 0, 0, 0 };
 
 // Scales as semitone sets (bit n: n semitones above the root, the original pitch)
 static const unsigned k_scales[] = { 0xFFFu, 0xAB5u, 0x5ADu, 0x295u };
@@ -144,8 +147,10 @@ static void grainshift_run(void* state, const mp_fx_block* blk)
 	st->lfo = tg_wrap(st->lfo + (float)frames * p[kModSpeed] / st->sample_rate);
 	float semis = (float)(int)(p[kTune] + (p[kTune] < 0.0f ? -0.5f : 0.5f)) + p[kModDepth] * tg_sin1(st->lfo);
 	unsigned scale_choice = tg_choice(p[kScale]);
-	if (scale_choice)
-		semis = quantize(semis, k_scales[(scale_choice < 4u) ? scale_choice : 3u]);
+	if (4u <= scale_choice)
+		semis = quantize(semis, tg_key_mask(blk->transport));		// Key: the project's scale
+	else if (scale_choice)
+		semis = quantize(semis, k_scales[scale_choice]);
 	float ratio = tg_exp2(semis / 12.0f);
 	if (!st->primed)
 		st->ratio = ratio;

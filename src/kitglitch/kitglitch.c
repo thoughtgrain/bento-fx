@@ -40,6 +40,11 @@
 //  sound like cuts rather than clicks smoothed over. Steps with no slice to
 //  read run a shorter loop. With nothing coming in, it sleeps.
 //
+//  1.3: two buttons. Repeat, held, loops the last step's worth of audio
+//  from the moment you press it, every step, a beat repeat: the ring stops
+//  recording while it's held, so the loop stays put however long you hold
+//  it. Smash, held, takes Glitch all the way up.
+//
 
 #include "../tg_dsp.h"
 
@@ -68,8 +73,7 @@ enum
 	kMDepth,
 	kMRate,
 	kMSync,
-	kMShape,
-	kParamCount
+	kMShape, kParamRepeat, kParamSmash, kParamCount
 };
 
 static const mp_param_desc k_params[kParamCount] =
@@ -82,6 +86,8 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "trig",    "Trigger", 0.0f, 2.0f, 0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "mix",     "Mix",     0.0f, 1.0f, 1.0f,   mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(3),
+	TG_BUTTON("repeat", "Repeat"),	// Held: the last step loops (a beat repeat)
+	TG_BUTTON("smash", "Smash"),		// Held: Glitch all the way up
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Glitch, Chaos, Mix
@@ -91,7 +97,7 @@ static const char* const k_mod_names[] = { "Off", "Glitch", "Chaos", "Mix" };
 static const char* const k_grid_names[] = { "1/8", "1/16", "1/32" };
 static const char* const k_pattern_names[] = { "Free", "A", "B", "C", "D", "E", "F", "G", "H" };
 static const char* const k_trigger_names[] = { "Grid", "Hits", "Touch" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, k_grid_names, k_pattern_names, k_trigger_names, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, k_grid_names, k_pattern_names, k_trigger_names, 0, TG_MOD_CHOICES(k_mod_names), 0, 0 };
 enum { trig_grid, trig_hits, trig_touch };
 
 static const unsigned k_grid_ticks[] = { MP_TICKS_PER_BEAT / 2, MP_TICKS_PER_BEAT / 4, MP_TICKS_PER_BEAT / 8 };
@@ -168,6 +174,8 @@ typedef struct
 	float		xpos;
 
 	unsigned	engaged;		// Last block's engaged, for Touch
+	unsigned	repeat;			// Repeat is held: the ring stops recording, and every step loops rep_src
+	unsigned	rep_src, rep_len;
 	unsigned	heard_note;		// A note has arrived, so Hits can run (it's an insert)
 	unsigned	quiet, hold;	// Sleeping through silence
 	tg_mod		mod;			// The mod LFO
@@ -432,6 +440,24 @@ static void start_step(kitglitch_state* st, const float* params, unsigned step_f
 }
 
 
+// Repeat: whatever the step rolled, it loops the captured slice (the ring
+// isn't recording, so the slice stays put)
+static void hold_repeat(kitglitch_state* st)
+{
+	st->ev = ev_stutter;
+	st->src = st->rep_src;
+	st->len = st->rep_len;
+	st->forward = 0;
+	st->reverse = 0;
+	st->speed = 1.0f;
+	st->speed_mul = 1.0f;
+	st->accel = 1.0f;
+	st->crush_scale = 0.0f;
+	st->gate_mask = ~0u;
+	st->gate_slots = 1;
+}
+
+
 //-----------------------------------------------------------------------------
 // One segment: frames i .. i + n - 1, all in one step. Inlined twice: with
 // slice reading (stutter, reverse, pitch, tape) and without (none, gate,
@@ -439,7 +465,7 @@ static void start_step(kitglitch_state* st, const float* params, unsigned step_f
 //-----------------------------------------------------------------------------
 
 static inline __attribute__((always_inline)) void run_segment(kitglitch_state* st, const mp_fx_block* blk,
-	unsigned i, unsigned n, float slot_scale, float mix_step, const unsigned slicing)
+	unsigned i, unsigned n, float slot_scale, float mix_step, const unsigned slicing, const unsigned record)
 {
 	const float s16 = 1.0f / 32768.0f;
 		// The event, fixed for this segment
@@ -464,9 +490,12 @@ static inline __attribute__((always_inline)) void run_segment(kitglitch_state* s
 		float in_r = blk->in_r[i];
 
 		// Record first, so a slice can start at this very frame
-		short* w = ring + 2u * (wpos & kRingMask);
-		w[0] = to_short(in_l);
-		w[1] = to_short(in_r);
+		if (record)
+		{
+			short* w = ring + 2u * (wpos & kRingMask);
+			w[0] = to_short(in_l);
+			w[1] = to_short(in_r);
+		}
 
 		float y_l = in_l;
 		float y_r = in_r;
@@ -625,6 +654,9 @@ static void kitglitch_process(void* state, const mp_fx_block* blk)
 	kitglitch_state* st = (kitglitch_state*)state;
 	float mod_copy[kParamCount];
 	const float* params = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
+	float smash_copy[kParamCount];
+	if (tg_on(params[kParamSmash]))
+		params = tg_override(params, smash_copy, kParamCount, kParamGlitch, 1.0f);
 	const mp_transport* tr = blk->transport;
 
 	// Step size in frames, from the tempo and Grid. A step must fit in the
@@ -692,6 +724,34 @@ static void kitglitch_process(void* state, const mp_fx_block* blk)
 	}
 	st->step_ticks = ticks;
 
+	// Repeat: a press captures the last step's worth of audio and loops it
+	// from now; letting go goes back to the dice, and forgets what was
+	// recorded before (the ring has a gap where it stopped)
+	unsigned rep_btn = tg_on(params[kParamRepeat]);
+	if (rep_btn  &&  !st->repeat)
+	{
+		unsigned len = (unsigned)step_frames;
+		if (st->valid < len)
+			len = st->valid;
+		if (kMinSlice <= len)
+		{
+			st->repeat = 1;
+			st->rep_src = st->wpos - len;
+			st->rep_len = len;
+			hold_repeat(st);
+			st->pos = 0.0f;
+			st->xf_left = 0;
+			st->jump = 1;
+		}
+	}
+	else if (!rep_btn  &&  st->repeat)
+	{
+		st->repeat = 0;
+		st->valid = 0;
+		st->ev = ev_none;
+		st->jump = 1;
+	}
+
 	// Mix, ramped across the block
 	float mix_target = clamp01(params[kParamMix]);
 	if (!st->primed)
@@ -701,7 +761,7 @@ static void kitglitch_process(void* state, const mp_fx_block* blk)
 
 	// Asleep: nothing coming in, and nothing of ours still playing, for
 	// longer than a slice can last. The grid keeps time; the ring rests.
-	if (tg_idle(&st->quiet, st->hold, st->was_dry ? 0.0f : 1.0f, blk))
+	if (tg_idle(&st->quiet, st->hold, (st->was_dry  &&  !st->repeat) ? 0.0f : 1.0f, blk))
 	{
 		memcpy(blk->out_l, blk->in_l, blk->frames * sizeof(float));
 		memcpy(blk->out_r, blk->in_r, blk->frames * sizeof(float));
@@ -754,6 +814,8 @@ static void kitglitch_process(void* state, const mp_fx_block* blk)
 			st->to_next += step_frames;
 			start_step(st, params, (unsigned)step_frames);
 		}
+		if (st->repeat)
+			hold_repeat(st);
 		unsigned n = (unsigned)st->to_next;
 		if ((float)n < st->to_next)
 			n++;
@@ -764,9 +826,9 @@ static void kitglitch_process(void* state, const mp_fx_block* blk)
 		slot_scale = (float)st->gate_slots / step_frames;
 
 		if (st->ev == ev_none  ||  st->ev == ev_crush  ||  st->ev == ev_gate)
-			run_segment(st, blk, i, n, slot_scale, mix_step, 0u);
+			run_segment(st, blk, i, n, slot_scale, mix_step, 0u, 1u);
 		else
-			run_segment(st, blk, i, n, slot_scale, mix_step, 1u);
+			run_segment(st, blk, i, n, slot_scale, mix_step, 1u, !st->repeat);
 		i += n;
 		st->to_next -= (float)n;
 	}

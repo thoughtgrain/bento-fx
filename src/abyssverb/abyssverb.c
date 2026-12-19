@@ -23,6 +23,9 @@
 //  no shelf, no new input) while engaged. The network sleeps when the input
 //  and the tail are both below -80 dB.
 //
+//  1.3: Freeze is a latching button, and Wet, a button, takes the mix all
+//  wet while it's held, for a wash out of a part.
+//
 //  Speed: every ring sits in the buffer at a fixed offset; the network ticks
 //  once every four frames; the input is filtered once, in mono; each line's
 //  gain is folded into its shelf; the output steps toward each tick's value
@@ -35,7 +38,7 @@
 #define kPreSize	2048u		// 170 ms at 12 kHz
 #define kModMax		9.0f		// Mod depth at 100%, ticks (0.75 ms)
 
-enum { kDecay, kMix, kPre, kEarly, kFreq, kGain, kHPF, kLPF, kMod, kWidth, kDuck, kFreeze, kParamCount };
+enum { kDecay, kMix, kPre, kEarly, kFreq, kGain, kHPF, kLPF, kMod, kWidth, kDuck, kFreeze, kWet, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -50,12 +53,12 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "mod",  "Mod",   0.0f,   1.0f,     0.25f,    mp_unit_percent, mp_curve_linear },
 	{ "width", "Width", 0.0f,  1.5f,     1.0f,     mp_unit_percent, mp_curve_linear },
 	{ "duck",  "Duck",  0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
-	{ "freeze", "Freeze", 0.0f, 1.0f,    0.0f,     mp_unit_choice,  mp_curve_linear },
+	TG_TOGGLE("freeze", "Freeze", 0.0f),
+	TG_BUTTON("wet", "Wet"),			// Held: all wet, the dry out (a wash)
 };
 
 
-static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
 // Full line lengths at 12 kHz, and where their rings sit (2048 shorts each)
 static const unsigned k_len[kLines] = { 599, 727, 853, 967, 1103, 1249, 1361, 1499 };
@@ -293,6 +296,9 @@ static void abyssverb_process(void* state, const mp_fx_block* blk)
 {
 	abyssverb_state* st = (abyssverb_state*)state;
 	const float* p = blk->params;
+	float wet_copy[kParamCount];
+	if (tg_on(p[kWet]))
+		p = tg_override(p, wet_copy, kParamCount, kMix, 1.0f);
 	unsigned frames = blk->frames;
 	const float* in_l = blk->in_l;
 	const float* in_r = blk->in_r;

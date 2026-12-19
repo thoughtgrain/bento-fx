@@ -43,6 +43,9 @@
 //  Freeze holds the tail: no loss, no shelf, no new input. As a Live FX it
 //  rings out after release, shortened to 4 s at most.
 //
+//  1.3: In Cloud Lite, Freeze is a latching button, and Wet, a button, takes the mix all
+//  wet while it's held, for a wash out of a part.
+//
 //  Speed: the network ticks once every four frames; the lines' moving reads
 //  step in straight lines across a block (the sines are worked out once a
 //  block); reads are checked against what's been written only until every
@@ -54,7 +57,7 @@
 #define kLines		8
 #define kModMax		18.0f		// Mod depth at 100%, ticks either way (1.5 ms)
 
-enum { kDecay, kBloom, kSize, kPre, kMod, kSpeed, kTone, kHPF, kDuck, kFreeze, kMix, kWidth, kParamCount };
+enum { kDecay, kBloom, kSize, kPre, kMod, kSpeed, kTone, kHPF, kDuck, kMix, kWidth, kFreeze, kWet, kParamCount };
 
 #define CLOUD_PARAMS(pre_max) \
 	{ "dec",   "Decay",  0.3f,   60.0f,   6.0f,   mp_unit_none,    mp_curve_exp }, \
@@ -66,9 +69,10 @@ enum { kDecay, kBloom, kSize, kPre, kMod, kSpeed, kTone, kHPF, kDuck, kFreeze, k
 	{ "tone",  "Tone",   0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear }, \
 	{ "hpf",   "HPF",    20.0f,  1000.0f, 120.0f, mp_unit_hz,      mp_curve_exp }, \
 	{ "duck",  "Duck",   0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear }, \
-	{ "freeze", "Freeze", 0.0f,  1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear }, \
 	{ "mix",   "Mix",    0.0f,   1.0f,    0.35f,  mp_unit_percent, mp_curve_linear }, \
-	{ "width", "Width",  0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear }
+	{ "width", "Width",  0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear }, \
+	TG_TOGGLE("freeze", "Freeze", 0.0f), \
+	TG_BUTTON("wet", "Wet")				/* Held: all wet, the dry out (a wash) */
 
 static const mp_param_desc k_params_lite[kParamCount] = { CLOUD_PARAMS(150.0f) };
 
@@ -86,9 +90,8 @@ static const mp_param_desc k_params_live[kLiveCount] =
 };
 
 
-static const char* const k_off_on[] = { "Off", "On" };
 static const char* const* const k_choices[kParamCount] =
-	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, 0, 0 };
+	{ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
 // Each line's length as a share of the longest (no simple ratios between them)
 static const float k_rel[kLines] = { 0.381f, 0.447f, 0.519f, 0.601f, 0.683f, 0.771f, 0.879f, 1.0f };
@@ -499,7 +502,11 @@ static void cloud_process_live(void* state, const mp_fx_block* blk)
 
 static void cloud_process_lite(void* state, const mp_fx_block* blk)
 {
-	cloud_process_p(state, blk, blk->params, tick_checked_lite, tick_fast_lite);
+	const float* p = blk->params;
+	float wet_copy[kParamCount];
+	if (tg_on(p[kWet]))
+		p = tg_override(p, wet_copy, kParamCount, kMix, 1.0f);
+	cloud_process_p(state, blk, p, tick_checked_lite, tick_fast_lite);
 }
 
 static unsigned cloud_tail(void* state)

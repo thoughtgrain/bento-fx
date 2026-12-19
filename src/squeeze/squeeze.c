@@ -18,6 +18,8 @@
 //  the reduction has been held for a while (a dense mix), it recovers up
 //  to four times slower, so the mix holds together instead of pumping.
 //
+//  1.3: Auto is a latching button.
+//
 
 #include "../tg_dsp.h"
 
@@ -31,7 +33,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "atk",  "Attack",  0.1f,   100.0f,  10.0f,  mp_unit_ms,      mp_curve_exp },
 	{ "rel",  "Release", 10.0f,  2000.0f, 150.0f, mp_unit_ms,      mp_curve_exp },
 	{ "knee", "Knee",    0.0f,   12.0f,   6.0f,   mp_unit_db,      mp_curve_linear },
-	{ "auto", "Auto",    0.0f,   1.0f,    1.0f,   mp_unit_choice,  mp_curve_linear },
+	TG_TOGGLE("auto", "Auto", 1.0f),
 	{ "schp", "SC HPF",  20.0f,  500.0f,  20.0f,  mp_unit_hz,      mp_curve_exp },
 	{ "glue", "Glue",    0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "mix",  "Mix",     0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
@@ -42,9 +44,8 @@ static const mp_param_desc k_params[kParamCount] =
 
 static const char* const k_ratio_names[] = { "1.5:1", "2:1", "3:1", "4:1", "6:1", "8:1", "16:1", "20:1" };
 static const float k_ratios[] = { 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f, 16.0f, 20.0f };
-static const char* const k_off_on[] = { "Off", "On" };
 static const char* const k_detect_names[] = { "Peak", "RMS" };
-static const char* const* const k_choices[kParamCount] = { 0, k_ratio_names, 0, 0, 0, 0, k_off_on, 0, 0, 0, k_detect_names, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, k_ratio_names, 0, 0, 0, 0, 0, 0, 0, 0, k_detect_names, 0 };
 
 typedef struct
 {

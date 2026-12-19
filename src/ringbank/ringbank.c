@@ -47,6 +47,10 @@
 //  through a small half-band filter first (so what's above 12 kHz doesn't
 //  fold down into the 6k band) and the output is interpolated back up.
 //
+//  1.3: In Key, a latching button, moves each band to the nearest note in
+//  the project's key (the labels stay as they are), so the bank rings in
+//  tune with the song.
+//
 
 #include "../tg_dsp.h"
 
@@ -54,7 +58,7 @@ enum
 {
 	kB1, kB2, kB3, kB4, kB5, kB6, kB7,
 	kReso, kContour, kSweep, kMix,
-	kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount
+	kMDest, kMDepth, kMRate, kMSync, kMShape, kInKey, kParamCount
 };
 
 #define kBands	7u
@@ -74,6 +78,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "mrate",  "LFO Rate",  0.02f, 10.0f, 1.0f, mp_unit_hz,      mp_curve_exp },
 	{ "msync",  "LFO Sync",  0.0f,  (float)(TG_SYNC_COUNT - 1), 0.0f, mp_unit_choice, mp_curve_linear },
 	{ "mshape", "LFO Wave", 0.0f,  6.0f,  0.0f, mp_unit_choice,  mp_curve_linear },
+	TG_TOGGLE("inkey", "In Key", 0.0f),	// Tune each band to the nearest note in the project's key
 };
 
 static const float k_band_hz[kBands] = { 60.0f, 130.0f, 280.0f, 600.0f, 1300.0f, 2800.0f, 6000.0f };
@@ -91,8 +96,7 @@ static const char* const* const k_choices[kParamCount] =
 {
 	0, 0, 0, 0, 0, 0, 0,
 	0, k_contour_names, 0, 0,
-	k_mod_names, 0, 0, k_tg_sync_names, k_shape_names
-};
+	k_mod_names, 0, 0, k_tg_sync_names, k_shape_names, 0 };
 
 // The makeup (dB) per Contour, measured on pink noise (equal energy in
 // every octave, so no band is favored) with Sweep in the middle: Manual
@@ -108,7 +112,8 @@ typedef struct
 	float		env;				// The Env shape's follower
 	float		y1[2][kBands], y2[2][kBands];	// The bands' last two outputs, per side
 	float		x1[2], x2[2];		// The last two inputs to the bank, per side
-	float		cw[kBands], sw[kBands];	// cos and sin of each band's center (fixed by the sample rate)
+	float		cw[kBands], sw[kBands];	// cos and sin of each band's center
+	unsigned	tuned;				// The tuning cw and sw are set for: 0 as labeled, else In Key's key (+1)
 	float		half[2];			// The half-band filter's last input, per side
 	float		acc[2];				// The first frame of a pair, waiting for the second
 	float		fb[2];				// The bank's last output, for the feedback
@@ -119,18 +124,26 @@ typedef struct
 } ringbank_state;
 
 
+// Each band's center: as labeled, or moved to the nearest note in the key
+static void tune_bands(ringbank_state* st, unsigned tuned, const mp_transport* tr)
+{
+	for (unsigned b = 0; b < kBands; b++)
+	{
+		float hz = tuned ? tg_key_snap_hz(tr, k_band_hz[b]) : k_band_hz[b];
+		float w = 2.0f * TG_PI * hz / (0.5f * st->sample_rate);
+		st->cw[b] = cosf(w);
+		st->sw[b] = sinf(w);
+	}
+	st->tuned = tuned;
+}
+
 static void ringbank_reset(void* state)
 {
 	ringbank_state* st = (ringbank_state*)state;
 	float sr = st->sample_rate;
 	memset(st, 0, sizeof(*st));
 	st->sample_rate = sr;
-	for (unsigned b = 0; b < kBands; b++)
-	{
-		float w = 2.0f * TG_PI * k_band_hz[b] / (0.5f * sr);
-		st->cw[b] = cosf(w);
-		st->sw[b] = sinf(w);
-	}
+	tune_bands(st, 0, 0);
 }
 
 static void ringbank_init(void* state, const mp_init_info* info)
@@ -196,6 +209,12 @@ static void ringbank_process(void* state, const mp_fx_block* blk)
 		memcpy(blk->out_r, blk->in_r, frames * sizeof(float));
 		return;
 	}
+
+	// In Key: retune when it's turned on or off, or the key changes
+	const mp_transport* tr = blk->transport;
+	unsigned tuned = tg_on(bp[kInKey]) ? 1u + (tr->key_root % 12u) + 12u * tg_key_mask(tr) : 0u;
+	if (tuned != st->tuned)
+		tune_bands(st, tuned, tr);
 
 	// The mod LFO (Env is this effect's own; the rest are the shared one's)
 	float mod_copy[kParamCount];

@@ -5,6 +5,7 @@
     python tools/fx.py bench   [names]          instructions per block on an emulated Cortex-M7
     python tools/fx.py bench --lfo [names]    the same, with the mod LFO on each destination in turn
     python tools/fx.py compare REF [names]      how the sound changed since git ref REF (SNR, level)
+    python tools/fx.py fuzz    [names]          random audio, controls, tempo and notes under sanitizers
 
 Names default to every plugin in src/. Set BENTO_SDK to the SDK folder (the
 one holding tools/mpsdk.py and include/).
@@ -15,6 +16,12 @@ board (a Cortex-M7) with -icount, and counts instructions per 128-frame block,
 at the defaults and at the busy settings in tools/busy.txt. That's a floor on
 the real cost: cache misses on a busy bento add cycles. Anything over the cap
 (35% of the 64,000-cycle budget, --cap to change) is flagged.
+
+fuzz builds each plugin on the desktop with the address and undefined-behavior
+sanitizers and runs tools/fuzz.c: 100,000 blocks (about 4.5 minutes of audio)
+with every control, button, the tempo, the key, the transport and the notes
+changing at random (--blocks to change, --seed for another run). It catches a
+bad read or write, a hang, or a NaN.
 
 compare renders a synthesized drum-and-pad loop through this tree's source and
 REF's, at defaults and busy settings, and prints the SNR between them (99 =
@@ -87,6 +94,33 @@ def qemu_count(src_dir, n, sets):
     out = subprocess.run(["qemu-system-arm", "-M", "mps2-an500", "-nographic", "-semihosting", "-icount", "shift=0", "-kernel", elf],
                          capture_output=True, text=True, timeout=300).stdout.strip().splitlines()
     return int(out[-1].split()[-1])
+
+
+def descs_of(n):
+    """The descriptors in a plugin's file, as fx names (dir, or dir/desc for the others in an MP_FX_LIST)."""
+    text = open(os.path.join(ROOT, "src", n, n + ".c")).read()
+    found = [d for d in re.findall(r"const mp_fx_desc mp_(\w+)_desc", text)] + re.findall(r"^\w+_DESC\(mp_(\w+)_desc", text, re.M)
+    return [n if d == n else f"{n}/{d}" for d in found] or [n]
+
+
+def cmd_fuzz(names, blocks, seed):
+    need_sdk()
+    bad = 0
+    tmp = tempfile.mkdtemp()
+    for name in [x for n in names for x in (descs_of(n) if "/" not in n else [n])]:
+        d, desc = name.split("/") if "/" in name else (name, name)
+        exe = os.path.join(tmp, desc)
+        subprocess.run(["cc", "-O1", "-g", "-w", "-fsanitize=address,undefined,float-cast-overflow", "-fno-sanitize-recover=all",
+                        "-I", os.path.join(SDK, "include"), f'-DPLUGIN="{ROOT}/src/{d}/{d}.c"', f"-DDESC=mp_{desc}_desc",
+                        os.path.join(TOOLS, "fuzz.c"), "-lm", "-o", exe], check=True)
+        r = subprocess.run([exe, str(seed), str(blocks)], capture_output=True, text=True, env=dict(os.environ, ASAN_OPTIONS="detect_leaks=0"))
+        ok = r.returncode == 0 and r.stdout.strip().endswith("ok")
+        print(f"{'ok  ' if ok else 'FAIL'} {name}")
+        if not ok:
+            bad += 1
+            print("\n".join((r.stdout + r.stderr).strip().splitlines()[:6]))
+    shutil.rmtree(tmp)
+    return bad
 
 
 def mod_dests(n):
@@ -188,8 +222,19 @@ if __name__ == "__main__":
         i = a.index("--cap")
         cap = float(a[i + 1])
         del a[i:i + 2]
-    if not a or a[0] not in ("test", "bench", "compare"):
+    blocks, seed = 100000, 1
+    for flag in ("--blocks", "--seed"):
+        if flag in a:
+            i = a.index(flag)
+            if flag == "--blocks":
+                blocks = int(a[i + 1])
+            else:
+                seed = int(a[i + 1])
+            del a[i:i + 2]
+    if not a or a[0] not in ("test", "bench", "compare", "fuzz"):
         sys.exit(__doc__)
+    if a[0] == "fuzz":
+        sys.exit(cmd_fuzz(names_from(a[1:]), blocks, seed))
     if a[0] == "test":
         sys.exit(cmd_test(names_from(a[1:])))
     if a[0] == "bench":

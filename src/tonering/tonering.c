@@ -8,10 +8,12 @@
 //
 //  Copyright (c) 2026 Thoughtgrain
 //
-//  Live FX only. The pad can't tell a plugin the song's key, so the scale is
-//  fixed per plugin: one file, four entries, all rooted on C (Minor, Major,
-//  Minor Penta, Dorian). They share this code, so they load together and
-//  cost one slot.
+//  Live FX only. One file, five entries that share this code, so they load
+//  together and cost one slot: four with a scale of their own (Minor, Major,
+//  Minor Penta, Dorian), started on the project's root, and Tone Ring Key,
+//  which plays the project's scale from its root. (Before SDK 1.3 a plugin
+//  couldn't see the key, so the four were all in C. A project in C still
+//  sounds exactly as it did.)
 //
 //  How it works:
 //
@@ -41,7 +43,7 @@
 //
 //  The pad:
 //
-//    X, Note: the scale from C2 to C5. A note holds until you're a fifth of
+//    X, Note: the scale over three octaves, from the root above C2. A note holds until you're a fifth of
 //      a step into the next, so resting on a boundary doesn't flutter.
 //    Y, Ring: decay from 0.12 s (a dry pluck) to 8 s (a held tone), and the
 //      wet from 30% to 90% while the dry dips to 55%, so at the top the
@@ -87,6 +89,9 @@ typedef struct
 	tg_ks_rate				rate;
 	const unsigned char*	scale;
 	unsigned				scale_len;
+	unsigned				root;				// The project's root, semitones over C
+	unsigned				follow;				// Tone Ring Key: the scale is the project's
+	unsigned char			key_scale[12];		// ... built here from its scale
 
 	float		period[kVoices];				// Loop length, in ticks
 	float		z[kVoices];						// Loop filter memory
@@ -146,6 +151,8 @@ static void ring_init(void* state, const mp_init_info* info, const unsigned char
 	st->hp_c = tg_onepole_coef(90.0f, 0.5f * info->sample_rate);
 	st->scale = scale;
 	st->scale_len = scale_len;
+	st->root = 0;
+	st->follow = 0;
 	ring_reset(state);
 }
 
@@ -153,6 +160,11 @@ static void init_minor(void* s, const mp_init_info* i)	{ ring_init(s, i, k_minor
 static void init_major(void* s, const mp_init_info* i)	{ ring_init(s, i, k_major, sizeof(k_major)); }
 static void init_penta(void* s, const mp_init_info* i)	{ ring_init(s, i, k_penta, sizeof(k_penta)); }
 static void init_dorian(void* s, const mp_init_info* i)	{ ring_init(s, i, k_dorian, sizeof(k_dorian)); }
+static void init_key(void* s, const mp_init_info* i)
+{
+	ring_init(s, i, k_major, sizeof(k_major));		// Until the first block says what the key is
+	((ring_state*)s)->follow = 1;
+}
 
 // The note under X, with a little hysteresis around the current one
 static int pick_note(const ring_state* st, float x)
@@ -171,7 +183,7 @@ static float note_hz(const ring_state* st, int n)
 {
 	unsigned oct = (unsigned)n / st->scale_len, deg = (unsigned)n % st->scale_len;
 	float semis = (oct < kOctaves) ? 12.0f * (float)oct + (float)st->scale[deg] : 12.0f * (float)kOctaves;
-	return kLowHz * tg_pow2(semis * (1.0f / 12.0f));
+	return kLowHz * tg_pow2((semis + (float)st->root) * (1.0f / 12.0f));
 }
 
 // Retune a string that has faded out: clear it, set its pitch, ping it
@@ -378,6 +390,20 @@ static void ring_process(void* state, const mp_fx_block* blk)
 	ring_state* st = (ring_state*)state;
 	unsigned frames = blk->frames;
 
+	// The project's key: every Tone Ring starts on its root, and Tone Ring
+	// Key plays its scale too (a new key applies to the next note)
+	const mp_transport* tr = blk->transport;
+	st->root = tr->key_root % 12u;
+	if (st->follow)
+	{
+		unsigned mask = tg_key_mask(tr), count = 0;
+		for (unsigned d = 0; d < 12u; d++)
+			if ((mask >> d) & 1u)
+				st->key_scale[count++] = (unsigned char)d;
+		st->scale = st->key_scale;
+		st->scale_len = count;
+	}
+
 	if (!blk->engaged  &&  st->level < 1e-5f)
 	{
 		memmove(blk->out_l, blk->in_l, frames * sizeof(float));
@@ -410,5 +436,6 @@ RING_DESC(mp_ringminor_desc, "com.thoughtgrain.tonering.minor", "Tone Ring Minor
 RING_DESC(mp_ringmajor_desc, "com.thoughtgrain.tonering.major", "Tone Ring Major", init_major)
 RING_DESC(mp_ringpenta_desc, "com.thoughtgrain.tonering.penta", "Tone Ring Penta", init_penta)
 RING_DESC(mp_ringdorian_desc, "com.thoughtgrain.tonering.dorian", "Tone Ring Dorian", init_dorian)
+RING_DESC(mp_ringkey_desc, "com.thoughtgrain.tonering.key", "Tone Ring Key", init_key)
 
-MP_FX_LIST(&mp_ringminor_desc, &mp_ringmajor_desc, &mp_ringpenta_desc, &mp_ringdorian_desc);
+MP_FX_LIST(&mp_ringminor_desc, &mp_ringmajor_desc, &mp_ringpenta_desc, &mp_ringdorian_desc, &mp_ringkey_desc);

@@ -28,6 +28,9 @@
 //  It runs at 24 kHz (the frames between are interpolated): codec audio
 //  stops well below 12 kHz anyway.
 //
+//  1.3: Inverse is a latching button. Dropout, held, drops every packet, so
+//  the signal stutters out until you let go.
+//
 
 #include "../tg_dsp.h"
 
@@ -35,7 +38,7 @@
 #define kTicks		1440u			// The longest frame (60 ms) in 24 kHz ticks
 #define kBufShorts	(2u * 2u * kTicks)	// Two frames (this and the last), stereo
 
-enum { kLoss, kPktAmt, kSpeed, kBandwidth, kWeight, kPackets, kInverse, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
+enum { kLoss, kPktAmt, kSpeed, kBandwidth, kWeight, kPackets, kInverse, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kDropout, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -45,9 +48,10 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "bw",    "Bandwdth", 2.0f, 8.0f, 7.0f,  mp_unit_int,     mp_curve_linear },	// Bands kept
 	{ "weight", "Weight", 0.0f, 2.0f,  1.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "pkts",  "Packets", 0.0f, 2.0f,  1.0f,  mp_unit_choice,  mp_curve_linear },
-	{ "inv",   "Inverse", 0.0f, 1.0f,  0.0f,  mp_unit_choice,  mp_curve_linear },
+	TG_TOGGLE("inv", "Inverse", 0.0f),
 	{ "mix",   "Mix",     0.0f, 1.0f,  1.0f,  mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(5),
+	TG_BUTTON("dropout", "Dropout"),	// Held: packets drop out, all of them
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...)
@@ -55,9 +59,8 @@ static const unsigned char k_mod_to[] = { kLoss, kSpeed, kBandwidth, kPktAmt, kM
 static const char* const k_mod_names[] = { "Off", "Loss", "Speed", "Bandwdth", "Pkt Amt", "Mix" };
 static const char* const k_weight_names[] = { "Dark", "Neutral", "Bright" };
 static const char* const k_packet_names[] = { "Clean", "Loss", "Repeat" };
-static const char* const k_off_on[] = { "Off", "On" };
 static const char* const* const k_choices[kParamCount] =
-	{ 0, 0, 0, 0, k_weight_names, k_packet_names, k_off_on, 0, TG_MOD_CHOICES(k_mod_names) };
+	{ 0, 0, 0, 0, k_weight_names, k_packet_names, 0, 0, TG_MOD_CHOICES(k_mod_names), 0 };
 
 static const float k_centers[kBands] = { 120.0f, 250.0f, 500.0f, 1000.0f, 2000.0f, 3500.0f, 6000.0f, 9000.0f };
 
@@ -330,6 +333,15 @@ static void datarot_process(void* state, const mp_fx_block* blk)
 	datarot_state* st = (datarot_state*)state;
 	float mod_copy[kParamCount];
 	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
+	float btn_copy[kParamCount];
+	if (tg_on(p[kDropout]))
+	{
+		// Dropout stands in for the packet controls while it's held
+		memcpy(btn_copy, p, sizeof(btn_copy));
+		btn_copy[kPackets] = 1.0f;		// Loss
+		btn_copy[kPktAmt] = 1.7f;		// Past 100%: every frame drops (the odds are 0.6 x Pkt Amt)
+		p = btn_copy;
+	}
 	unsigned frames = blk->frames;
 
 	// Asleep: no input, nothing left in the bands

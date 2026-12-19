@@ -30,6 +30,10 @@
 //  tail are below -80 dB. As a Live FX it rings out after release, with no
 //  new input, Freeze let go, and the decay capped at 3 s.
 //
+//  1.3: Width is back (it went when plugins were capped at 16 controls).
+//  Freeze is a latching button, and Wet, held, takes the mix all wet, for a
+//  wash out of a part.
+//
 
 #include "../tg_dsp.h"
 
@@ -48,7 +52,7 @@
 #define kWindow		1500.0f		// The shifter's head spacing, ticks (62 ms)
 #define kModMax		6.0f		// Mod depth at 100%, ticks
 
-enum { kShimmer, kDecay, kRise, kInterval, kSize, kTone, kLowCut, kPre, kDetune, kDuck, kFreeze, kMix, kMod, kParamCount };
+enum { kShimmer, kDecay, kRise, kInterval, kSize, kTone, kLowCut, kPre, kDetune, kDuck, kMix, kMod, kWidth, kFreeze, kWet, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -62,15 +66,16 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "pre",    "Pre",      0.0f,  150.0f,  20.0f,  mp_unit_ms,      mp_curve_linear },
 	{ "detune", "Detune",   0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "duck",   "Duck",     0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "freeze", "Freeze",   0.0f,  1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "mix",    "Mix",      0.0f,  1.0f,    0.35f,  mp_unit_percent, mp_curve_linear },
 	{ "mod",    "Mod",      0.0f,  1.0f,    0.4f,   mp_unit_percent, mp_curve_linear },
+	{ "width",  "Width",    0.0f,  1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
+	TG_TOGGLE("freeze", "Freeze", 0.0f),
+	TG_BUTTON("wet", "Wet"),			// Held: all wet, the dry out (a wash)
 };
 
 static const char* const k_interval_names[] = { "Octave", "Fifth", "Oct+Fifth", "Down Oct" };
 static const float k_ratios[4] = { 2.0f, 1.4983071f, 2.9966142f, 0.5f };
-static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, k_interval_names, 0, 0, 0, 0, 0, 0, k_off_on, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, k_interval_names, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
 // The network's lengths at Size 100% (ticks at 12 kHz, 80 to 121 ms), and
 // the diffusers'
@@ -183,6 +188,9 @@ static void halorise_process(void* state, const mp_fx_block* blk)
 {
 	halorise_state* st = (halorise_state*)state;
 	const float* p = blk->params;
+	float wet_copy[kParamCount];
+	if (tg_on(p[kWet]))
+		p = tg_override(p, wet_copy, kParamCount, kMix, 1.0f);
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate, cr = st->core_rate;
 	unsigned freeze = blk->engaged  &&  tg_choice(p[kFreeze]);
@@ -271,7 +279,7 @@ static void halorise_process(void* state, const mp_fx_block* blk)
 	unsigned mi0 = (unsigned)m0, mi2 = (unsigned)m2;
 	float mf0 = m0 - (float)mi0, mf2 = m2 - (float)mi2;
 	const float hs = 32767.0f;
-	float ow = 0.5f * s16, om = 0.25f * s16;
+	float ow = 0.5f * p[kWidth] * s16, om = 0.25f * s16;
 #define NET_TICK \
 				dp0 += (y0 - dp0) * damp_c; \
 				dp1 += (y1 - dp1) * damp_c; \

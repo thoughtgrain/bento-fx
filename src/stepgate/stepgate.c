@@ -22,17 +22,20 @@
 //  gates a low-pass (150 Hz closed, open wide), so the gaps go dark instead
 //  of silent, the way a filter-gated pad does.
 //
-//  The next SDK allows 16 controls a plugin, so the 16 Step
-//  knobs are gone and Pattern now holds 16 patterns. The first, Classic, is
-//  what the Step knobs were set to by default, so a new Step Gate sounds as
-//  it did.
+//  Pattern holds 15 patterns besides Steps, which plays the 16 Step knobs
+//  (they set each step's level, and start on the old Classic pattern).
+//
+//  1.3: the Step knobs are back (they went when plugins were capped at 16
+//  controls), as the first Pattern, Steps, where Classic used to be: they
+//  start on Classic, so a new Step Gate sounds as it did. Two buttons: Fill,
+//  held, runs 1/32 steps for a roll, and Open, held, opens the gate.
 //
 
 #include "../tg_dsp.h"
 
 #define kSteps	16
 
-enum { kDepth, kLength, kPattern, kRate, kShape, kSwing, kRotate, kRandom, kAttack, kRelease, kStereo, kMode, kParamCount };
+enum { kDepth, kLength, kPattern, kRate, kShape, kSwing, kRotate, kRandom, kAttack, kRelease, kStereo, kMode, kS1, kS2, kS3, kS4, kS5, kS6, kS7, kS8, kS9, kS10, kS11, kS12, kS13, kS14, kS15, kS16, kFill, kOpen, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -48,18 +51,36 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "rel",    "Release", 1.0f, 500.0f, 25.0f, mp_unit_ms,      mp_curve_exp },
 	{ "stereo", "Stereo",  0.0f, 8.0f,   0.0f,  mp_unit_int,     mp_curve_linear },	// Steps the right side runs behind
 	{ "mode",   "Mode",    0.0f, 1.0f,   0.0f,  mp_unit_choice,  mp_curve_linear },
+	{ "s1",   "Step 1",  0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
+	{ "s2",   "Step 2",  0.0f, 1.0f, 0.0f, mp_unit_percent, mp_curve_linear },
+	{ "s3",   "Step 3",  0.0f, 1.0f, 0.6f, mp_unit_percent, mp_curve_linear },
+	{ "s4",   "Step 4",  0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
+	{ "s5",   "Step 5",  0.0f, 1.0f, 0.0f, mp_unit_percent, mp_curve_linear },
+	{ "s6",   "Step 6",  0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
+	{ "s7",   "Step 7",  0.0f, 1.0f, 0.6f, mp_unit_percent, mp_curve_linear },
+	{ "s8",   "Step 8",  0.0f, 1.0f, 0.0f, mp_unit_percent, mp_curve_linear },
+	{ "s9",   "Step 9",  0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
+	{ "s10",  "Step 10", 0.0f, 1.0f, 0.0f, mp_unit_percent, mp_curve_linear },
+	{ "s11",  "Step 11", 0.0f, 1.0f, 0.6f, mp_unit_percent, mp_curve_linear },
+	{ "s12",  "Step 12", 0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
+	{ "s13",  "Step 13", 0.0f, 1.0f, 0.0f, mp_unit_percent, mp_curve_linear },
+	{ "s14",  "Step 14", 0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
+	{ "s15",  "Step 15", 0.0f, 1.0f, 0.0f, mp_unit_percent, mp_curve_linear },
+	{ "s16",  "Step 16", 0.0f, 1.0f, 0.8f, mp_unit_percent, mp_curve_linear },
+	TG_BUTTON("fill", "Fill"),		// Held: 1/32 steps, a roll
+	TG_BUTTON("open", "Open"),		// Held: the gate opens (Depth 0)
 };
 
 
 #define kPatterns	16
 static const char* const k_pattern_names[kPatterns] =
 {
-	"Classic", "Trance", "Pulse", "Offbeat", "Gallop", "Dotted", "Build", "16ths",
+	"Steps", "Trance", "Pulse", "Offbeat", "Gallop", "Dotted", "Build", "16ths",
 	"8ths", "Stutter", "Tresillo", "Clave", "Accent", "Fade", "Half", "Broken"
 };
 static const float k_patterns[kPatterns][kSteps] =
 {
-	{ 1, 0, 0.6f, 1, 0, 1, 0.6f, 0, 1, 0, 0.6f, 1, 0, 1, 0, 0.8f },		// Classic: the old Step knobs' defaults
+	{ 0 },																// Steps: the Step knobs
 	{ 1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0 },					// Trance
 	{ 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 },					// Pulse: quarter notes
 	{ 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0 },					// Offbeat 8ths
@@ -82,7 +103,7 @@ static const char* const k_rate_names[] = { "1/32", "1/16", "1/8", "1/4" };
 static const float k_rate_steps[] = { 0.5f, 1.0f, 2.0f, 4.0f };		// In 16ths
 static const char* const k_mode_names[] = { "Volume", "Filter" };
 static const char* const* const k_choices[kParamCount] =
-{ 0, 0, k_pattern_names, k_rate_names, k_shape_names, 0, 0, 0, 0, 0, 0, k_mode_names };
+{ 0, 0, k_pattern_names, k_rate_names, k_shape_names, 0, 0, 0, 0, 0, 0, k_mode_names, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
 typedef struct
 {
@@ -117,7 +138,7 @@ static float step_level(const stepgate_state* st, const float* p, unsigned step)
 	unsigned pat = tg_choice(p[kPattern]);
 	if (kPatterns <= pat)
 		pat = kPatterns - 1u;
-	float level = k_patterns[pat][s];
+	float level = pat ? k_patterns[pat][s] : p[kS1 + s];
 	unsigned h = hash32((st->cycle % 8u) * 977u + s * 131u + 7u);
 	if ((float)(h >> 8) * (1.0f / 16777216.0f) < p[kRandom])
 		level = (float)((h >> 4) & 15u) / 15.0f;
@@ -143,6 +164,17 @@ static void stepgate_process(void* state, const mp_fx_block* blk)
 {
 	stepgate_state* st = (stepgate_state*)state;
 	const float* p = blk->params;
+	float btn_copy[kParamCount];
+	if (tg_on(p[kFill])  ||  tg_on(p[kOpen]))
+	{
+		// The buttons stand in for knobs while held: Fill for Rate, Open for Depth
+		memcpy(btn_copy, p, sizeof(btn_copy));
+		if (tg_on(p[kFill]))
+			btn_copy[kRate] = 0.0f;
+		if (tg_on(p[kOpen]))
+			btn_copy[kDepth] = 0.0f;
+		p = btn_copy;
+	}
 	const mp_transport* tr = blk->transport;
 	unsigned frames = blk->frames;
 

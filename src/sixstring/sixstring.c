@@ -42,9 +42,14 @@
 //        0.35 s decay, bright.
 //      Everything in between blends: the strum tightens toward a pluck, the
 //      steady feed fades out toward the middle.
-//    Y, Pitch: the root, C2 to C4 in semitones (C3 in the middle). A new
-//      root glides there over about 20 ms (a block at a time), like bending
-//      the strings.
+//    Y, Pitch: the root, C2 to C4 (C3 in the middle), stepping through the
+//      notes of the project's key (every semitone in a chromatic project).
+//      A new root glides there over about 20 ms (a block at a time), like
+//      bending the strings.
+//
+//  1.3: Y steps through the notes of the project's key instead of every
+//  semitone, so the strings stay in key wherever you put them. A chromatic
+//  project works as before.
 //
 
 #include "../tg_ks.h"
@@ -94,6 +99,7 @@ typedef struct
 	unsigned	gate_len[kStrings];
 
 	int			root;					// Semitones over C2, -1 before the first
+	int			at;						// Which of the key's roots Y is on, -1 before the first
 	float		fast, slow;				// Hit detector
 	unsigned	holdoff;
 	unsigned	up;						// Strum direction, flips each hit
@@ -121,6 +127,7 @@ static void six_reset(void* state)
 	st->w = 0u;
 	st->valid = 0u;
 	st->root = -1;
+	st->at = -1;
 	st->fast = st->slow = 0.0f;
 	st->holdoff = 0u;
 	st->up = 0u;
@@ -174,13 +181,21 @@ static void six_run(six_state* st, const mp_fx_block* blk, unsigned i0, unsigned
 	float t60 = (x < 0.5f) ? 4.0f * tg_pow2(-2.83f * x) : 1.5f * tg_pow2(-4.2f * (x - 0.5f));	// 4 > 1.5 > 0.35 s
 	float damp = 0.45f - 0.3f * x;								// Dark .. bright
 
-	// Y: the root, with a little hysteresis
-	float raw = tg_clamp(p[kPitch], 0.0f, 1.0f) * (float)(kSemis + 1u);
-	int root = (int)raw;
-	if ((int)kSemis < root)
-		root = (int)kSemis;
-	if (0 <= st->root  &&  (float)st->root - 0.2f < raw  &&  raw < (float)st->root + 1.2f)
-		root = st->root;
+	// Y: the root, from the notes of the project's key between C2 and C4
+	// (every semitone when it's chromatic), with a little hysteresis
+	unsigned char roots[kSemis + 1u];
+	unsigned count = 0;
+	for (unsigned s = 0; s <= kSemis; s++)
+		if (tg_in_key(blk->transport, 36 + (int)s))
+			roots[count++] = (unsigned char)s;
+	float raw = tg_clamp(p[kPitch], 0.0f, 1.0f) * (float)count;
+	int at = (int)raw;
+	if ((int)count - 1 < at)
+		at = (int)count - 1;
+	if (0 <= st->at  &&  st->at < (int)count  &&  (float)st->at - 0.2f < raw  &&  raw < (float)st->at + 1.2f)
+		at = st->at;
+	st->at = at;
+	int root = roots[at];
 	st->root = root;
 
 	// The input: mono, down to the tick rate, high-passed; the hit detector

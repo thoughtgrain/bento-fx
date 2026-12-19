@@ -23,6 +23,8 @@
 //  left's (it reads the same taps, weighted toward the next one), so the
 //  sweep moves across the stereo field instead of down the middle.
 //
+//  1.3: Thru-0 is a latching button.
+//
 
 #include "../tg_dsp.h"
 
@@ -41,12 +43,11 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "lpf",   "LPF",   500.0f, 20000.0f, 8000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "spread", "Spread", 0.0f, 1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "sync",  "Sync",  0.0f,   7.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
-	{ "thru",  "Thru-0", 0.0f,  1.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
+	TG_TOGGLE("thru", "Thru-0", 0.0f),
 };
 
 
-static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_tg_sync_names, k_off_on };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_tg_sync_names, 0 };
 
 typedef struct
 {

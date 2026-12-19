@@ -18,6 +18,9 @@
 //  buzzy edge of low bit depths for hiss. With Freeze at zero the stutter
 //  memory isn't written at all; with no input the box sleeps.
 //
+//  1.3: Hold, a button, freezes every slot while it's held (Freeze at
+//  100%), at F.Time's length.
+//
 
 #include "../tg_dsp.h"
 
@@ -25,7 +28,7 @@
 #define kMaxSlice		8100u			// 169 ms: a slice and one repeat must fit in the ring
 #define kFade			72u				// 1.5 ms
 
-enum { kSRR, kBits, kDrive, kCurve, kDither, kRate, kRing, kDrop, kFreeze, kFTime, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
+enum { kSRR, kBits, kDrive, kCurve, kDither, kRate, kRing, kDrop, kFreeze, kFTime, kMDest, kMDepth, kMRate, kMSync, kMShape, kHold, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -40,6 +43,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "frez", "Freeze", 0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "ftim", "F.Time", 0.0f,   3.0f,    1.0f,   mp_unit_choice,  mp_curve_linear },
 	TG_MOD_PARAMS(8),
+	TG_BUTTON("hold", "Hold"),		// Held: every slot freezes (Freeze at 100%)
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Bits, SRR, Drive, Ring, Rate, Drop, Freeze, Dither
@@ -49,7 +53,7 @@ static const char* const k_mod_names[] = { "Off", "Bits", "SRR", "Drive", "Ring"
 static const char* const k_ftime_names[] = { "1/32", "1/16", "1/8", "Rand" };
 static const float k_ftime_steps[] = { 0.5f, 1.0f, 2.0f };
 static const char* const k_curve_names[] = { "Linear", "mu-law" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, k_curve_names, 0, 0, 0, 0, 0, k_ftime_names, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, k_curve_names, 0, 0, 0, 0, 0, k_ftime_names, TG_MOD_CHOICES(k_mod_names), 0 };
 
 typedef struct
 {
@@ -163,6 +167,9 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 	crumble_state* st = (crumble_state*)state;
 	float mod_copy[kParamCount];
 	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
+	float btn_copy[kParamCount];
+	if (tg_on(p[kHold]))
+		p = tg_override(p, btn_copy, kParamCount, kFreeze, 1.0f);
 	unsigned frames = blk->frames;
 	float step = tg_step_frames(blk->transport, st->sample_rate);
 	float grid = 0.5f * step;									// A 32nd
@@ -266,11 +273,18 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 		// Record (only while Freeze might use it)
 		if (record)
 		{
-			for (unsigned j = 0; j < n; j++)
+			// (In two runs when it wraps, so the loop has no mask)
+			unsigned k0 = pos & (kRingFrames - 1u), j = 0;
+			unsigned first = (n < kRingFrames - k0) ? n : kRingFrames - k0;
+			for (; j < first; j++)
 			{
-				unsigned k = (pos + j) & (kRingFrames - 1u);
-				rl[k] = tg_to_short(in_l[j]);
-				rr[k] = tg_to_short(in_r[j]);
+				rl[k0 + j] = tg_to_short(in_l[j]);
+				rr[k0 + j] = tg_to_short(in_r[j]);
+			}
+			for (; j < n; j++)
+			{
+				rl[j - first] = tg_to_short(in_l[j]);
+				rr[j - first] = tg_to_short(in_r[j]);
 			}
 		}
 
@@ -281,12 +295,29 @@ static void crumble_process(void* state, const mp_fx_block* blk)
 		unsigned frz_on = (0u < st->frz_left);
 		if (frz_on  ||  0.0f < st->frz_gain)
 		{
-			float fg = st->frz_gain, target = frz_on ? 1.0f : 0.0f;
+			// (The fade only goes one way in a run: up to 1 or down to 0)
+			float fg = st->frz_gain, fstep = frz_on ? fade : -fade;
 			unsigned t = st->frz_t, len = st->frz_len, src = st->frz_src;
+			// The slice is all recorded (the usual case: it's checked against
+			// the furthest back this run can read): no check per frame
+			if (pos + n - src < filled)
+			{
+				for (unsigned j = 0; j < n; j++)
+				{
+					fg = tg_clamp(fg + fstep, 0.0f, 1.0f);
+					unsigned k = (src + t) & (kRingFrames - 1u);
+					float rep_l = (float)rl[k] * s16, rep_r = (float)rr[k] * s16;
+					xs_l[j] = in_l[j] + (rep_l - in_l[j]) * fg;
+					xs_r[j] = in_r[j] + (rep_r - in_r[j]) * fg;
+					if (frz_on  &&  ++t == len)
+						t = 0;
+				}
+			}
+			else
 			for (unsigned j = 0; j < n; j++)
 			{
 				unsigned at = pos + j;
-				fg += tg_clamp(target - fg, -fade, fade);
+				fg = tg_clamp(fg + fstep, 0.0f, 1.0f);
 				unsigned d = at - (src + t);
 				float rep_l = 0.0f, rep_r = 0.0f;
 				if (d < filled + j)

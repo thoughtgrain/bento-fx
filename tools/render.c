@@ -1,7 +1,7 @@
 // render.c: run a plugin over raw audio on the desktop, as the bento would.
 //
 // Build (fx.py does this): cc -O2 -I <sdk>/include -DPLUGIN='"src/x/x.c"' -DDESC=mp_x_desc render.c -lm
-// Run:   render in.raw out.raw [key=value ...] [notes=60,64,67] [release=2.5]
+// Run:   render in.raw out.raw [key=value ...] [notes=60,64,67] [release=2.5] [root=2 mask=0xAB5]
 //
 //   in.raw, out.raw   interleaved stereo float32 at 48 kHz
 //   key=value         a control by its key, in its own units (Hz, ms, dB, 0..1 for %)
@@ -35,6 +35,7 @@ int main(int argc, char** argv)
 	for (unsigned i = 0; i < d->param_count; i++)
 		pr[i] = d->params[i].def;
 	float release = -1.0f;
+	unsigned key_root = 0, key_mask = 0;		// The project's key: root=N mask=0xAB5 (C major); none is chromatic
 	int notes[64], note_count = 0;
 	long note_at[64];
 	struct { unsigned param; long frame; float value; } later[16];
@@ -50,6 +51,10 @@ int main(int argc, char** argv)
 		*eq = 0;
 		if (!strcmp(argv[a], "release"))
 			release = (float)atof(eq + 1);
+		else if (!strcmp(argv[a], "root"))
+			key_root = (unsigned)atoi(eq + 1);
+		else if (!strcmp(argv[a], "mask"))
+			key_mask = (unsigned)strtoul(eq + 1, NULL, 0);
 		else if (!strcmp(argv[a], "notes"))
 		{
 			for (char* t = strtok(eq + 1, ","); t && note_count < 64; t = strtok(NULL, ","))
@@ -112,6 +117,9 @@ int main(int argc, char** argv)
 	}
 
 	mp_transport tr = { 48000.0f, 120.0f, 0, 1 };
+	tr.key_root = key_root;
+	tr.scale_mask = key_mask;
+	tr.beats_per_sample = 2.0 / 48000.0;
 	double beats = 0.0;
 	long next_note = 0;
 	int playing = -1;
@@ -122,6 +130,7 @@ int main(int argc, char** argv)
 			if (later[k].frame <= p  &&  p < later[k].frame + 128)
 				pr[later[k].param] = later[k].value;
 		tr.song_ticks = (unsigned long long)(beats * MP_TICKS_PER_BEAT);
+		tr.beat_pos = beats;
 		mp_note_evt ev[2];
 		unsigned evn = 0;
 		long at = (next_note < note_count) ? note_at[next_note] : 0;
