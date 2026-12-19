@@ -31,6 +31,8 @@
 //  the whole 64 KB. Playback runs at 24 kHz too; the frames between are
 //  interpolated.
 //
+//  1.3: Hold is a latching button.
+//
 
 #include "../tg_dsp.h"
 
@@ -62,14 +64,13 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "tex",    "Texture", -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "tone",   "Tone",    0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },	// 100% = open
 	{ "detune", "Detune",  0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "hold",   "Hold",    0.0f,   1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
+	TG_TOGGLE("hold", "Hold", 0.0f),
 	{ "mix",    "Mix",     0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
 	{ "spread", "Spread",  0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
 };
 
 static const char* const k_octave_names[] = { "Down", "Off", "Up" };
-static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_octave_names, 0, 0, 0, 0, 0, 0, k_off_on, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_octave_names, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
 typedef struct
 {
@@ -206,6 +207,10 @@ static __attribute__((noinline)) void new_grain(grain* g, unsigned* seed, float 
 		if (rnd01(seed) < 0.25f * err)
 			r = -r;
 	}
+	// A grain has to fit in the pad: an octave up with Detune and Error on
+	// top can ask for a little more than there is, so the rate stops there
+	const float most = ((float)kPadLen - 4.0f) / kGrain;
+	r = tg_clamp(r, -most, most);
 	float span = fabsf(r) * kGrain + 2.0f;
 	float room = (float)kPadLen - span;
 	g->start = rnd01(seed) * room + ((r < 0.0f) ? span - 1.0f : 0.0f);

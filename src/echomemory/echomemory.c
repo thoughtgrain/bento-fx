@@ -27,12 +27,15 @@
 //  Tone darkens the echoes. As a Live FX it rings out after release, with no
 //  new input and Collect capped so it ends.
 //
+//  1.3: Freeze, a latching button, stops the memory recording: the
+//  fragments keep pulling from what it holds, for as long as it's on.
+//
 
 #include "../tg_dsp.h"
 
 #define kMem		65536u			// Memory, bytes = samples (2.73 s at 24 kHz)
 
-enum { kScan, kCollect, kTime, kSpread, kModify, kDrift, kTone, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
+enum { kScan, kCollect, kTime, kSpread, kModify, kDrift, kTone, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kFreeze, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -45,13 +48,14 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "tone",   "Tone",    800.0f, 11000.0f, 6000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "mix",    "Mix",     0.0f,   1.0f,     0.4f,    mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(7),
+	TG_TOGGLE("freeze", "Freeze", 0.0f),	// The memory stops recording: what's in it stays
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...)
 static const unsigned char k_mod_to[] = { kTime, kScan, kSpread, kCollect, kDrift, kTone, kMix };
 static const char* const k_mod_names[] = { "Off", "Time", "Scan", "Spread", "Collect", "Drift", "Tone", "Mix" };
 static const char* const k_modify_names[] = { "Off", "Reverse", "Oct Up", "Oct Down", "Stutter", "Random" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_modify_names, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_modify_names, 0, 0, 0, TG_MOD_CHOICES(k_mod_names), 0 };
 
 // mu-law decode, 8 bits to 16: sign in the top bit, then 7 bits along the curve
 static const short k_mulaw[256] =
@@ -203,7 +207,7 @@ static void echomemory_process(void* state, const mp_fx_block* blk)
 	float hr = 0.5f * st->sample_rate;
 
 	// Asleep: no input, no echoes for as long as the memory lasts
-	if (tg_idle(&st->quiet, st->hold, st->tail, blk))
+	if (tg_idle(&st->quiet, st->hold, tg_on(p[kFreeze]) ? 1.0f : st->tail, blk))
 	{
 		memcpy(blk->out_l, blk->in_l, frames * sizeof(float));
 		memcpy(blk->out_r, blk->in_r, frames * sizeof(float));
@@ -227,6 +231,7 @@ static void echomemory_process(void* state, const mp_fx_block* blk)
 	if (5u < modify)
 		modify = 0u;
 	float coll = tg_clamp(p[kCollect], 0.0f, 1.0f) * 0.95f;
+	unsigned frozen = tg_on(p[kFreeze]);
 	float in_gain = blk->engaged ? 1.0f : 0.0f;
 	if (!blk->engaged  &&  0.3f < coll)
 		coll = 0.3f;						// Ringing out as a Live FX: it ends within the memory's length
@@ -315,11 +320,17 @@ static void echomemory_process(void* state, const mp_fx_block* blk)
 			lp_r += (ey[1][t] - lp_r) * tone_c;
 			ey[0][t] = lp_l;
 			ey[1][t] = lp_r;
-			mem[(w + t) & (kMem - 1u)] = mu_encode(xin[t] * in_gain + tg_sat(0.5f * (lp_l + lp_r) * coll));
+			if (!frozen)
+				mem[(w + t) & (kMem - 1u)] = mu_encode(xin[t] * in_gain + tg_sat(0.5f * (lp_l + lp_r) * coll));
 			tail = fmaxf(tail, fabsf(lp_l) + fabsf(lp_r));
 		}
-		st->w = w + nt;
-		st->heard = (st->heard + nt < kMem) ? st->heard + nt : kMem;
+		if (!frozen)
+		{
+			// Frozen, the write head stands still too, so the fragments keep
+			// their places in what the memory holds
+			st->w = w + nt;
+			st->heard = (st->heard + nt < kMem) ? st->heard + nt : kMem;
+		}
 
 		float* out_l = blk->out_l + i0;
 		float* out_r = blk->out_r + i0;

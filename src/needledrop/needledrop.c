@@ -24,6 +24,10 @@
 //  The surface noise is part of the sound, so while any of it is up the
 //  effect never sleeps; with it all at zero and no input, it does.
 //
+//  1.3: Jump, a button, makes the needle jump back a groove the moment you
+//  press it, and play the last turn once more. Skip's memory now always
+//  records, so Jump has a turn to go back to.
+//
 
 #include "../tg_dsp.h"
 
@@ -31,7 +35,7 @@
 #define kSub			16u			// Frames between Wow updates
 #define kSkipShorts		22000u		// Skip's memory: one turn at 33 (1.8 s) of mono at 12 kHz
 
-enum { kWear, kCrackle, kDensity, kHiss, kRumble, kWow, kSpeed, kSkip, kWidth, kMix, kParamCount };
+enum { kWear, kCrackle, kDensity, kHiss, kRumble, kWow, kSpeed, kSkip, kWidth, kMix, kJump, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -45,11 +49,12 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "skip",   "Skip",    0.0f, 1.0f, 0.0f, mp_unit_percent, mp_curve_linear },	// 0 = off
 	{ "width",  "Width",   0.0f, 1.0f, 0.8f, mp_unit_percent, mp_curve_linear },
 	{ "mix",    "Mix",     0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
+	TG_BUTTON("jump", "Jump"),		// Press: the needle jumps back a groove now
 };
 
 
 static const char* const k_speed_names[] = { "33", "45", "78" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_speed_names, 0, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, k_speed_names, 0, 0, 0, 0 };
 
 // Per speed: turns per second (the wow rate), the top end's ceiling, and
 // how much more surface noise
@@ -63,6 +68,7 @@ typedef struct
 	short*		skip;			// Skip's memory (mono, a quarter of the rate)
 	unsigned	sk_w, sk_filled, sk_n;	// Its write index, how much is in it, frames toward the next
 	float		sk_acc;
+	unsigned	jump_was;		// Jump, last block
 	unsigned	sk_on, sk_reps, sk_left, sk_len;	// A skip: on, repeats to go, frames left in this one, the turn
 	float		sk_r, sk_start;	// Where it reads, and where each repeat starts
 	float		sample_rate;
@@ -183,11 +189,12 @@ static void needledrop_process(void* state, const mp_fx_block* blk)
 	unsigned sk_len = (unsigned)(0.25f * sr / k_turns[speed]);
 	if (kSkipShorts - 4u < sk_len)
 		sk_len = kSkipShorts - 4u;
-	if (!st->sk_on  &&  0.0f < p[kSkip]  &&  sk_len <= st->sk_filled
-		&&  rnd01(&st->seed) < 0.5f * p[kSkip] * k_turns[speed] * (float)frames / sr)
+	unsigned jump = tg_pressed(&st->jump_was, p[kJump]);
+	if (!st->sk_on  &&  sk_len <= st->sk_filled  &&  (jump  ||  (0.0f < p[kSkip]
+		&&  rnd01(&st->seed) < 0.5f * p[kSkip] * k_turns[speed] * (float)frames / sr)))
 	{
 		st->sk_on = 1u;
-		st->sk_reps = 1u + (st->seed >> 30) % 3u;
+		st->sk_reps = jump ? 1u : 1u + (st->seed >> 30) % 3u;		// Jump plays the turn once more
 		st->sk_len = sk_len;
 		st->sk_start = st->sk_r = (float)((st->sk_w + kSkipShorts - sk_len) % kSkipShorts);
 		st->sk_left = 4u * sk_len;
@@ -279,7 +286,10 @@ static void needledrop_process(void* state, const mp_fx_block* blk)
 		unsigned n = (frames - i0 < kSub) ? frames - i0 : kSub;
 		st->turn = tg_wrap(st->turn + turn_inc * (float)n / (float)kSub);
 		st->flutter = tg_wrap(st->flutter + flutter_inc * (float)n / (float)kSub);
-		float target = 2.0f + swing * (1.0f + tg_sin1(st->turn) + 0.1f * tg_sin1(st->flutter));
+		// (Never negative: with Wow past about 30%, the flutter's troughs
+		// could take the delay a few frames below zero, a read ahead of the
+		// write head)
+		float target = fmaxf(2.0f + swing * (1.0f + tg_sin1(st->turn) + 0.1f * tg_sin1(st->flutter)), 0.0f);
 		float d_step = (target - d) / (float)n;
 
 		// Rumble lives below 40 Hz: made once per 16 frames (from a fresh
@@ -373,35 +383,44 @@ static void needledrop_process(void* state, const mp_fx_block* blk)
 
 	tg_ramp_end(&st->mix, p[kMix]);
 
-	// Skip's memory: the live sound, every fourth frame (the average of the
-	// four, both sides), unless a skip is playing it back
-	if (!st->sk_on  &&  0.0f < p[kSkip])
+	// Skip's memory: the live sound, every fourth frame (the average of two
+	// of the four, both sides: it records all the time now, and this halves
+	// what that costs), unless a skip is playing it back. Always, so Jump has
+	// a turn to go back to.
+	if (!st->sk_on)
 	{
 		unsigned w = st->sk_w, nk = st->sk_n;
 		float acc = st->sk_acc;
 		unsigned i = sk_frames;
 		for (; i < frames  &&  nk != 0u; i++)		// Finish a group of four left from the last block
 		{
-			acc += in_l[i] + in_r[i];
+			if (nk == 2u)
+				acc += in_l[i] + in_r[i];
 			if (++nk == 4u)
 			{
-				skip[w] = tg_to_short(acc * 0.125f);
+				skip[w] = tg_to_short(acc * 0.25f);
 				w = (w + 1u < kSkipShorts) ? w + 1u : 0u;
 				acc = 0.0f;
 				nk = 0u;
 			}
 		}
-		unsigned written = 0;
-		for (; i + 4u <= frames; i += 4u)			// Then whole groups
+		unsigned written = (frames - i) / 4u, left = written;
+		while (left)								// Then whole groups, up to the memory's end and around
 		{
-			float a = (in_l[i] + in_r[i]) + (in_l[i + 1u] + in_r[i + 1u]) + (in_l[i + 2u] + in_r[i + 2u]) + (in_l[i + 3u] + in_r[i + 3u]);
-			skip[w] = tg_to_short(a * 0.125f);
-			w = (w + 1u < kSkipShorts) ? w + 1u : 0u;
-			written++;
+			unsigned run = (left < kSkipShorts - w) ? left : kSkipShorts - w;
+			short* to = skip + w;
+			for (unsigned g = 0; g < run; g++, i += 4u)
+			{
+				float a = (in_l[i] + in_r[i]) + (in_l[i + 2u] + in_r[i + 2u]);
+				to[g] = tg_to_short(a * 0.25f);
+			}
+			w = (w + run < kSkipShorts) ? w + run : 0u;
+			left -= run;
 		}
 		for (; i < frames; i++)					// And the start of the next
 		{
-			acc += in_l[i] + in_r[i];
+			if (nk == 0u  ||  nk == 2u)
+				acc += in_l[i] + in_r[i];
 			nk++;
 		}
 		st->sk_filled = (st->sk_filled + written + 1u < kSkipShorts) ? st->sk_filled + written + 1u : kSkipShorts;

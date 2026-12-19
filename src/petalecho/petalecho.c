@@ -21,13 +21,16 @@
 //  brings them up in the gaps. Freeze loops what's there (no new input, no
 //  loss) while engaged. With no input and no echoes, the loop sleeps.
 //
+//  1.3: Freeze is a latching button. Runaway, held, takes the feedback past
+//  100% so the echoes build; let go and they decay at Fdbk.
+//
 
 #include "../tg_dsp.h"
 
 #define kHalfFrames		16384u						// Per channel: 341 ms of half-rate samples
 #define kMaxDelay		(2.0f * (float)kHalfFrames - 64.0f)
 
-enum { kFeedback, kTime, kDrive, kFilter, kWidth, kMod, kAge, kDuck, kFreeze, kMix, kSkew, kParamCount };
+enum { kFeedback, kTime, kDrive, kFilter, kWidth, kMod, kAge, kDuck, kMix, kSkew, kFreeze, kRunaway, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -39,14 +42,14 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "mod",   "Mod",    0.0f,  1.0f,  0.15f, mp_unit_percent, mp_curve_linear },
 	{ "age",   "Age",    0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "duck",  "Duck",   0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
-	{ "freeze", "Freeze", 0.0f, 1.0f,  0.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "mix",   "Mix",    0.0f,  1.0f,  0.35f, mp_unit_percent, mp_curve_linear },
 	{ "skew",  "Skew",   -1.0f, 1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
+	TG_TOGGLE("freeze", "Freeze", 0.0f),
+	TG_BUTTON("runaway", "Runaway"),	// Held: feedback past 100%, so it builds; let go and it decays
 };
 
 
-static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, k_tg_div_names, 0, 0, 0, 0, 0, 0, k_off_on, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, k_tg_div_names, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
 typedef struct
 {
@@ -106,6 +109,9 @@ static void petalecho_process(void* state, const mp_fx_block* blk)
 {
 	petalecho_state* st = (petalecho_state*)state;
 	const float* p = blk->params;
+	float run_copy[kParamCount];
+	if (tg_on(p[kRunaway]))
+		p = tg_override(p, run_copy, kParamCount, kFeedback, 1.1f);
 	unsigned frames = blk->frames;
 
 	unsigned div = tg_choice(p[kTime]);

@@ -25,13 +25,16 @@
 //  softness. Tone darkens the repeats further; a soft clip in the loop keeps
 //  high Fdbk musical. 64 KB holds 0.68 s at A = 0: longer settings halve.
 //
+//  1.3: Runaway, a button, takes the feedback all the way up while it's
+//  held, so the melody builds; let go and it decays at Fdbk.
+//
 
 #include "../tg_dsp.h"
 
 #define kCells		16384u				// Stereo cells (one 32-bit word each): 64 KB
 #define kBaseRate	0.5f				// Cells per frame at 0 semitones (24 kHz)
 
-enum { kFeedback, kIntB, kTime, kIntA, kIntC, kSteps, kRate, kGlide, kTone, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
+enum { kFeedback, kIntB, kTime, kIntA, kIntC, kSteps, kRate, kGlide, kTone, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kRunaway, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -46,13 +49,14 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "tone",  "Tone",   800.0f, 12000.0f, 5000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "mix",   "Mix",    0.0f,   1.0f,     0.3f,    mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(8),
+	TG_BUTTON("runaway", "Runaway"),	// Held: feedback all the way, so it builds; let go and it decays
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...)
 static const unsigned char k_mod_to[] = { kFeedback, kIntA, kIntB, kIntC, kGlide, kTone, kMix, kSteps };
 static const char* const k_mod_names[] = { "Off", "Fdbk", "Int A", "Int B", "Int C", "Glide", "Tone", "Mix", "Steps" };
 static const char* const k_steps_names[] = { "1", "2", "3" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, k_tg_div_names, 0, 0, k_steps_names, k_tg_div_names, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+static const char* const* const k_choices[kParamCount] = { 0, 0, k_tg_div_names, 0, 0, k_steps_names, k_tg_div_names, 0, 0, 0, TG_MOD_CHOICES(k_mod_names), 0 };
 
 typedef struct
 {
@@ -108,6 +112,9 @@ static void stepecho_process(void* state, const mp_fx_block* blk)
 	stepecho_state* st = (stepecho_state*)state;
 	float mod_copy[kParamCount];
 	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
+	float run_copy[kParamCount];
+	if (tg_on(p[kRunaway]))
+		p = tg_override(p, run_copy, kParamCount, kFeedback, 1.0f);
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate;
 	float step_frames = tg_step_frames(blk->transport, sr);

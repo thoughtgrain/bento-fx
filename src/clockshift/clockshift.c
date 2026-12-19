@@ -25,13 +25,16 @@
 //
 //  Stereo cells, 16 bits, 64 KB.
 //
+//  1.3: Loop is a latching button. Runaway, held, takes the feedback all
+//  the way up; let go and it decays at Fdbk.
+//
 
 #include "../tg_dsp.h"
 
 #define kCells		16384u				// Stereo cells (one 32-bit word each)
 #define kFade		128.0f				// The loop's seam crossfade, in cells
 
-enum { kClock, kFeedback, kGlide, kTime, kLoop, kLength, kSpeed, kTone, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kParamCount };
+enum { kClock, kFeedback, kGlide, kTime, kLoop, kLength, kSpeed, kTone, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kRunaway, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -39,12 +42,13 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "fdbk",   "Fdbk",   0.0f,   1.0f,     0.45f,   mp_unit_percent, mp_curve_linear },
 	{ "glide",  "Glide",  0.0f,   1.0f,     0.3f,    mp_unit_percent, mp_curve_linear },
 	{ "time",   "Time",   0.02f,  1.0f,     0.35f,   mp_unit_percent, mp_curve_exp },
-	{ "loop",   "Loop",   0.0f,   1.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
+	TG_TOGGLE("loop", "Loop", 0.0f),
 	{ "length", "Length", 0.02f,  1.0f,     0.25f,   mp_unit_percent, mp_curve_exp },
 	{ "speed",  "Speed",  0.0f,   4.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "tone",   "Tone",   500.0f, 16000.0f, 6000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "mix",    "Mix",    0.0f,   1.0f,     0.4f,    mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(7),
+	TG_BUTTON("runaway", "Runaway"),	// Held: feedback all the way, so it builds; let go and it decays
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...)
@@ -54,11 +58,10 @@ static const char* const k_clock_names[] =
 	{ "48k", "36k", "32k", "24k", "18k", "16k", "12k", "9k", "8k", "6k", "4k", "3k", "2k" };
 static const float k_clock_hz[] =
 	{ 48000.0f, 36000.0f, 32000.0f, 24000.0f, 18000.0f, 16000.0f, 12000.0f, 9000.0f, 8000.0f, 6000.0f, 4000.0f, 3000.0f, 2000.0f };
-static const char* const k_off_on[] = { "Off", "On" };
 static const char* const k_speed_names[] = { "Forward", "Reverse", "Half", "Double", "Half Rev" };
 static const float k_speed[] = { 1.0f, -1.0f, 0.5f, 2.0f, -0.5f };
 static const char* const* const k_choices[kParamCount] =
-	{ k_clock_names, 0, 0, 0, k_off_on, 0, k_speed_names, 0, 0, TG_MOD_CHOICES(k_mod_names) };
+	{ k_clock_names, 0, 0, 0, 0, 0, k_speed_names, 0, 0, TG_MOD_CHOICES(k_mod_names), 0 };
 
 typedef struct
 {
@@ -125,6 +128,9 @@ static void clockshift_process(void* state, const mp_fx_block* blk)
 	clockshift_state* st = (clockshift_state*)state;
 	float mod_copy[kParamCount];
 	const float* p = tg_mod_run(&st->mod, blk, st->sample_rate, k_params, kParamCount, kMDest, k_mod_to, sizeof(k_mod_to), mod_copy);
+	float run_copy[kParamCount];
+	if (tg_on(p[kRunaway]))
+		p = tg_override(p, run_copy, kParamCount, kFeedback, 1.0f);
 	unsigned frames = blk->frames;
 	float sr = st->sample_rate;
 	unsigned loop_on = blk->engaged  &&  tg_choice(p[kLoop]);

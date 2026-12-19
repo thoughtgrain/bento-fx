@@ -1094,4 +1094,88 @@ static __attribute__((noinline, unused, optimize("Os"))) const float* tg_mod_run
 	return copy;
 }
 
+
+//-----------------------------------------------------------------------------
+// Added with SDK 1.3: buttons and the project's key
+//-----------------------------------------------------------------------------
+
+// A button under the knobs on the Track FX screen. BUTTON is momentary (1
+// while it's held, never saved), TOGGLE latches (each press flips it, saved
+// like a knob). The pad can't reach either, so a Live FX keeps the default.
+#define TG_BUTTON(key, label)		{ key, label, 0.0f, 1.0f, 0.0f, mp_unit_button, mp_curve_linear }
+#define TG_TOGGLE(key, label, def)	{ key, label, 0.0f, 1.0f, def, mp_unit_toggle, mp_curve_linear }
+
+static inline unsigned tg_on(float value)
+{
+	return 0.5f < value;
+}
+
+// 1 on the block a button goes down. *was remembers the last block.
+static inline unsigned tg_pressed(unsigned* was, float value)
+{
+	unsigned on = tg_on(value);
+	unsigned pressed = on  &&  !*was;
+	*was = on;
+	return pressed;
+}
+
+// A copy of the params with one changed: a button standing in for a knob
+// while it's held. Returns the copy.
+static inline const float* tg_override(const float* p, float* copy, unsigned count, unsigned index, float value)
+{
+	memcpy(copy, p, count * sizeof(float));
+	copy[index] = value;
+	return copy;
+}
+
+// The project's scale as 12 bits from the root (bit n: n semitones up is in
+// it). A transport that doesn't say counts as chromatic.
+static inline unsigned tg_key_mask(const mp_transport* tr)
+{
+	unsigned mask = tr->scale_mask & 0xFFFu;
+	return mask ? mask : 0xFFFu;
+}
+
+static inline unsigned tg_in_key(const mp_transport* tr, int note)
+{
+	int degree = (note - (int)(tr->key_root % 12u)) % 12;
+	if (degree < 0)
+		degree += 12;
+	return (tg_key_mask(tr) >> degree) & 1u;
+}
+
+// The note in key nearest a pitch (MIDI note numbers, fractional allowed);
+// a tie goes to the lower one
+static inline float tg_key_snap(const mp_transport* tr, float pitch)
+{
+	int n = (int)tg_floor(pitch + 0.5f);
+	for (int d = 0; d <= 6; d++)
+	{
+		unsigned lo = tg_in_key(tr, n - d), hi = tg_in_key(tr, n + d);
+		if (lo  &&  hi)
+			return (pitch - (float)(n - d) <= (float)(n + d) - pitch) ? (float)(n - d) : (float)(n + d);
+		if (lo)
+			return (float)(n - d);
+		if (hi)
+			return (float)(n + d);
+	}
+	return (float)n;
+}
+
+static inline float tg_hz_to_pitch(float hz)
+{
+	return 69.0f + 17.3123405f * logf(hz * (1.0f / 440.0f));
+}
+
+static inline float tg_pitch_to_hz(float pitch)
+{
+	return 440.0f * expf((pitch - 69.0f) * 0.0577622650f);
+}
+
+// A frequency moved to the nearest note in the project's key
+static inline float tg_key_snap_hz(const mp_transport* tr, float hz)
+{
+	return tg_pitch_to_hz(tg_key_snap(tr, tg_hz_to_pitch(hz)));
+}
+
 #endif // TG_DSP_H

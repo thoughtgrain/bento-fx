@@ -31,6 +31,9 @@
 //  control; it moved into Stop to keep the plugin at 16 controls.) The dry
 //  sound is cut while it's stopped, so it works at any Mix.
 //
+//  1.3: Brake, a button, stops the tape while it's held (a Normal stop) and
+//  spins it up when you let go, so a stop can be played in time.
+//
 //  The wet path runs at half the sample rate, like the line (the band stops
 //  below 12 kHz anyway), and the frames between are interpolated.
 //
@@ -42,7 +45,7 @@
 
 #define kLineFrames	16384u		// Half-rate stereo frames: 0.68 s at 48 kHz, 64 KB
 
-enum { kWow, kFailure, kSpeed, kFlutter, kSaturate, kModel, kGens, kStop, kHiss, kTone, kMix, kWidth, kParamCount };
+enum { kWow, kFailure, kSpeed, kFlutter, kSaturate, kModel, kGens, kStop, kHiss, kTone, kMix, kWidth, kBrake, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -58,13 +61,14 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "tone",  "Tone",     -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "mix",   "Mix",      0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
 	{ "width", "Width",    0.0f,   1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
+	TG_BUTTON("brake", "Brake"),		// Held: the tape stops (a Normal stop); let go and it spins up
 };
 
 static const char* const k_model_names[] = { "Cassette", "VHS", "Reel", "Microcass" };
 // Stop: Off, or on with how long the motor takes to stop (and spin back up)
 static const char* const k_stop_names[] = { "Off", "Quick", "Normal", "Slow" };
 static const float k_stop_s[4] = { 0.5f, 0.2f, 0.5f, 1.2f };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, k_model_names, 0, k_stop_names, 0, 0, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, k_model_names, 0, k_stop_names, 0, 0, 0, 0, 0 };
 
 // The machines: band edges, hiss, wow and flutter scale, drive scale
 typedef struct { float lp, hp, hiss, wow, flutter, drive; } model;
@@ -163,6 +167,8 @@ static void worncopy_process(void* state, const mp_fx_block* blk)
 	unsigned stop_on = tg_choice(p[kStop]);
 	if (3u < stop_on)
 		stop_on = 3u;
+	if (tg_on(p[kBrake])  &&  !stop_on)
+		stop_on = 2u;			// Brake with Stop off: a Normal stop
 	if (stop_on)
 		st->stop_s = k_stop_s[stop_on];		// Kept for the spin-up after it's off
 	unsigned stopping = stop_on  ||  st->speed < 1.0f  ||  0.0f < st->lag  ||  st->dry < 1.0f;

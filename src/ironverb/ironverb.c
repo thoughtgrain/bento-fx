@@ -24,6 +24,9 @@
 //  input) while engaged. The tank sleeps when the input and the tail are
 //  below -80 dB.
 //
+//  1.3: Freeze is a latching button, and Wet, a button, takes the mix all
+//  wet while it's held, for a wash out of a part.
+//
 //  Speed: every ring sits in the buffer at a fixed offset; lengths and taps
 //  are worked out once a block; the tank ticks once every four frames; the
 //  output steps toward each tick's value by a fixed amount per frame.
@@ -34,7 +37,7 @@
 #define kPreSize	2048u		// 170 ms at 12 kHz
 #define kModMax		8.0f		// Mod depth at 100%, ticks (0.67 ms)
 
-enum { kSize, kMix, kFeedback, kBright, kPre, kDiffuse, kLowCut, kAir, kMod, kGate, kDuck, kFreeze, kWidth, kParamCount };
+enum { kSize, kMix, kFeedback, kBright, kPre, kDiffuse, kLowCut, kAir, kMod, kGate, kDuck, kWidth, kFreeze, kWet, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -49,13 +52,13 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "mod",   "Mod",     0.0f,  1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "gate",  "Gate",    0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },	// 0 = off
 	{ "duck",  "Duck",    0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "freeze", "Freeze", 0.0f,  1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "width", "Width",   0.0f,  1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
+	TG_TOGGLE("freeze", "Freeze", 0.0f),
+	TG_BUTTON("wet", "Wet"),			// Held: all wet, the dry out (a wash)
 };
 
 
-static const char* const k_off_on[] = { "Off", "On" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, k_off_on, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
 // Tank pieces at 12 kHz and full Size, their rings, and where the rings sit
 enum { ap_a1, dl_a1, ap_a2, dl_a2, ap_b1, dl_b1, ap_b2, dl_b2, kTank };
@@ -265,6 +268,9 @@ static void ironverb_process(void* state, const mp_fx_block* blk)
 {
 	ironverb_state* st = (ironverb_state*)state;
 	const float* p = blk->params;
+	float wet_copy[kParamCount];
+	if (tg_on(p[kWet]))
+		p = tg_override(p, wet_copy, kParamCount, kMix, 1.0f);
 	unsigned frames = blk->frames;
 
 	const float* in_l = blk->in_l;
