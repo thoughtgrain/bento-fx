@@ -2,6 +2,8 @@
 
 The [README](README.md) tells you what every control *is*: its range, its default, what it does. This guide is the other half. It covers how I actually use each one, where the sweet spots are, which controls lean on each other, and why they behave the way they do. Every effect gets a quick "start here" recipe, then a walk through its controls in the order they show up on the bento.
 
+The audio effects come first. The eight [MIDI FX](#midi-fx) (Ratchet, Note Echo, Feel, Mutate, Euclid, Recall, CC Motion and Note Bend) have their own part at the end: they work on a track's notes instead of its sound, so the notes below about Live FX, Mix, Sleep and CPU don't apply to them.
+
 A few things hold for all of them, so I'll say them once:
 
 - **Live FX vs insert.** As a Live FX, only the two X/Y controls move; everything else sits at its default. So when I say "the default is a good Live FX," that's on purpose. Anything that follows notes (Keytrk, Phase restarts, Kit Glitch's Hits trigger, Morph Filter's note envelope) needs the effect on a track insert, because Live FX don't get notes.

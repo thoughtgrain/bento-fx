@@ -4,6 +4,8 @@ Forty-one audio effect plugins and eight MIDI FX for the [1010music bento](https
 
 The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Almost every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**; Over Top, Cloud Verb, Tone Ring and Six String are pad-only, and Cloud Lite is insert-only. Every one that can be an insert fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only "over the top" three-band squash (**Over Top**), a resonant filterbank (**Ring Bank**), a lush modulated reverb in two sizes (**Cloud Verb** and **Cloud Lite**), two pad-only string effects (**Tone Ring**, a resonator you slide through a scale, and **Six String**, plucked strings the sound plays), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
 
+New with SDK 1.3 are eight **MIDI FX**, which sit between a track's notes and its instrument and change what it plays: **Ratchet** (rolls and flams from each note), **Note Echo** (a delay for notes), **Feel** (tightens your playing onto the grid as you play, or loosens a stiff part), **Mutate** (loops your last notes and slowly changes them), **Euclid** (Euclidean rhythms), **Recall** (always listening: one button loops the last bars you played), **CC Motion** (a synced LFO sent as a MIDI controller) and **Note Bend** (every note slides into pitch). They follow the tempo and the project's key. See [MIDI FX](#midi-fx). Also new: **Key Warp**, an insert for synths that gives every key its own tuning and its own glitches, buttons on most inserts, and effects that follow the project's key.
+
 🎧 **Listen first:** [`audio/kit-glitch-demo.mp3`](audio/kit-glitch-demo.mp3) (Kit Glitch going from dry to wild) and [`audio/audition.mp3`](audio/audition.mp3) (the 1.1 effects, five seconds each, including a few since merged away; the order is in [`audio/audition-timeline.txt`](audio/audition-timeline.txt)).
 
 ---
@@ -11,7 +13,7 @@ The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intens
 ## Contents
 
 - [Installing](#installing)
-- [Live FX vs track insert](#live-fx-vs-track-insert)
+- [Live FX, track insert or MIDI FX](#live-fx-track-insert-or-midi-fx)
 - [The effects at a glance](#the-effects-at-a-glance)
 - [Effect reference](#effect-reference): every control, with its range and default
 - [MIDI FX](#midi-fx): eight plugins that change or make the notes a track plays
@@ -39,7 +41,7 @@ The eight MIDI FX (Ratchet, Note Echo, Feel, Mutate, Euclid, Recall, CC Motion a
 
 You don't have to copy them all. Each effect is its own folder (Cloud Verb and Cloud Lite share one, and so do the five Tone Rings), so take only the ones you want.
 
-## Live FX vs track insert
+## Live FX, track insert or MIDI FX
 
 **As a Live FX** (X/Y screen → tap **A** or **B** → pick the effect → **Load**):
 - The effect runs only while you touch or hold the pad. The pad moves two controls, X and Y (listed for each effect below), and every other control stays at its default. I picked defaults that sound good as a Live FX.
@@ -54,6 +56,11 @@ You don't have to copy them all. Each effect is its own folder (Cloud Verb and C
 - Every control gets a knob. Settings are saved with the project and with track patches.
 - The effect hears the track's notes, so Morph Filter's envelope, the **Keytrk** controls, Kit Glitch's **Hits** trigger, Key Warp's per-key tunings and the LFOs' **Phase** option can follow your playing.
 - One insert per track, on up to eight tracks at once, and each track can use a different effect.
+
+**As a MIDI FX** (a track's MIDI FX slot):
+- The eight [MIDI FX](#midi-fx) work on notes, not sound: they take what the track plays (your playing and the sequencer's) and decide what its instrument hears.
+- One MIDI FX per track, alongside its insert. Every control gets a knob or a button, and settings are saved with the project.
+- What a MIDI FX plays isn't recorded. The bento records what you played, so you can change or remove the effect afterwards.
 
 ## The effects at a glance
 
