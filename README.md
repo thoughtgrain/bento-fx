@@ -1,6 +1,6 @@
 # bento-fx
 
-Thirty-nine audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
+Forty audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
 
 The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Almost every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**; Over Top, Cloud Verb, Tone Ring and Six String are pad-only, and Cloud Lite is insert-only. Every one that can be an insert fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only "over the top" three-band squash (**Over Top**), a resonant filterbank (**Ring Bank**), a lush modulated reverb in two sizes (**Cloud Verb** and **Cloud Lite**), two pad-only string effects (**Tone Ring**, a resonator you slide through a scale, and **Six String**, plucked strings the sound plays), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
 
@@ -34,7 +34,7 @@ You need bento firmware 1.7.7 or later (plugin support for SDK 1.3). Older firmw
    **Merge, don't replace:** your card's `Plugins` folder may already hold other plugins (1010music's own, for example). Copy these folders in next to them.
 3. Put the card back in the bento. The plugins show up in the FX browser, listed by category with **Thoughtgrain** as the creator.
 
-You don't have to copy them all. Each effect is its own folder (Cloud Verb and Cloud Lite share one, and so do the four Tone Rings), so take only the ones you want.
+You don't have to copy them all. Each effect is its own folder (Cloud Verb and Cloud Lite share one, and so do the five Tone Rings), so take only the ones you want.
 
 ## Live FX vs track insert
 
@@ -43,7 +43,7 @@ You don't have to copy them all. Each effect is its own folder (Cloud Verb and C
 - When you let go (without Hold), X and Y spring back to the middle of their range.
 - The delays and reverbs ring out after you let go instead of cutting off. While they ring out, I cap their feedback and shorten long reverbs to 3 s, so the tail always ends.
 - **Over Top, Tone Ring and Six String are Live FX only.** They don't show up in the Track FX list, since their two controls are made for the pad.
-- **Tone Ring comes in four scales, all in C:** Minor, Major, Penta (minor pentatonic) and Dorian. A Live FX can't know the song's key, so each scale is its own plugin. All four are in one folder and load together, at the cost of one.
+- **Tone Ring comes in five plugins:** Minor, Major, Penta (minor pentatonic) and Dorian each have their own scale and start on the project's root, and Tone Ring Key plays the project's scale. A pad has no knob to spare for a scale, so each is its own plugin. All five are in one folder and load together, at the cost of one.
 - **Cloud Verb is Live FX only, and Cloud Lite is its insert version.** They're one reverb in two plugins (one folder): the Live FX can use 256 KB of memory and an insert only 64, so Cloud Verb uses the room for longer lines and Cloud Lite fits the insert limit. Cloud Verb has just Space and Bloom, since a Live FX's other controls can't be reached.
 - Live FX get no note information, so anything that follows notes (Morph Filter's note envelope, Keytrk, Kit Glitch's Hits trigger, LFO restart on notes) only works as an insert. Morph Filter's **Source: Input** follows the audio instead, so it works as a Live FX too.
 
@@ -88,7 +88,7 @@ You don't have to copy them all. Each effect is its own folder (Cloud Verb and C
 | [Step Echo](#step-echo) | Delay & Loop | Fdbk / Int B | Delay whose clock steps through intervals, so the repeats come back as a melody |
 | [Step Gate](#step-gate) | Other | Depth / Length | 16-step rhythmic gate locked to the song |
 | [Swell Press](#swell-press) | Compressor | Dynamics / Swell | A compressor you play: compress, limit or sag; bouncy or twitchy gain; notes that swell in |
-| [Tone Ring](#tone-ring) | Filter | Note / Ring | Pad only. A string resonator you slide through a scale in C: each new note pings, then rings (four plugins: Minor, Major, Penta, Dorian) |
+| [Tone Ring](#tone-ring) | Filter | Note / Ring | Pad only. A string resonator you slide through a scale on the project's root: each new note pings, then rings (five plugins: Minor, Major, Penta, Dorian, Key) |
 | [Twin Drive](#twin-drive) | Amp/Cabinet | A Drive / B Fuzz | An overdrive and a fuzz: chained either way, side by side, or ring-multiplied |
 | [Vista Chorus](#vista-chorus) | Multi | Depth / Speed | Wide three-voice chorus that keeps the lows centered |
 | [Worn Copy](#worn-copy) | Multi | Wow / Failure | Tape copied until it falls apart: wow, flutter, saturation, failures, four machines, and a tape stop |
@@ -107,10 +107,14 @@ A few conventions that apply everywhere:
 - **Keytrk** (Comb Tine, Dusk LP, Morph Filter): moves the tuning or cutoff with the notes on the track. C4 plays the knob's value as set; 100% follows the keyboard exactly. Inserts only.
 - **Duck** (the four reverbs, Petal Echo): dips the wet while you play and lets it come up in the gaps. At 100% a full-level input takes it down about 19 dB; it falls back over about 250 ms.
 - **Env** (Dusk LP, Comb Tine, Freq Drift, Phase Blend): the input's level moves the effect's main control (the cutoff, tuning, shift or notches), from −48 dB (none) to −6 dB (all of it): an auto-wah. Negative moves it the other way.
-- **Freeze** (the four reverbs, Petal Echo): holds what's in the effect and stops taking new input. It only holds while the effect is engaged; as a Live FX, letting go of the pad lets the tail ring out as usual.
+- **Buttons** (inserts only): some controls are buttons, in a row under the knobs on the Track FX screen. A *latching* button flips each time you press it and is saved with the project, like a knob. A *hold* button is on only while you hold it, and is never saved. The pad can't reach buttons, so as a Live FX they stay off (or at their default). The tables list them after the knobs.
+- **Freeze** (the four reverbs, Petal Echo, Echo Memory): a latching button. It holds what's in the effect and stops taking new input. On the reverbs and Petal Echo it only holds while the effect is engaged; as a Live FX, letting go of the pad lets the tail ring out as usual.
+- **Wet** (the four reverbs): a hold button that takes the mix all wet, for a wash out of a part.
+- **Runaway** (Petal Echo, Step Echo, Clock Shift): a hold button that takes the feedback to its top, so the echoes build; let go and they decay.
+- **The project's key:** Tone Ring and Six String follow it by themselves. Ring Bank and Comb Tine have an **In Key** button that tunes them to it, and Grain Shift's Scale has a Key choice. A chromatic project leaves them as they were.
 - **Sync** (Phase Blend, Spiral Flange, Vista Chorus): locks the LFO or sweep to the song, from 4 bars down to a 16th. While the song plays it sits at the same place in the bar every time; stopped, it runs on at the synced rate.
 - **The mod LFO** (eleven effects: Kit Glitch, Clock Shift, Crease Filter, Crumble, Data Rot, Echo Memory, Grit Forge, Morph Filter, Ring Bank, Step Echo and Twin Drive): see [below](#the-mod-lfo).
-- **Preset** (the two EQs): a ready-made curve laid on top of the knobs (Band Stack also has Amount, for how much). A plugin can't move its own knobs (the bento owns them), so the preset adds to them rather than setting them.
+- **Preset** (the two EQs): a ready-made curve laid on top of the knobs, with Amount for how much. A plugin can't move its own knobs (the bento owns them), so the preset adds to them rather than setting them.
 - **Sleep:** with no input above −80 dB for long enough that nothing is left ringing inside, an effect skips its work and passes the dry signal through, so silent tracks cost next to nothing. It wakes in the same block audio arrives. Worn Copy and Needle Drop don't sleep while their noise controls are up, since the hiss is part of the sound.
 - **Safety limiter:** every output goes through a soft limiter that does nothing below 0.9 and never passes 1.5. That's why a screaming resonance or a +18 dB boost can't hurt your ears or knock the plugin offline (the bento turns off any plugin whose output goes non-finite).
 
@@ -127,6 +131,8 @@ The drum glitcher. It cuts the audio into steps on the song's grid. At the start
 | Trigger | Grid, Hits, Touch | Grid | What starts the steps. Grid: the song's grid. Hits: each note on the track starts a fresh step, so stutters catch the drums' attacks (inserts; as a Live FX it stays on Grid). Touch: the pattern starts the moment you press the pad |
 | Mix | 0–100% | 100% | Dry/wet |
 | LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Glitch, Chaos, Mix |
+| Repeat | Button (hold) | Off | A beat repeat. While you hold it, the last step's worth of audio loops, every step, from the moment you press. It stops recording while held, so the loop stays the same however long you hold it |
+| Smash | Button (hold) | Off | While you hold it, Glitch goes all the way up |
 
 **New in 1.2:** each stutter repeat crossfades from the last one over 1.5 ms, so ratchets sound like cuts rather than clicks smoothed over.
 
@@ -165,7 +171,8 @@ One reverb from small rooms to vast halls. **Decay** sets both how long it rings
 | Mod | 0–100% | 25% | Slowly moves two of the delay lines, which smooths the metallic ring long tails can get |
 | Width | 0–150% | 100% | The tail's stereo width: 0 is mono, 150% is about as wide as it gets (the tail's left and right stop correlating) |
 | Duck | 0–100% | 0% | Dips the tail while you play and lets it bloom in the gaps (about 14 dB down at 100% under a drum mix) |
-| Freeze | Off, On | Off | Holds the tail: no loss, no new input (see the conventions above) |
+| Freeze | Button (latches) | Off | Holds the tail: no loss, no new input (see the conventions above) |
+| Wet | Button (hold) | Off | While you hold it, the mix goes all wet and the dry drops out: a wash to end a phrase on. Let go and it's back at Mix |
 
 **New in 1.2:** below 0.5 s of Decay, two early reflections fade in, so the shortest settings sound like a room with walls rather than a short tail.
 
@@ -205,9 +212,9 @@ The pad waits 25 ms after the note starts (so the attack doesn't end up in it), 
 | Texture | −100–100% | 0% | Left: fewer bits, down to 4. Right: gritty drive |
 | Tone | 0–100% | 100% | A low-pass on the pad, from wide open (100%) down to 1 kHz |
 | Detune | 0–100% | 0% | Plays the pad's two grains up to 25 cents apart, so it chorus-beats against itself |
-| Hold | Off, On | Off | Stops listening: what it has stays, whatever you play |
 | Mix | 0–100% | 50% | Dry and wet (the pad plus the repeats) |
 | Spread | 0–100% | 50% | Pans each grain somewhere random, for width (even from a mono source) |
+| Hold | Button (latches) | Off | Stops listening: what it has stays, whatever you play |
 
 It records and plays at 24 kHz, so the pad and the repeats stop at about 11 kHz. Memory is the limit on Size: two pad recordings and two glitch recordings (one plays while the next records) take the whole 64 KB.
 
@@ -221,12 +228,13 @@ A delay and a micro-looper that share one clock. The memory is a line of cells w
 | Fdbk | 0–100% | 45% | **Y.** Feedback, through Tone and a soft clip |
 | Glide | 0–100% | 30% | How fast the clock reaches a new step. 0 jumps; higher swoops like a tape slowing |
 | Time | 2–100% | 35% | The echo, as a share of the line: the line is 0.34 s at 48k, 1 s at 16k and 8 s at 2k, so lower clocks give longer echoes |
-| Loop | Off, On | Off | *On:* stops writing and plays the last Length of the line round and round, with a short crossfade at the seam |
 | Length | 2–100% | 25% | Loop length, as a share of the line |
 | Speed | Forward, Reverse, Half, Double, Half Rev | Forward | How the loop plays. Half and Double are an octave down and up |
 | Tone | 500 Hz–16 kHz | 6 kHz | Low-pass on the echoes |
 | Mix | 0–100% | 40% | Dry/wet |
 | LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Clock, Glide, Time, Fdbk, Length, Tone, Mix |
+| Loop | Button (latches) | Off | *On:* stops writing and plays the last Length of the line round and round, with a short crossfade at the seam |
+| Runaway | Button (hold) | Off | While you hold it, the feedback goes all the way up and the echoes build. Let go and they decay at Fdbk |
 
 ### Cloud Verb
 
@@ -259,9 +267,10 @@ They share an engine and Bloom, and sound the same at small sizes; Cloud Lite ju
 | Tone | 0–100% | 50% | How much treble survives each pass. Down is dark and soft, up is bright and airy |
 | HPF | 20–1000 Hz | 120 Hz | High-pass on what goes in, to keep the low end out of the wash |
 | Duck | 0–100% | 0% | Dips the tail while you play and lets it bloom in the gaps |
-| Freeze | Off, On | Off | Holds the tail (no loss, no new input) while engaged |
+| Freeze | Button (latches) | Off | Holds the tail (no loss, no new input) while engaged |
 | Mix | 0–100% | 35% | Dry/wet; the dry stays full up to 50% |
 | Width | 0–100% | 100% | The tail's stereo width, from mono to full |
+| Wet | Button (hold) | Off | While you hold it, the mix goes all wet and the dry drops out: a wash to end a phrase on. Let go and it's back at Mix |
 
 Cloud Verb rings out after you let go of the pad, shortened to 4 s at most.
 
@@ -283,11 +292,13 @@ A deep comb takes out everything between its teeth, so drums and bass get quiete
 | Env | −100 to +100% | 0% | The input's level moves the tuning, up to an octave either way |
 | Keytrk | 0–100% | 0% | Tuning follows the track's notes (inserts) |
 | Sign | Plus, Minus | Plus | Polarity: string-like (peaks at the pitch's harmonics) or hollow (peaks between them, an octave lower) |
+| Bits | 4–16 | 16 | Stores the comb's line at fewer bits, for grit in the ringing. 16 is clean |
 | Speed | 0.125–64 steps | 8 | LFO cycle length, in steps |
 | Depth | 0–100% | 0% | How far the LFO bends the tuning (up to an octave) |
 | Shape | Sine, Tri, Saw, Ramp, Square, S&H | Sine | The built-in LFO's wave |
 | Mix | 0–100% | 100% | Dry/wet. Any dry signal fills the notches, so less than 100% softens the comb |
 | Phase | Off, 0, 90, 180, 270 | Off | LFO restart point on each note (insert) |
+| In Key | Button (latches) | Off | Tunes the comb to the nearest note in the project's key, after Keytrk, Env and the LFO, so it can move and still land on the scale |
 
 ### Crease Filter
 
@@ -324,6 +335,7 @@ The lo-fi box. In order: stutter (Freeze) → overdrive → sample-rate and bit 
 | Freeze | 0–100% | 0% | Chance of a stutter on each slice: the last slice repeats once or twice (once for slices over about 110 ms, which is all the memory allows) |
 | F.Time | 1/32, 1/16, 1/8, Rand | 1/16 | Stutter slice length. Slices are capped at about 170 ms, so 1/16 shortens below about 89 BPM and 1/8 below about 178 BPM |
 | LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Bits, SRR, Drive, Ring, Rate, Drop, Freeze, Dither |
+| Hold | Button (hold) | Off | While you hold it, every slice stutters (Freeze at 100%), at F.Time's length |
 
 On the pad, **Y** is Bits.
 
@@ -339,9 +351,10 @@ The sound of audio squeezed too hard: a low-bitrate MP3, a video call breaking u
 | Bandwdth | 2–8 bands | 7 | How many bands are kept, from the bottom up. Lower is a lower bitrate |
 | Weight | Dark, Neutral, Bright | Neutral | Which bands it favors keeping |
 | Packets | Clean, Loss, Repeat | Loss | *Loss:* drops whole frames (a bad connection). *Repeat:* replays the last frame instead (a skipping CD) |
-| Inverse | Off, On | Off | *On:* plays only what was taken away |
 | Mix | 0–100% | 100% | Dry/wet |
 | LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Loss, Speed, Bandwdth, Pkt Amt, Mix |
+| Inverse | Button (latches) | Off | *On:* plays only what was taken away |
+| Dropout | Button (hold) | Off | While you hold it, every packet drops: the signal cuts out in frames until you let go |
 
 ### Dusk LP
 
@@ -376,6 +389,7 @@ A delay with a memory. Everything you play goes into the last 2.7 seconds of mem
 | Tone | 800 Hz–11 kHz | 6 kHz | Low-pass on the echoes |
 | Mix | 0–100% | 40% | Dry/wet |
 | LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Time, Scan, Spread, Collect, Drift, Tone, Mix |
+| Freeze | Button (latches) | Off | The memory stops recording. The fragments keep pulling from what it holds, for as long as it's on |
 
 ### Freq Drift
 
@@ -405,14 +419,14 @@ A granular pitch shifter. Two read heads move through a delay line at the new sp
 | Fdbk | 0–95% | 0% | **Y.** Feedback: cascades of fifths, octaves and so on |
 | Window | 10–200 ms | 60 ms | Grain length: short is tight and buzzy, long is smooth and smeared |
 | Spray | 0–100% | 0% | Starts each grain at a random extra delay, smearing the pitch into a cloud |
-| Scale | Chrom, Major, Minor, Penta | Chrom | Snaps the shift (Tune plus Mod) to the scale's nearest interval, so the Mod LFO steps through notes instead of sliding |
+| Scale | Chrom, Major, Minor, Penta, Key | Chrom | Snaps the shift (Tune plus Mod) to the scale's nearest interval, so the Mod LFO steps through notes instead of sliding. Key uses the project's scale |
 | Mod | 0–100% | 0% | LFO on the pitch, up to ±1 semitone (detune and vibrato) |
 | Speed | 0.05–10 Hz | 0.5 Hz | LFO speed |
 | Spread | 0–100% | 0% | Pans each grain somewhere random as it starts, so the shifted sound scatters across the stereo field |
 | HPF | 20 Hz–4 kHz | 20 Hz | High-pass on the wet sound |
 | LPF | 200 Hz–20 kHz | 20 kHz | Low-pass on the wet sound (tames octave-up fizz) |
 | Mix | 0–100% | 50% | Dry/wet |
-| Reverse | Off, On | Off | Plays each grain backwards |
+| Reverse | Button (latches) | Off | Plays each grain backwards |
 
 ### Grit Forge
 
@@ -451,9 +465,11 @@ Under the hood: the input goes through a pre-delay and two diffusers into a four
 | Pre | 0–150 ms | 20 ms | Pre-delay |
 | Detune | 0–100% | 0% | The shimmer drifts up to 30 cents either way, so each pass comes back slightly off and the halo choruses against the tail |
 | Duck | 0–100% | 0% | Dips the tail while you play and lets it bloom in the gaps |
-| Freeze | Off, On | Off | Holds the tail (no new input, no damping, no shimmer) while it's engaged |
 | Mix | 0–100% | 35% | Dry and wet |
 | Mod | 0–100% | 40% | Moves two of the lines slowly, so long tails don't ring |
+| Width | 0–100% | 100% | The reverb's stereo width; 0 is mono |
+| Freeze | Button (latches) | Off | Holds the tail (no new input, no damping, no shimmer) while it's engaged |
+| Wet | Button (hold) | Off | While you hold it, the mix goes all wet and the dry drops out: a wash to end a phrase on. Let go and it's back at Mix |
 
 The network runs at 12 kHz like the other reverbs here, so the plain tail stops at about 5 kHz. The shimmer runs at 24 kHz and also goes straight to the output, so the halo keeps its sparkle up to about 10 kHz. As a Live FX it rings out after you let go, with the decay capped at 3 s.
 
@@ -474,8 +490,9 @@ A bright, dense character reverb in the spirit of early digital plates, with wid
 | Mod | 0–100% | 30% | Slowly moves the allpasses where each branch starts, which keeps long tails from ringing |
 | Gate | 0–100% | 0% (off) | The gated plate: while the input is above −30 dB the tail rings; when it stops, the tail holds for 500 ms (low settings) down to 100 ms (100%), then shuts. The 80s drum sound |
 | Duck | 0–100% | 0% | Dips the tail while you play and lets it bloom in the gaps |
-| Freeze | Off, On | Off | Holds the tank (see the conventions above) |
 | Width | 0–100% | 100% | Stereo width: 0 is mono |
+| Freeze | Button (latches) | Off | Holds the tank (see the conventions above) |
+| Wet | Button (hold) | Off | While you hold it, the mix goes all wet and the dry drops out: a wash to end a phrase on. Let go and it's back at Mix |
 
 ### Morph Filter
 
@@ -487,6 +504,7 @@ A resonant filter that morphs smoothly from low-pass through band-pass to high-p
 | Type | 0–100% | 0% | **Y.** 0 = low-pass, 50% = band-pass, 100% = high-pass, with smooth morphing between. A makeup by Type and Reso keeps the in-between settings as loud as low-pass |
 | Reso | 0–100% | 40% | Resonance |
 | Drive | 0–100% | 0% | Saturates the input and the resonance, as in Dusk LP |
+| Poles | 2, 4 | 2 | 2 is 12 dB/octave. 4 adds a second stage in front (without resonance) for 24 dB/octave |
 | Env | −100% to +100% | 0% | Envelope amount, up to ±5 octaves. Negative closes the filter on each note |
 | Source | Notes, Input | Notes | What drives the envelope. Notes: the ADSR. Input: the input's own level, followed with Attack and Release, for an auto-wah or a filter that opens on every hit (works as a Live FX too) |
 | Keytrk | 0–100% | 0% | Cutoff follows the track's notes (inserts) |
@@ -495,6 +513,7 @@ A resonant filter that morphs smoothly from low-pass through band-pass to high-p
 | Sustain | 0–100% | 30% | Envelope sustain level |
 | Release | 5 ms–10 s | 300 ms | Envelope release |
 | LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Reso, Type, Env, Drive, Attack, Decay, Sustain, Release |
+| Trig | Button (hold) | Off | Plays the envelope like a held note: press for attack and decay, let go for release. With it, Source: Notes works on tracks with no notes, and by hand |
 
 ### Needle Drop
 
@@ -512,6 +531,7 @@ A record player in a box. The input goes through a short delay whose length wand
 | Skip | 0–100% | 0% (off) | Now and then the needle jumps back a groove and plays the last turn again, one to three times, with a click at each jump; up to every other turn at 100%. The repeated turn is kept as mono at 12 kHz (all an insert's memory allows for 1.8 s), so it sounds a little dull and narrow, as a skipping record does |
 | Width | 0–100% | 80% | Stereo width above 150 Hz |
 | Mix | 0–100% | 100% | Dry/wet. The surface noise is part of the wet side |
+| Jump | Button | Off | Press and the needle jumps back a groove right now, and plays the last turn once more |
 
 While any of the surface controls is up it never sleeps, since a record keeps hissing between songs. Turn Crackle, Hiss and Rumble to zero if you want it silent with nothing playing.
 
@@ -561,9 +581,10 @@ A stereo tempo-synced delay that evolves: drive on the way in, ping-pong width, 
 | Mod | 0–100% | 15% | Wow: slow wobble of the delay time |
 | Age | 0–100% | 0% | Wears the loop: each pass is cut to fewer bits (16 down to 5) and held for up to 6 ticks, so later repeats crumble more than early ones |
 | Duck | 0–100% | 0% | Dips the echoes while you play and brings them up in the gaps |
-| Freeze | Off, On | Off | Loops what's there with no loss and no new input (the wow stops while frozen) |
 | Mix | 0–100% | 35% | Dry/wet |
 | Skew | −100% to +100% | 0% | Shortens one side's delay, by up to half: positive shortens the left, negative the right |
+| Freeze | Button (latches) | Off | Loops what's there with no loss and no new input (the wow stops while frozen) |
+| Runaway | Button (hold) | Off | While you hold it, the feedback goes to 110%, so the echoes build and swell. Let go and they decay at Fdbk |
 
 ### Phase Blend
 
@@ -597,6 +618,7 @@ A four-band parametric EQ for detailed work. Bands 2 and 3 are bells. Band 1 can
 | 4 Type | Bell, High Shelf, Low-pass | Bell | Band 4's shape |
 | 4 Freq / 4 Gain / 4 Q | same | 9 kHz / 0 / 0.7 | Band 4 |
 | Output | −18 to +12 dB | 0 dB | Output trim |
+| Amount | 0–100% | 100% | How much of the preset: 0 is the knobs alone |
 
 **New in 1.2:** frequency, gain and Q glide to where you set them (about 30 ms), so a fast sweep is smooth instead of stepping.
 
@@ -634,6 +656,7 @@ A resonant filterbank: seven bandpass filters side by side, each with its own le
 | Sweep | 0–100% | 50% | **Y.** Moves the Contour along the bank, like a cutoff. In Manual it slides the shape you set up or down by up to three bands (50% leaves it). The bands don't move, the levels do, so it sweeps in audible steps, like hardware filterbanks |
 | Mix | 0–100% | 100% | Dry/wet |
 | LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Wave has one more choice here, **Env**: an envelope follower on the input. Loud moves the Dest up (down with negative Amt), by the whole range at 100%. It rises in a few milliseconds, and Rate sets how fast it falls (1 Hz is about a second). Dest can be: Sweep, Reso, Mix, or any of the seven bands |
+| In Key | Button (latches) | Off | Moves each band to the nearest note in the project's key (the labels stay as they are), so the bank rings in tune with the song |
 
 The bands run at 24 kHz, after a small half-band filter so nothing above 12 kHz folds down into the 6k band.
 
@@ -644,7 +667,7 @@ Six plucked strings that the sound going through plays. They're tuned in fifths 
 | Control | Range | Default | What it does |
 |---|---|---|---|
 | Style | 0–100% | 50% | **X.** How the sound reaches the strings. *Left, smooth:* fed all the time, so they hum along with everything, with a long (4 s), dark ring. *Middle, strum:* each hit sweeps across the strings 30 ms apart, alternating down and up, with a 1.5 s ring. *Right, pluck:* each hit snaps all six at once with a little click, short (0.35 s) and bright. In between, the strum tightens toward a pluck and the steady hum fades out toward the middle |
-| Pitch | C2–C4 | C3 | **Y.** The root, in semitones. A new root glides there over about 20 ms, like bending the strings |
+| Pitch | C2–C4 | C3 | **Y.** The root. It steps through the notes of the project's key (every semitone if the project is chromatic). A new root glides there over about 20 ms, like bending the strings |
 
 A hit is a jump in level well past the recent average, so drums and plucked parts strum it best. A slow makeup keeps the strings at about the input's level, but never so high that their peaks pass 0.55, so plucks don't hit the limiter. Let go of the pad and they ring out.
 
@@ -663,7 +686,7 @@ A barber-pole flanger: the sweep keeps rising (or falling) and never turns aroun
 | LPF | 500 Hz–20 kHz | 8 kHz | Low-pass in the feedback |
 | Spread | 0–100% | 0% | Puts the right side's comb further along the sweep than the left's, so the sweep moves across the stereo field. A gentle widening: the sides differ by 2–3 dB |
 | Sync | Off, 4 bar … 1/16 | Off | One sweep per note value, locked to the song; Speed's sign still picks up or down, and Speed 0 still holds |
-| Thru-0 | Off, On | Off | Through-zero flanging: the dry is delayed to the middle of the sweep and the taps pass through it, inverted, so the comb collapses into the deep null of two tape machines flanged by hand |
+| Thru-0 | Button (latches) | Off | Through-zero flanging: the dry is delayed to the middle of the sweep and the taps pass through it, inverted, so the comb collapses into the deep null of two tape machines flanged by hand |
 
 ### Squeeze
 
@@ -677,12 +700,12 @@ A stereo-linked compressor. The detector listens to a high-passed copy of the in
 | Attack | 0.1–100 ms | 10 ms | How fast it clamps down |
 | Release | 10 ms–2 s | 150 ms | How fast it lets go |
 | Knee | 0–12 dB | 6 dB | How gradually compression starts. 0 is a hard knee; 6 dB is the old fixed knee |
-| Auto | Off, On | On | Adds back what the compressor takes from a signal at −12 dB, about what a mix's loud parts lose, so the level holds as you push Thresh down or Ratio up (within about 1 dB across the pad) |
 | SC HPF | 20–500 Hz | 20 Hz | High-pass on the detector only. Raise it to stop the kick from pumping everything |
 | Glue | 0–100% | 0% | Program-dependent release, as bus compressors have: quick peaks recover at Release, held reduction recovers up to four times slower, so a mix holds together instead of pumping |
 | Mix | 0–100% | 100% | Blend in the uncompressed sound (parallel compression) |
 | Detect | Peak, RMS | Peak | Peak reacts to the loudest sample; RMS to the average over about 10 ms, smoother on sustained sounds |
 | Link | 0–100% | 100% | 100% compresses both sides together; lower lets each side follow more of its own level, down to two separate compressors at 0 |
+| Auto | Button (latches) | On | Adds back what the compressor takes from a signal at −12 dB, about what a mix's loud parts lose, so the level holds as you push Thresh down or Ratio up (within about 1 dB across the pad) |
 
 ### Step Echo
 
@@ -699,16 +722,17 @@ A delay whose clock steps through up to three intervals, so the repeats come bac
 | Tone | 800 Hz–12 kHz | 5 kHz | Low-pass in the loop |
 | Mix | 0–100% | 30% | Dry/wet |
 | LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Fdbk, Int A, Int B, Int C, Glide, Tone, Mix, Steps |
+| Runaway | Button (hold) | Off | While you hold it, the feedback goes all the way up, so the melody keeps stacking on itself. Let go and it decays at Fdbk |
 
 ### Step Gate
 
-A 16-step rhythmic gate (the classic trance gate). Pattern picks the 16 step levels from 16 built-in patterns, and Length, Attack and Release shape every pulse. While the song plays, the steps follow its position, so the pattern stays locked to the bar. Stopped, it runs on its own at the tempo.
+A 16-step rhythmic gate (the classic trance gate). Pattern picks the 16 step levels, from your own Step knobs or 15 built-in patterns, and Length, Attack and Release shape every pulse. While the song plays, the steps follow its position, so the pattern stays locked to the bar. Stopped, it runs on its own at the tempo.
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
 | Depth | 0–100% | 85% | **X.** 0 is no gating; 100% is full silence between pulses |
 | Length | 5–100% | 60% | **Y.** How much of each step the gate stays open |
-| Pattern | Classic, Trance, Pulse, Offbeat, Gallop, Dotted, Build, 16ths, 8ths, Stutter, Tresillo, Clave, Accent, Fade, Half, Broken | Classic | The 16 step levels. Classic is a syncopated pattern with softer ghost steps. Pulse is quarter notes, Half is half notes, Offbeat is the 8ths between beats. Tresillo (3-3-2) and Clave (son 3-2) are the Latin figures. Accent plays every 16th with the beats loud. Fade falls away over the bar, and Build rises into the next one |
+| Pattern | Steps, Trance, Pulse, Offbeat, Gallop, Dotted, Build, 16ths, 8ths, Stutter, Tresillo, Clave, Accent, Fade, Half, Broken | Steps | The 16 step levels. Steps plays the Step knobs, which start on a syncopated pattern with softer ghost steps. Pulse is quarter notes, Half is half notes, Offbeat is the 8ths between beats. Tresillo (3-3-2) and Clave (son 3-2) are the Latin figures. Accent plays every 16th with the beats loud. Fade falls away over the bar, and Build rises into the next one |
 | Rate | 1/32, 1/16, 1/8, 1/4 | 1/16 | Step length |
 | Shape | Square, Down, Up, Tri | Square | Each pulse's outline inside Length. Down decays like a sidechain pump; Up swells |
 | Swing | 50–75% | 50% | Lengthens the even steps and shortens the odd ones, still locked to the bar |
@@ -718,6 +742,9 @@ A 16-step rhythmic gate (the classic trance gate). Pattern picks the 16 step lev
 | Release | 1–500 ms | 25 ms | Fade-out of each pulse |
 | Stereo | 0–8 steps | 0 | Runs the right side's pattern up to 8 steps behind the left's, so the gate bounces across the field |
 | Mode | Volume, Filter | Volume | Filter gates a low-pass (150 Hz closed, wide open) instead of the volume: the gaps go dark rather than silent |
+| Step 1–16 | 0–100% each | 100, 0, 60, 100, 0, 100, 60, 0, 100, 0, 60, 100, 0, 100, 0, 80% | Each step's level, for Pattern: Steps. 0 is a closed step |
+| Fill | Button (hold) | Off | While you hold it, the steps run at 1/32: a roll |
+| Open | Button (hold) | Off | While you hold it, the gate opens and the sound comes through whole |
 
 ### Swell Press
 
@@ -741,11 +768,11 @@ Dynamics sets the slope above Sens. 0 does nothing, 50% is a limiter (infinite r
 
 ### Tone Ring
 
-A string resonator you play by sliding. X picks a note from a scale, and every time you slide onto a new one it **pings**: the string is struck at that pitch and rings, while the sound going through keeps it singing. The notes you slide past keep ringing too, so a slide leaves a trail behind it, like running a finger up a harp. **Pad only,** in four plugins, one per scale, all in C: **Tone Ring Minor**, **Major**, **Penta** (minor pentatonic) and **Dorian**.
+A string resonator you play by sliding. X picks a note from a scale, and every time you slide onto a new one it **pings**: the string is struck at that pitch and rings, while the sound going through keeps it singing. The notes you slide past keep ringing too, so a slide leaves a trail behind it, like running a finger up a harp. **Pad only,** in five plugins. **Tone Ring Minor**, **Major**, **Penta** (minor pentatonic) and **Dorian** each play their own scale, starting on the project's root (a project in C sounds as it did before 1.3). **Tone Ring Key** plays the project's own scale, whichever of the bento's scales that is.
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| Note | C2–C5, in the scale | middle | **X.** The note, left to right over three octaves. A note holds until you're a fifth of the way into the next, so resting on a boundary doesn't flutter. Touching the pad pings the note under your finger |
+| Note | three octaves of the scale | middle | **X.** The note, left to right over three octaves, starting on the project's root above C2. A note holds until you're a fifth of the way into the next, so resting on a boundary doesn't flutter. Touching the pad pings the note under your finger |
 | Ring | 0–100% | 40% | **Y.** How long it rings and how much of the mix it takes. Bottom: 0.12 s, a dry pluck at 30% wet. Top: 8 s, a held tone at 90% wet with the dry down to 55%. The string gets a little brighter as it goes up |
 
 It has four strings. A new note takes the one that's been ringing longest, fades it over a few milliseconds and retunes it, so you hear up to four notes at once. They're panned alternately left and right. A slow makeup keeps the ring at about the input's level whatever it catches (a long ring on a note that isn't in the music catches little), but never so high that its peaks pass 0.6. Over silence it still pings, so you can play it as an instrument.
@@ -806,6 +833,7 @@ The sound runs through a short delay line whose length moves, which bends the pi
 | Tone | −100–100% | 0% | Moves the band down or up by up to an octave |
 | Mix | 0–100% | 100% | Dry and wet (Hiss is in the wet) |
 | Width | 0–100% | 30% | Lets the right channel wobble on its own |
+| Brake | Button (hold) | Off | While you hold it, the tape stops (a Normal stop, 0.5 s). Let go and it spins back up, so you can play a stop in time |
 
 The tape runs at 24 kHz (stored and processed), so even Reel stops at about 11 kHz. With Hiss up it never sleeps.
 
@@ -819,45 +847,45 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 
 | Effect | Buffer | Code loaded |
 |---|---|---|
-| Kit Glitch | 64 KB | 7.4 KB |
-| Abyss Verb | 37 KB | 6.8 KB |
+| Kit Glitch | 64 KB | 7.8 KB |
+| Abyss Verb | 37 KB | 6.9 KB |
 | Band Stack | none | 4.8 KB |
 | Bloom Field | 64 KB | 8.0 KB |
-| Clock Shift | 64 KB | 4.3 KB |
-| Cloud Verb, Cloud Lite | 150 KB, 60 KB | 12.0 KB (one file) |
-| Comb Tine | 16 KB | 3.9 KB |
+| Clock Shift | 64 KB | 4.4 KB |
+| Cloud Verb, Cloud Lite | 150 KB, 60 KB | 12.1 KB (one file) |
+| Comb Tine | 16 KB | 4.5 KB |
 | Crease Filter | none | 8.0 KB |
-| Crumble | 64 KB | 5.9 KB |
-| Data Rot | 11 KB | 4.8 KB |
+| Crumble | 64 KB | 6.3 KB |
+| Data Rot | 11 KB | 4.9 KB |
 | Dusk LP | none | 4.4 KB |
-| Echo Memory | 64 KB | 5.8 KB |
+| Echo Memory | 64 KB | 5.9 KB |
 | Freq Drift | none | 4.7 KB |
 | Grain Shift | 64 KB | 4.1 KB |
 | Grit Forge | none | 4.8 KB |
-| Halo Rise | 29 KB | 7.3 KB |
-| Iron Verb | 31 KB | 6.4 KB |
-| Morph Filter | none | 5.0 KB |
-| Needle Drop | 51 KB | 5.0 KB |
+| Halo Rise | 29 KB | 7.6 KB |
+| Iron Verb | 31 KB | 6.5 KB |
+| Morph Filter | none | 5.6 KB |
+| Needle Drop | 51 KB | 5.2 KB |
 | Over Top | none | 3.0 KB |
-| Petal Echo | 64 KB | 5.6 KB |
+| Petal Echo | 64 KB | 5.7 KB |
 | Phase Blend | none | 3.6 KB |
-| Precision EQ | none | 4.3 KB |
+| Precision EQ | none | 4.4 KB |
 | Punch Shaper | none | 3.4 KB |
-| Ring Bank | none | 5.5 KB |
-| Six String | 19 KB | 5.3 KB |
-| Spiral Flange | 16 KB | 3.9 KB |
+| Ring Bank | none | 6.1 KB |
+| Six String | 19 KB | 5.4 KB |
+| Spiral Flange | 16 KB | 3.8 KB |
 | Squeeze | none | 3.5 KB |
-| Step Echo | 64 KB | 4.2 KB |
-| Step Gate | none | 3.7 KB |
+| Step Echo | 64 KB | 4.3 KB |
+| Step Gate | none | 4.5 KB |
 | Swell Press | none | 4.3 KB |
-| Tone Ring (all four) | 13 KB | 5.2 KB (one file) |
+| Tone Ring (all five) | 13 KB | 5.4 KB (one file) |
 | Twin Drive | none | 5.1 KB |
 | Vista Chorus | 4 KB | 4.3 KB |
-| Worn Copy | 64 KB | 7.1 KB |
+| Worn Copy | 64 KB | 7.2 KB |
 
 What the device allows:
 
-- **Code space:** all the plugins loaded in one project share 65,280 bytes. Mine use 2.2–8.0 KB each, about 5 KB on average (Cloud Verb and Cloud Lite share one 11.7 KB file), so about 12 of them fit at once. If you hit the limit, Squeeze, Punch Shaper, Phase Blend, Vista Chorus and Over Top are the smallest, at about 3 KB. A plugin only loads when something in the project uses it.
+- **Code space:** all the plugins loaded in one project share 65,280 bytes. Mine use 3.0–8.0 KB each, about 5.4 KB on average (Cloud Verb and Cloud Lite share one 12.1 KB file), so about 12 of them fit at once. If you hit the limit, Over Top, Punch Shaper, Squeeze, Phase Blend and Spiral Flange are the smallest, at 3 to 4 KB. A plugin only loads when something in the project uses it.
 - **Buffered Live FX:** the bento has room for two buffered Live FX at a time (pads A and B), and each insert gets its own buffer.
 - **CPU:** each running copy may use up to 5% of the audio CPU (500 cycles a sample). If a plugin goes over that for four blocks in a row, the bento turns it off. See [Performance](#performance) for where each one sits.
 - **Per project:** up to 32 different plugins loaded, and up to 8 tracks with an insert.
@@ -882,32 +910,32 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Band Stack | 60% | 39% | 29.8% |
 | Phase Blend | 56% | 20% | 23.0% |
 | Crease Filter | 55% | 38% | 27.1% |
-| Crumble | 49% | 26% | 27.4% |
-| Comb Tine | 45% | 15% | 20.7% |
+| Crumble | 49% | 26% | 28.2% |
+| Comb Tine | 45% | 15% | 22.6% |
 | Grit Forge | 39% | 23% | 28.2% |
-| Kit Glitch | 36% | 26% | 26.8% |
+| Kit Glitch | 36% | 26% | 27.5% |
 | Precision EQ | 32% | 19% | 21.1% |
 | Punch Shaper | 31% | 18% | 23.8% |
 | Squeeze | 30% | 14% | 21.6% |
 | Dusk LP | 19% | 13% | 26.0% |
-| Morph Filter | 17% | 10% | 22.2% |
-| Step Gate | 8% | 6% | 14.5% |
+| Morph Filter | 17% | 10% | 29.7% |
+| Step Gate | 8% | 6% | 14.7% |
 | Needle Drop | new | new | 29.8% |
 | Bloom Field | new | new | 29.9% |
 | Halo Rise | new | new | 29.9% |
-| Worn Copy | new | new | 28.1% |
-| Swell Press | new | new | 24.2% |
-| Echo Memory | new | new | 29.4% |
+| Worn Copy | new | new | 28.2% |
+| Swell Press | new | new | 23.6% |
+| Echo Memory | new | new | 29.8% |
 | Data Rot | new | new | 28.5% |
 | Twin Drive | new | new | 29.6% |
 | Step Echo | new | new | 22.7% |
 | Clock Shift | new | new | 20.7% |
-| Over Top | new | new | 24.7% |
+| Over Top | new | new | 24.6% |
 | Ring Bank | new | new | 27.4% |
 | Cloud Verb | new | new | 29.9% |
 | Cloud Lite | new | new | 29.6% |
-| Tone Ring | new | new | 27.8% |
-| Six String | new | new | 28.8% |
+| Tone Ring | new | new | 29.4% |
+| Six String | new | new | 29.4% |
 
 **Crumble was the one over the line, so I rewrote it.** The old loop ran the grid, stutter, recording, ring mod and drop-outs every frame whether they were doing anything or not, about 90 instructions a frame before it even reached the crusher. Now I split each block into stretches at every grid point and wherever a stutter or drop-out starts or ends. Inside a stretch nothing changes, so each stage gets its own small loop, and only runs if it's active. mu-law is all integers now: `1 + 255|x|` as a float is already the G.711 log curve in its bit pattern, so I round that pattern to the step with a reciprocal multiply and turn it straight back, with no float conversions in between. The dither takes one random number a frame for both channels. Even so, mu-law costs about twice what Linear does, so it holds each value for at least two frames (SRR 2). Worst case is now 27.4% with mu-law and 24.8% with Linear at SRR 1, everything on, LFO included (it was 34.1% and 32.7%). The defaults, and any setting without Dither, Freeze or Drop, sound the same as before. Those three still behave the same way, but their random numbers come out in a different order.
 
@@ -975,9 +1003,10 @@ cc -O2 -I <sdk>/include demo.c -lm -o demo
 
 ```sh
 python tools/fx.py test                 # SDK test + build for every plugin, no warnings allowed
-python tools/fx.py bench greathall      # instructions per block on an emulated Cortex-M7 (needs qemu-system-arm)
+python tools/fx.py bench kitglitch      # instructions per block on an emulated Cortex-M7 (needs qemu-system-arm)
 python tools/fx.py bench --lfo          # the same, with the mod LFO on each destination in turn
 python tools/fx.py compare main         # how each effect's sound changed since a git ref (SNR and level)
+python tools/fx.py fuzz                 # random audio, controls, buttons, tempo, key and notes, under sanitizers
 ```
 
 [`tools/render.c`](tools/render.c) runs a plugin over raw audio on the desktop, with controls set by key, changed partway through (`freeze@2=1`), and notes at given times, so features like Freeze and Hits can be checked offline.
@@ -997,6 +1026,15 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
 - **Dynamics:** Squeeze's gain reduction matches its ratio and knee; Punch Shaper raises or lowers the crest factor in the direction its knobs say.
 - **Levels:** each effect, run on a drum-and-pad loop, stays within a sensible range of the dry level.
 - **Speed:** instruction counts on an emulated Cortex-M7 (see [Performance](#performance)), and every changed plugin compared against the previous version's output on the same audio, so I knew which changes altered the sound and by how much.
+- **Fuzzing (new with the SDK 1.3 build):** every plugin runs 100,000 blocks of random audio (about 4.5 minutes) with everything changing under it at random: every control and button, the tempo (0 to 300 BPM), the key, the song starting, stopping and jumping, notes, the block size, and stretches of silence so the sleep paths run. It's built with the address and undefined-behavior sanitizers, so a read or write outside a plugin's memory, a hang, or a NaN stops the run. All 40 plugins pass three seeds. It found two real bugs, both fixed: Needle Drop's wow delay went below zero past about 40% Wow, which clicked loudly, and Bloom Field could ask for a grain longer than its memory with Octave up, Detune and Error together.
+- **Buttons and key, measured:**
+  - Every hold button matches its knob at the value it stands in for, bit for bit (Wet and Mix 100%, Runaway and Fdbk at the top, Smash and Glitch 100%, Fill and Rate 1/32, Hold and Freeze 100%, Brake and a Normal Stop), and the sound returns when it's let go.
+  - Kit Glitch's Repeat loops one step exactly (each pass correlates 1.00 with the last) for as long as it's held.
+  - Echo Memory's Freeze keeps playing at −21 dBFS three seconds after the input stops; unfrozen it has faded to −73.
+  - Needle Drop's Jump replays the turn from 1.8 s earlier (33 rpm), then goes back to the live sound.
+  - Tone Ring in a D# project plays 3.04 semitones up. Tone Ring Key in a minor project matches Tone Ring Minor bit for bit, and in a major one Tone Ring Major.
+  - In Key puts Ring Bank's bands and Comb Tine on notes of the scale, within a quarter of a semitone (Comb Tine's delay is a whole number of ticks). Six String's roots land in key at every Y.
+  - With no button pressed and a project in C, every plugin's output is identical to the build before, sample for sample.
 - **New in 1.2, measured:**
   - Decay times now track the setting (Abyss Verb within 10%).
   - Freeze holds within a few dB over 5 s in all four effects, ignores new input, and lets go cleanly on release.
@@ -1033,8 +1071,9 @@ src/
   <name>/<name>.c     One plugin per folder
   kitglitch/demo.c    Kit Glitch's desktop demo renderer
 tools/
-  fx.py               test, bench and compare (see Building from source)
+  fx.py               test, bench, compare and fuzz (see Building from source)
   render.c            Run a plugin over raw audio on the desktop
+  fuzz.c              Random audio and control changes under sanitizers (fx.py fuzz)
   bench.c, startup.c, link.ld   The emulated Cortex-M7 bench
   busy.txt            The busy settings the bench and compare use
 audio/
@@ -1046,6 +1085,18 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **Buttons, the project's key, and the cut controls back.** SDK 1.3 added buttons and the project's key, and it shows 32 controls after all, so the 16-control cap never came.
+  - **Buttons** (inserts only, under the knobs). Latching: Freeze on the four reverbs and Petal Echo, Hold on Bloom Field, Loop on Clock Shift, Reverse on Grain Shift, Inverse on Data Rot, Thru-0 on Spiral Flange and Auto on Squeeze are now buttons (saved settings carry over), and Echo Memory gets a **Freeze**. Hold buttons, all new:
+    - **Wet** on the four reverbs: all wet while held, a wash.
+    - **Runaway** on Petal Echo, Step Echo and Clock Shift: feedback to the top while held.
+    - **Kit Glitch:** **Repeat** (a beat repeat of the last step) and **Smash** (full Glitch).
+    - **Step Gate:** **Fill** (1/32 rolls) and **Open** (the gate opens).
+    - **Morph Filter:** **Trig** plays the envelope by hand, so it works on tracks with no notes.
+    - **Needle Drop:** **Jump** skips a groove now. **Data Rot:** **Dropout**. **Crumble:** **Hold** (every slice stutters). **Worn Copy:** **Brake** (the tape stops while held).
+  - **Key.** The four Tone Rings start on the project's root, and a fifth, **Tone Ring Key**, plays the project's scale. Six String's roots step through the key. **In Key** on Ring Bank and Comb Tine tunes them to it, and Grain Shift's Scale gets a Key choice. A chromatic project, or one in C for Tone Ring, sounds as before.
+  - **Back:** Step Gate's 16 **Step** knobs (Pattern's first choice is Steps again, and they start on the old Classic pattern), Comb Tine's **Bits**, Halo Rise's **Width**, Morph Filter's **Poles** and Precision EQ's preset **Amount**, each with its old name inside, so settings saved before the cut come back.
+  - **Fixes**, found by a new fuzz test (`fx.py fuzz`, see [How I tested them](#how-i-tested-them)): Needle Drop clicked loudly with Wow past about 40% (its wow delay went below zero), and Bloom Field could read outside its pad with Octave up, Detune and Error together.
+  - Every default sounds as before, sample for sample, and every effect stays at or under 30% CPU. To stay there, Morph Filter's 4-pole stage, Crumble's stutter and Needle Drop's skip memory got lighter. The skip memory now averages two frames of every four instead of all four, so a skip is a touch brighter.
 - **Built with SDK 1.3, so it needs bento firmware 1.7.7 or later.** Older firmware refuses every plugin here with "built for another SDK version". The code is the same, byte for byte: only the SDK version stamped in each plugin changed, so the sound and CPU are exactly as before. Because every `plugin.elf` is a new file, a plugin the bento refused after a crash (`crashed; replace the file`) loads again once you copy it over.
 - **New controls where the LFO came off.** Two shared building blocks, written once: **Duck** on Abyss Verb, Iron Verb, Cloud Lite and Halo Rise, and **Env** (the input's level moving the main control: an auto-wah) on Dusk LP, Comb Tine, Freq Drift and Phase Blend. And one-offs:
   - **Iron Verb:** Gate, the 80s gated plate.
