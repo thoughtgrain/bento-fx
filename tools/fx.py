@@ -17,6 +17,11 @@ at the defaults and at the busy settings in tools/busy.txt. That's a floor on
 the real cost: cache misses on a busy bento add cycles. Anything over the cap
 (35% of the 64,000-cycle budget, --cap to change) is flagged.
 
+A MIDI FX (a plugin that ends with MP_NOTE_ENTRY) is tested and fuzzed with
+tools/note.c instead: random playing, with every note out checked (valid, no
+note-off without its note-on, none turned on twice, none left on at the end).
+bench and compare skip them: they do next to no work per block.
+
 fuzz builds each plugin on the desktop with the address and undefined-behavior
 sanitizers and runs tools/fuzz.c: 100,000 blocks (about 4.5 minutes of audio)
 with every control, button, the tempo, the key, the transport and the notes
@@ -56,6 +61,39 @@ def need_sdk():
         sys.exit("Set BENTO_SDK to the plugin SDK folder (the one with tools/mpsdk.py).")
 
 
+def is_note(n):
+    """Whether a plugin is a MIDI FX (it ends with MP_NOTE_ENTRY)."""
+    n = n.split("/")[0]
+    return "MP_NOTE_ENTRY" in open(os.path.join(ROOT, "src", n, n + ".c")).read()
+
+
+def audio_only(names, what):
+    """The audio FX among the names (bench and compare don't apply to a MIDI FX)."""
+    skipped = [n for n in names if is_note(n)]
+    if skipped:
+        print(f"({what} is for audio FX: skipping {', '.join(skipped)})")
+    return [n for n in names if not is_note(n)]
+
+
+def note_fuzz(n, seed, blocks):
+    """Build tools/note.c with the sanitizers for a MIDI FX and run its fuzz. Returns (ok, output)."""
+    tmp = tempfile.mkdtemp()
+    exe = os.path.join(tmp, n)
+    subprocess.run(["cc", "-O1", "-g", "-w", "-fsanitize=address,undefined,float-cast-overflow", "-fno-sanitize-recover=all",
+                    "-I", os.path.join(SDK, "include"), f'-DPLUGIN="{ROOT}/src/{n}/{n}.c"', f"-DDESC=mp_{n}_desc",
+                    os.path.join(TOOLS, "note.c"), "-lm", "-o", exe], check=True)
+    r = subprocess.run([exe, "fuzz", str(seed), str(blocks)], capture_output=True, text=True, env=dict(os.environ, ASAN_OPTIONS="detect_leaks=0"))
+    shutil.rmtree(tmp)
+    return r.returncode == 0 and r.stdout.strip().splitlines()[-1].startswith("ok"), r.stdout + r.stderr
+
+
+# The SDK's MIDI FX test gives a plugin half a second after the keys come up
+# to have every note off. A roll or an echo is meant to play on longer than
+# that, so for a MIDI FX that one check may fail if tools/note.c's (which
+# waits 40 seconds) passes.
+RINGS_ON = "every note the plugin turns on is turned off once the input notes are released"
+
+
 def cmd_test(names):
     need_sdk()
     bad = 0
@@ -65,8 +103,14 @@ def cmd_test(names):
         b = subprocess.run([sys.executable, "-I", os.path.join(SDK, "tools", "mpsdk.py"), "build", src, "--out", tempfile.mkdtemp()], capture_output=True, text=True)
         out = t.stdout + t.stderr + b.stdout + b.stderr
         ok = "OK: 0 failure" in out and "Built" in out and not re.search(r"warning|error", out, re.I)
+        note = ""
+        if not ok and is_note(n):
+            fails = [l for l in t.stdout.splitlines() if l.strip().startswith("FAIL ")]
+            if fails and all(RINGS_ON in l for l in fails) and "Built" in out and not re.search(r"warning|error", b.stdout + b.stderr, re.I):
+                ok, _ = note_fuzz(n, 1, 100000)
+                note = "  (plays on after the keys come up, by design: the SDK's half-second check doesn't apply)"
         size = re.search(r"about (\d+) bytes loaded", out)
-        print(f"{'ok  ' if ok else 'FAIL'} {n:14s} {int(size.group(1)) / 1024:4.1f} KB loaded" if size else f"FAIL {n}")
+        print((f"{'ok  ' if ok else 'FAIL'} {n:14s} {int(size.group(1)) / 1024:4.1f} KB loaded" if size else f"FAIL {n}") + (note if ok else ""))
         if not ok:
             bad += 1
             print("\n".join(l for l in out.splitlines() if re.search(r"FAIL|warning|error|refus", l, re.I))[:2000])
@@ -107,7 +151,13 @@ def cmd_fuzz(names, blocks, seed):
     need_sdk()
     bad = 0
     tmp = tempfile.mkdtemp()
-    for name in [x for n in names for x in (descs_of(n) if "/" not in n else [n])]:
+    for n in [n for n in names if is_note(n)]:
+        ok, out = note_fuzz(n, seed, blocks)
+        print(f"{'ok  ' if ok else 'FAIL'} {n}  (MIDI FX)")
+        if not ok:
+            bad += 1
+            print("\n".join(out.strip().splitlines()[:6]))
+    for name in [x for n in names if not is_note(n) for x in (descs_of(n) if "/" not in n else [n])]:
         d, desc = name.split("/") if "/" in name else (name, name)
         exe = os.path.join(tmp, desc)
         subprocess.run(["cc", "-O1", "-g", "-w", "-fsanitize=address,undefined,float-cast-overflow", "-fno-sanitize-recover=all",
@@ -241,7 +291,7 @@ if __name__ == "__main__":
         lfo = "--lfo" in a
         if lfo:
             a.remove("--lfo")
-        sys.exit(cmd_bench(names_from(a[1:]), cap, lfo))
+        sys.exit(cmd_bench(audio_only(names_from(a[1:]), "bench"), cap, lfo))
     if len(a) < 2:
         sys.exit("compare needs a git ref, such as main")
-    cmd_compare(a[1], names_from(a[2:]))
+    cmd_compare(a[1], audio_only(names_from(a[2:]), "compare"))

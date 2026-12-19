@@ -1,6 +1,6 @@
 # bento-fx
 
-Forty-one audio effect plugins for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
+Forty-one audio effect plugins and eight MIDI FX for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
 
 The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Almost every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**; Over Top, Cloud Verb, Tone Ring and Six String are pad-only, and Cloud Lite is insert-only. Every one that can be an insert fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only "over the top" three-band squash (**Over Top**), a resonant filterbank (**Ring Bank**), a lush modulated reverb in two sizes (**Cloud Verb** and **Cloud Lite**), two pad-only string effects (**Tone Ring**, a resonator you slide through a scale, and **Six String**, plucked strings the sound plays), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
 
@@ -14,6 +14,7 @@ The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intens
 - [Live FX vs track insert](#live-fx-vs-track-insert)
 - [The effects at a glance](#the-effects-at-a-glance)
 - [Effect reference](#effect-reference): every control, with its range and default
+- [MIDI FX](#midi-fx): eight plugins that change or make the notes a track plays
 - [Usage guide](GUIDE.md): how I use every control, where the sweet spots are, and why
 - [Memory, CPU and limits](#memory-cpu-and-limits)
 - [Performance](#performance)
@@ -33,6 +34,8 @@ You need bento firmware 1.7.7 or later (plugin support for SDK 1.3). Older firmw
 2. Copy the folders inside its `Plugins` folder into the `Plugins` folder at the root of your microSD card. If the card has no `Plugins` folder yet, copy the whole `Plugins` folder there.
    **Merge, don't replace:** your card's `Plugins` folder may already hold other plugins (1010music's own, for example). Copy these folders in next to them.
 3. Put the card back in the bento. The plugins show up in the FX browser, listed by category with **Thoughtgrain** as the creator.
+
+The eight MIDI FX (Ratchet, Note Echo, Feel, Mutate, Euclid, Recall, CC Motion and Note Bend) are in the same `Plugins` folder and show up in a track's MIDI FX list instead.
 
 You don't have to copy them all. Each effect is its own folder (Cloud Verb and Cloud Lite share one, and so do the five Tone Rings), so take only the ones you want.
 
@@ -863,6 +866,168 @@ The tape runs at 24 kHz (stored and processed), so even Reel stops at about 11 k
 
 ---
 
+## MIDI FX
+
+A MIDI FX sits between a track's notes and its instrument. It gets everything the track plays (what you play on the pads or keys, and what the sequencer plays) and decides what the instrument hears instead. Each track has one MIDI FX slot. What a MIDI FX plays isn't recorded: the bento records what went *in*, so you can change or remove the effect later.
+
+| MIDI FX | Category | What it does |
+|---|---|---|
+| [Ratchet](#ratchet) | Arpeggiator | Turns each note into a roll: even, a burst, a Euclidean figure, or a flam |
+| [Note Echo](#note-echo) | Delay & Loop | A delay for notes, with pitch steps in key and a bounce that speeds up |
+| [Feel](#feel) | Other | Snaps your playing to the grid as you play, or loosens a stiff part; swing, velocity and length |
+| [Mutate](#mutate) | Generator | Loops the last notes you played and slowly changes them |
+| [Euclid](#euclid) | Generator | Euclidean rhythms from the keys you hold, or by itself on a drum track |
+| [Recall](#recall) | Generator | Always listening: Capture loops the last bars you played |
+| [CC Motion](#cc-motion) | Modulation | A synced LFO sent as a MIDI controller, pitch bend or aftertouch |
+| [Note Bend](#note-bend) | Modulation | Every note slides into its pitch, from a fixed distance or from the last note |
+
+A few things hold for all of them:
+
+- **Time follows the song's tempo,** and keeps going while the transport is stopped, so they work when you're just playing.
+- **Pitch stays in the project's key.** Wherever one of them makes or moves a note (Ratchet's and Note Echo's Pitch, Mutate), the note lands on the project's scale. A chromatic project leaves them alone.
+- **The generators play while the song plays.** Mutate, Euclid and Recall are silent while the transport is stopped, unless you turn on **Free**. (Euclid also plays whenever a key is held.)
+- **No note is left hanging.** Every note one of these starts has its end worked out when it starts. If the same note is asked for twice at once, the first is ended before the second begins.
+- **Rolls and echoes play out** after you let go, as you'd expect, in Ratchet and Note Echo.
+- **Rate and Time values** are the same list everywhere: 1/64, 1/32, 1/16t, 1/16, 1/8t, 1/16d, 1/8, 1/4t, 1/8d, 1/4, 1/2t, 1/4d, 1/2.
+
+They're small: 2 to 4.5 KB of code each, and a MIDI FX has no audio buffer.
+
+### Ratchet
+
+Turns each note into a roll. Every note that comes in becomes Count hits, laid out by Pattern. Made for drums, and good on bass and plucks.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Count | 1–8 | 3 | How many hits |
+| Rate | note values | 1/32 | The gap between hits |
+| Pattern | Even, Burst, Euclid, Flam | Even | *Even:* one hit every Rate. *Burst:* all of them squeezed into one Rate. *Euclid:* Count hits spread as evenly as they'll go over eight Rates (3 gives the tresillo). *Flam:* 25 ms apart and climbing to the played velocity: 2 is a flam, 3 a drag, 4 a ruff |
+| Ramp | −100–100% | −40% | Fades the hits out (left) or in (right) |
+| Gate | 10–100% | 50% | Each hit's length, as a share of the gap |
+| Pitch | −12–12 st | 0 | Moves each hit up or down from the last, in the project's key |
+| Chance | 0–100% | 100% | How many notes roll at all. The rest play as they were |
+| Repeat | Button (latches) | Off | The pattern keeps going for as long as the key is held: a note repeat |
+| Roll | Button (hold) | Off | While it's down, every note rolls and repeats, whatever Chance says |
+
+### Note Echo
+
+A delay for notes. The instrument plays each echo as a fresh note with its own attack, so it sounds different from an audio delay: cleaner, and each echo can be a different pitch.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Time | note values | 1/8 | The gap to the first echo |
+| Repeats | 1–8 | 3 | How many echoes |
+| Decay | 0–90% | 30% | How much velocity each echo loses |
+| Pitch | −12–12 st | 0 | Moves each echo up or down from the last, in the project's key, so one key becomes a run |
+| Bounce | 0–100% | 0% | Shortens each gap (to 55% of the last at the top), so the echoes speed up like a ball coming to rest |
+| Chance | 0–100% | 100% | Drops echoes at random |
+| Dry | Button (latches) | On | Off plays only the echoes |
+| Freeze | Button (latches) | Off | Keeps each note's last echo coming round, at the same level, for as long as it's on |
+
+Each echo is as long as you held the note.
+
+### Feel
+
+The timing and touch of what you play. With the default it tightens your playing onto the grid as you play it, before the instrument (and your ears) get it. It can only make a note later, never earlier.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Grid | Off, 1/8, 1/8t, 1/16, 1/16t, 1/32 | 1/16 | Each note waits for the next grid line |
+| Forgive | 0–50% | 25% | A note that's this far past a line or less (as a share of a step) plays at once instead of waiting for the next. 0 makes every late note wait; 50% lets through anything in the first half of a step |
+| Swing | 50–75% | 50% | Pushes every other grid line later. It moves sequenced notes too, since they sit on those lines |
+| Loosen | 0–100% | 0% | Each note is late by a random amount, up to 30 ms: the opposite of Grid, for a stiff sequence |
+| Vel Rand | 0–100% | 0% | Scatters the velocities |
+| Vel Crv | −100–100% | 0% | Left squeezes velocities toward a medium touch (all the way left, every note is the same). Right spreads them apart |
+| Length | 0–2 steps | 0 (as played) | Above 0, every note gets the same length, in grid steps (16ths with Grid off) |
+| Chance | 0–100% | 100% | Lets only that share of the notes through |
+
+A note keeps its length: its end is as late as its start was.
+
+### Mutate
+
+Remembers the last notes you played, loops them, and slowly changes them. Play a few notes, start the song, and the loop plays them back a step at a time; Change decides how long it stays the same.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Change | 0–100% | 20% | How often a step mutates as it plays. 0 never; a little drifts over minutes; at the top every pass is different |
+| Length | 2–16 | 8 | How many notes the loop holds. Each new note you play pushes the oldest out |
+| Rate | note values | 1/16 | The step length |
+| Mode | Notes, Order, Both | Notes | *Notes:* a step gets a new note from the project's key, within Range of the one you played there. *Order:* a step trades places with another, so the notes stay yours. *Both:* one or the other |
+| Range | 1–24 st | 7 | How far a mutated note may be from the one you played |
+| Gate | 10–100% | 60% | Each note's length, as a share of a step |
+| Lock | Button (latches) | Off | Nothing changes: no mutations, and new notes don't go into the loop |
+| Free | Button (latches) | Off | The loop plays while the transport is stopped too |
+| Clear | Button | Off | Empties the loop |
+
+What you play always goes through, so you can play over the loop.
+
+### Euclid
+
+A rhythm generator: Hits pulses spread as evenly as they'll go over Steps steps. 3 over 8 is the tresillo, 5 over 8 the cinquillo, 5 over 16 a bossa. It plays the keys you hold, like an arpeggiator, or with no key held it plays Note while the song runs, so on a drum track it's a pattern with no programming. The notes you hold aren't played themselves: they're what it plays with.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Hits | 0–16 | 5 | Pulses in the cycle |
+| Steps | 1–16 | 16 | Steps in the cycle |
+| Rotate | 0–15 | 0 | Turns the pattern round |
+| Rate | note values | 1/16 | The step length |
+| Repeats | 0–4 | 0 | Extra hits after each pulse, evenly inside the step and each a little quieter. With Up or Down each one moves on a note, so pulses become runs |
+| Voicing | Chord, Up, Down, Random | Chord | How held keys are used. *Chord:* all of them on every pulse. *Up, Down:* one a pulse, stepping through them. *Random:* any one |
+| Range | 0–3 octaves | 0 | Up and Down carry on through this many extra octaves |
+| Note | 0–127 | 60 | What it plays with no key held |
+| Velocity | 1–127 | 100 | ... and how hard (held keys keep their own) |
+| Accent | 0–100% | 30% | How much quieter the other pulses are than the first of each cycle |
+| Gate | 10–100% | 50% | Each note's length, as a share of the gap |
+| Chance | 0–100% | 100% | Drops pulses at random |
+| Free | Button (latches) | Off | Plays Note while the transport is stopped too |
+
+### Recall
+
+It's always listening. Play something you like, press Capture, and the last few bars come back as a loop, locked to the song.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Bars | 1, 2, 4, 8 bars | 2 bars | How far back Capture reaches |
+| Capture | Button | Off | Loops the last Bars bars, counted back from the nearest beat |
+| Overdub | Button (latches) | Off | What you play over the loop is added to it. Off, the loop is safe: playing over it isn't remembered |
+| Free | Button (latches) | Off | The loop plays while the transport is stopped too |
+| Clear | Button | Off | Drops the loop and forgets everything; then it listens again |
+
+It remembers the last 72 notes, with their timing, length and velocity, to within a millisecond or so. A note you played a hair before the loop's first beat (up to a 32nd early) counts as part of it. What you play always goes through.
+
+**What it can't do:** a plugin can't write into the bento's sequencer or to the card, so the loop lives in the plugin. It's gone when the project closes, and it isn't saved.
+
+### CC Motion
+
+An LFO that sends a MIDI controller, pitch bend or aftertouch to the track, in time with the song. Whatever the track has mapped to that controller moves; on an external track it goes out over MIDI. Notes pass straight through.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Dest | CC, Pitch Bend, Pressure | CC | What it sends |
+| CC | 0–127 | 1 (mod wheel) | Which controller, when Dest is CC |
+| Shape | Sine, Triangle, Ramp, Saw, Square, S&H, Drift | Sine | S&H jumps to a new random value each cycle; Drift glides between them |
+| Rate | 8 bars … 1/16 | 1 bar | One cycle |
+| Depth | 0–100% | 50% | How far it swings either side of Center |
+| Center | 0–100% | 50% | The middle of the swing |
+| Retrig | Button (latches) | Off | Off, it follows the song's position, so it's at the same place in the bar every time. On, every note starts the cycle over |
+
+It sends a value only when it changes, once a block at most (about 375 a second), on the channel of the last note played.
+
+### Note Bend
+
+Every note slides into its pitch. It sends pitch bend to the track: each note starts bent away and glides home.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Start | −24–24 st | −2 | Where a note starts, in semitones from its pitch (From: Start). Negative scoops up into the note |
+| Time | 5 ms–2 s | 80 ms | How long the slide takes |
+| Curve | −100–100% | 0% | Left gets most of the way quickly. Right hangs back and arrives late |
+| From | Start, Last Note | Start | *Last Note:* each note starts at the pitch of the one before, so lines glide from note to note like a portamento, whatever the instrument |
+| Range | 2, 12, 24, 48 st | 2 st | The instrument's pitch bend range. It has to match, or the slides come out the wrong size. A slide can't start further away than this |
+
+Pitch bend moves the whole channel, so it's for one note at a time: in a chord every note takes the newest one's slide. The notes are held back one block (under 3 ms), so the bend is in place when each note starts.
+
+---
+
 ## Memory, CPU and limits
 
 The bento gives each plugin a small block for its variables, plus an optional buffer: up to 64 KB as an insert and 256 KB as a Live FX. All of these fit in 64 KB so they work in both places.
@@ -1060,6 +1225,15 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
   - A synth's level stays within about 1.7 dB of the dry while it's bent, and glitches don't change the level (within 0.3 dB at Glitch 100%).
   - In Mode: Keys, playing a scale twice gives the same glitch on the same keys both times; in Free, 7 of 8 keys differ.
   - With no notes, drum hits trigger it instead.
+- **MIDI FX:** each one passes the SDK's MIDI test, except that Ratchet's rolls can outlast the half second it allows after the keys come up, which they're meant to. My own test (`tools/note.c`, `fx.py fuzz`) plays 200,000 blocks of random notes into each, with every control and button changing, the tempo moving, and the transport starting, stopping and jumping, built with the sanitizers. It checks every note out, that no note is ended that wasn't on, that none is started twice, and that nothing is left on 40 seconds after everything is let go. All eight pass three seeds. Measured on test notes:
+  - Ratchet's hits land on their Rate (three at 1/32 are 0.125 beats apart), its Euclid figure with 3 hits is the tresillo, and a flam's hits are 25 ms apart.
+  - Note Echo's echoes land on Time and last as long as the note was held. Frozen, the echo is still exactly on the beat after 40 beats.
+  - Feel holds a note that's 40% of a step late until the next line, and lets one that's 20% late through. Swing at 66% puts the off-16ths at 0.33 and 0.83 of a beat. Loosen's lateness tops out at 29.7 ms.
+  - Mutate with Change at 0 repeats what was played, in order. In Order mode the loop only ever holds the notes you played. Locked, every pass is identical.
+  - Euclid's 5 over 16 plays steps 1, 5, 8, 11 and 14.
+  - Recall plays a captured bar back with every note on its original time (to 1/960 of a beat) and at its original length, and an overdubbed note comes back a lap later.
+  - CC Motion's sine swings 32 to 95 at the defaults (64 ± 32), in about 127 messages a bar.
+  - Note Bend sends the bend one block before the note, and is back at center 82 ms later at the default 80 ms.
 - **Buttons and key, measured:**
   - Every hold button matches its knob at the value it stands in for, bit for bit (Wet and Mix 100%, Runaway and Fdbk at the top, Smash and Glitch 100%, Fill and Rate 1/32, Hold and Freeze 100%, Brake and a Normal Stop), and the sound returns when it's let go.
   - Kit Glitch's Repeat loops one step exactly (each pass correlates 1.00 with the last) for as long as it's held.
@@ -1101,11 +1275,13 @@ Plugins/              Built plugins: copy these folders to the SD card
 src/
   tg_dsp.h            Shared DSP building blocks
   tg_ks.h             Plucked strings at half rate (Tone Ring, Six String)
+  tg_midi.h           Shared parts for the MIDI FX: scheduled notes, held keys, the key
   <name>/<name>.c     One plugin per folder
   kitglitch/demo.c    Kit Glitch's desktop demo renderer
 tools/
   fx.py               test, bench, compare and fuzz (see Building from source)
   render.c            Run a plugin over raw audio on the desktop
+  note.c              Run or fuzz a MIDI FX on the desktop (prints the notes it plays)
   fuzz.c              Random audio and control changes under sanitizers (fx.py fuzz)
   bench.c, startup.c, link.ld   The emulated Cortex-M7 bench
   busy.txt            The busy settings the bench and compare use
@@ -1118,6 +1294,7 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **Eight MIDI FX**, the first here (see [MIDI FX](#midi-fx)): **Ratchet** (rolls, bursts, Euclidean figures and flams from each note), **Note Echo** (a note delay with pitch steps and a bounce), **Feel** (live quantize with forgiveness, swing, loosen, velocity and length), **Mutate** (loops your last notes and slowly changes them), **Euclid** (Euclidean rhythms from held keys, or alone on a drum track), **Recall** (always listening: Capture loops the last bars you played), **CC Motion** (a synced LFO as a controller, pitch bend or aftertouch) and **Note Bend** (every note slides into pitch). They follow the tempo and the project's key, and none can leave a note hanging.
 - **New effect: Key Warp**, for synths. It follows the notes on the track and gives every key its own tuning (random sweet and sour keys, or just intonation, Pythagorean, meantone, quarter tones or a stretched piano on the project's root) and its own glitch habits: stutters, gates, reversed attacks, octave jumps and dives that land on the notes. Detune and Glitch are on the pad, with Smash and Reroll buttons. With no notes, hits in the audio stand in for them.
 - **Buttons, the project's key, and the cut controls back.** SDK 1.3 added buttons and the project's key, and it shows 32 controls after all, so the 16-control cap never came.
   - **Buttons** (inserts only, under the knobs). Latching: Freeze on the four reverbs and Petal Echo, Hold on Bloom Field, Loop on Clock Shift, Reverse on Grain Shift, Inverse on Data Rot, Thru-0 on Spiral Flange and Auto on Squeeze are now buttons (saved settings carry over), and Echo Memory gets a **Freeze**. Hold buttons, all new:

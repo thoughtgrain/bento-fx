@@ -24,6 +24,7 @@ A few things hold for all of them, so I'll say them once:
 - Tape and vinyl: [Worn Copy](#worn-copy) · [Needle Drop](#needle-drop)
 - Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Twin Drive](#twin-drive) · [Over Top](#over-top) · [Step Gate](#step-gate)
 - EQ: [Precision EQ](#precision-eq)
+- [MIDI FX](#midi-fx): [Ratchet](#ratchet) · [Note Echo](#note-echo) · [Feel](#feel) · [Mutate](#mutate) · [Euclid](#euclid) · [Recall](#recall) · [CC Motion](#cc-motion) · [Note Bend](#note-bend)
 
 ---
 
@@ -763,3 +764,125 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Q** — Low is broad and musical; high (4+) is narrow for notching out a ring or a hum.
 - **Output** — Trim after the EQ.
 - **Amount** — How much of the preset. 50% is a subtler version of the same curve.
+
+---
+
+# MIDI FX
+
+These sit in a track's MIDI FX slot, between its notes and its instrument. They change what the instrument is told to play, so they work with any instrument on the track, and what they play isn't recorded: the sequencer keeps what you actually played. The [README](README.md#midi-fx) has every control's range and default.
+
+Two things I lean on with all of them. They stay in the project's key wherever they make or move a note, so set the key first. And the three that make notes without you (Mutate, Euclid, Recall) only play while the song plays unless you turn on Free, so nothing drones on when you hit stop.
+
+## Ratchet
+
+**What I reach for it for:** hi-hat rolls, snare flams and machine-gun fills without programming them. Put it on a drum track and the sequence you already have gets rolls on top.
+
+**Start here:** the default (3 hits at 1/32, fading) on a hat pattern. Then turn Chance down to 30% so only some hits roll.
+
+- **Count / Rate** — How many hits, how far apart. 2 or 3 at 1/32 is the classic trap hat. 4 at 1/64 is a buzz.
+- **Pattern** — Even is the ratchet. Burst packs them all into one Rate, a tight flurry whatever the Count. Euclid spreads them over eight Rates, which turns one note into a little rhythm (3 is the tresillo). Flam is for snares: 2 hits is a flam, 3 a drag, 4 a ruff.
+- **Ramp** — Left fades the roll out, like a bounce. Right fades it in, a crescendo into the next beat.
+- **Gate** — Short for tight, separate hits; long so they run together on a synth.
+- **Pitch** — Each hit steps up or down, in key. On a bass, 3 hits with Pitch +2 is an instant little run.
+- **Chance** — The one that makes it musical. 100% rolls everything; 20–40% drops a roll in now and then.
+- **Repeat** (button) — Hold a pad and it keeps hitting at Rate: a note repeat.
+- **Roll** (button) — Hold it and everything rolls. Leave Chance at 0 and Roll becomes the fill button.
+
+## Note Echo
+
+**What I reach for it for:** echoes where each repeat is a real note. On a pluck or a mallet it's cleaner than an audio delay, and with Pitch it writes melodies.
+
+**Start here:** default on a pluck. Then Pitch +3 or +4 with Repeats at 5: one key plays a rising run in key.
+
+- **Time / Repeats / Decay** — The usual delay controls, but Decay works on velocity, so how the echoes fade depends on how the instrument answers velocity.
+- **Pitch** — Each echo moves on by this many semitones, snapped to the key. +12 climbs octaves. −1 or −2 falls down the scale.
+- **Bounce** — The gaps shrink, so the echoes speed up like a dropped ball. With 6 or more Repeats and Decay around 10% it's the bouncing-ball effect. It's great on a single snare or rimshot.
+- **Chance** — Thins the echoes at random, so the same phrase never echoes the same way twice.
+- **Dry** (button) — Off, you only hear the echoes. Useful when another track plays the dry part.
+- **Freeze** (button) — The last echo keeps coming round. Catch a note, freeze it, and play over the pulse.
+
+## Feel
+
+**What I reach for it for:** playing pads live and having it come out in time. It's the first thing I'd put on any track I finger-drum.
+
+**Start here:** default (Grid 1/16, Forgive 25%). Play a beat. Notes you hit a little late pass straight through; notes you hit early wait for the line.
+
+- **Grid** — The lines notes wait for. 1/16 for most playing, 1/8 for simple parts, a triplet grid for shuffles. Off turns the quantize off, so you can use the rest alone.
+- **Forgive** — It can't move a late note back, so this decides what "late" means. At 25%, a note up to a quarter of a step late plays now, and anything later waits for the next line. If your playing drags, raise it. If you rush, it doesn't matter: early notes always wait.
+- **Swing** — Pushes the off-beats late. 58–62% is a gentle shuffle, 66% is triplet swing. It swings sequenced notes too.
+- **Loosen** — The opposite job: makes a rigid sequence a little sloppy, up to 30 ms late. With Grid off and Loosen at 30–50%, a programmed part breathes.
+- **Vel Rand / Vel Crv** — Rand scatters velocities, for hats that don't sound stamped out. Crv to the left evens out an uneven hand; all the way left every hit is the same strength.
+- **Length** — Gives every note the same length. Short values turn held pads into stabs.
+- **Chance** — Thins a part out. 70% on a busy hat line leaves holes in it.
+
+## Mutate
+
+**What I reach for it for:** a sequence that evolves by itself. I play eight notes, press play, and let it wander while I work on something else, then lock it when it does something good.
+
+**Start here:** play 8 notes, start the song. Change at 20% changes a note every few bars. Push Change up, listen, pull it back to 0 or hit Lock when you like a pass.
+
+- **Change** — One knob from "my riff" to "chaos". Under 10% it's a riff with the odd surprise. 30–50% is generative. At 100% it never repeats.
+- **Length / Rate** — How many notes, how fast. An odd Length (5 or 7) against a 4/4 beat gives a phrase that keeps shifting against the bar.
+- **Mode** — Notes brings in new pitches, in key and near what you played. Order only shuffles your own notes around, which keeps the harmony exactly yours. Both does either.
+- **Range** — How far a new note may stray. 3–5 keeps the shape of the melody; 12+ leaps around.
+- **Gate** — Short for a pluck line, long for legato.
+- **Lock** (button) — Stops all change. Also stops your playing getting into the loop, so you can play over it.
+- **Free** (button) — Lets it play with the song stopped.
+- **Clear** (button) — Start over.
+
+## Euclid
+
+**What I reach for it for:** rhythms I wouldn't program. On a drum track it's a pattern from three knobs. On a synth, hold a chord and it becomes a rhythmic figure.
+
+**Start here:** on a drum track, set Note to the pad you want and start the song. Sweep Hits from 3 to 9. Then try Steps at 12 or 7 for patterns that turn against the bar.
+
+- **Hits / Steps / Rotate** — The pattern. Rotate moves where it starts, which changes the feel more than you'd think: 3 over 8 rotated is a different groove each way.
+- **Rate** — The step length.
+- **Repeats** — Extra hits after each pulse. One or two on a hat is a built-in ratchet. With Voicing on Up and a held chord, each pulse becomes a small run.
+- **Voicing / Range** — Chord stabs all the held notes. Up and Down arpeggiate them along the rhythm, through Range extra octaves. Random picks.
+- **Note / Velocity** — What it plays alone.
+- **Accent** — How much the first pulse of the cycle stands out.
+- **Gate / Chance** — Length, and how many pulses actually sound.
+- **Free** (button) — Plays with the song stopped.
+
+Two of these on two tracks with different Steps (16 against 12, say) is a polyrhythm.
+
+## Recall
+
+**What I reach for it for:** not losing the thing I just played. I noodle with the song running, and when something works I press Capture.
+
+**Start here:** start the song, play. When you like the last two bars, press Capture just after the bar ends. It loops what you played, in time.
+
+- **Bars** — How far back it reaches. Set it before you press Capture.
+- **Capture** (button) — Takes the last Bars bars, up to the nearest beat, so press it around the end of the phrase. Press it again later to take a newer phrase (after Clear).
+- **Overdub** (button) — Adds what you play to the loop, layer by layer. Turn it off and the loop is safe to play over.
+- **Free** (button) — The loop plays with the song stopped.
+- **Clear** (button) — Forgets everything and listens again.
+
+It's a looper for a session, not a recorder: the loop isn't saved with the project and can't be put into the sequencer. If it's a keeper, record the track's audio, or play it into the sequencer while it loops in your ears.
+
+## CC Motion
+
+**What I reach for it for:** movement on a parameter that has none, in time with the song: a filter that opens over 4 bars, a mod wheel wobble on every 8th.
+
+**Start here:** map CC 1 to something on the track's instrument (or use an instrument that already answers the mod wheel). Default is a one-bar sine.
+
+- **Dest / CC** — What to send. Pitch Bend with a small Depth is vibrato. Pressure is for instruments that answer aftertouch.
+- **Shape** — Ramp over 4 or 8 bars is a build. Square at 1/8 is a trill between two values. S&H is a new random setting every cycle; Drift is a slow random wander.
+- **Rate** — The cycle length.
+- **Depth / Center** — How far it swings and around where. Set Center where the control normally sits.
+- **Retrig** (button) — Off, it's locked to the song. On, each note starts the shape again, so a Saw becomes an envelope on every note.
+
+## Note Bend
+
+**What I reach for it for:** scoops and glides on instruments that don't have glide. A bass that slides between notes, a lead that falls into each one.
+
+**Start here:** set Range to match the instrument's bend range (2 is the usual default). Default scoops up 2 semitones into each note over 80 ms.
+
+- **Start** — How far away a note starts. −1 or −2 is a vocal scoop. +12 with a short Time is a laser zap.
+- **Time** — Fast (20–40 ms) is a blip on the attack. 150 ms and up is a real slide.
+- **Curve** — Left snaps most of the way and eases in. Right hangs on the start note and arrives late.
+- **From** — Last Note is the portamento: each note starts where the last one was. You'll want Range at 12 or more (and the instrument set to match) so wide jumps fit.
+- **Range** — Has to match the instrument. If slides overshoot or fall short, this is why.
+
+It's for one note at a time. In a chord, all the notes share the newest note's slide.
