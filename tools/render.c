@@ -2,6 +2,7 @@
 //
 // Build (fx.py does this): cc -O2 -I <sdk>/include -DPLUGIN='"src/x/x.c"' -DDESC=mp_x_desc render.c -lm
 // Run:   render in.raw out.raw [key=value ...] [notes=60,64,67] [release=2.5] [root=2 mask=0xAB5]
+//        (in notes, +64@1 adds a note without ending the last, for a chord, and -64@2 ends one)
 //
 //   in.raw, out.raw   interleaved stereo float32 at 48 kHz
 //   key=value         a control by its key, in its own units (Hz, ms, dB, 0..1 for %)
@@ -36,7 +37,7 @@ int main(int argc, char** argv)
 		pr[i] = d->params[i].def;
 	float release = -1.0f;
 	unsigned key_root = 0, key_mask = 0;		// The project's key: root=N mask=0xAB5 (C major); none is chromatic
-	int notes[64], note_count = 0;
+	int notes[64], note_kind[64], note_count = 0;		// kind: 0 a note that ends the one before, 1 a note added (+60), 2 a note-off (-60)
 	long note_at[64];
 	struct { unsigned param; long frame; float value; } later[16];
 	int later_count = 0;
@@ -61,7 +62,9 @@ int main(int argc, char** argv)
 			{
 				char* at = strchr(t, '@');
 				note_at[note_count] = at ? (long)(atof(at + 1) * 48000.0) : (long)note_count * 24000;
-				notes[note_count++] = atoi(t);
+				note_kind[note_count] = (*t == '+') ? 1 : (*t == '-') ? 2 : 0;
+				notes[note_count] = atoi(t + (note_kind[note_count] != 0));
+				note_count++;
 			}
 		}
 		else
@@ -131,15 +134,22 @@ int main(int argc, char** argv)
 				pr[later[k].param] = later[k].value;
 		tr.song_ticks = (unsigned long long)(beats * MP_TICKS_PER_BEAT);
 		tr.beat_pos = beats;
-		mp_note_evt ev[2];
+		mp_note_evt ev[16];
 		unsigned evn = 0;
-		long at = (next_note < note_count) ? note_at[next_note] : 0;
-		if (next_note < note_count  &&  at < p + frames)
+		while (next_note < note_count  &&  note_at[next_note] < p + frames  &&  evn < 14u)
 		{
-			if (0 <= playing)
-				ev[evn++] = (mp_note_evt){ (unsigned short)(at - p), MP_NOTE_OFF, 0, (unsigned char)playing, 0, 0, 0 };
-			ev[evn++] = (mp_note_evt){ (unsigned short)(at - p), MP_NOTE_ON, 0, (unsigned char)notes[next_note], 100, 0, 0 };
-			playing = notes[next_note];
+			long at = (note_at[next_note] < p) ? p : note_at[next_note];
+			int kind = note_kind[next_note];
+			if (kind == 2)
+				ev[evn++] = (mp_note_evt){ (unsigned short)(at - p), MP_NOTE_OFF, 0, (unsigned char)notes[next_note], 0, 0, 0 };
+			else
+			{
+				if (kind == 0  &&  0 <= playing)
+					ev[evn++] = (mp_note_evt){ (unsigned short)(at - p), MP_NOTE_OFF, 0, (unsigned char)playing, 0, 0, 0 };
+				ev[evn++] = (mp_note_evt){ (unsigned short)(at - p), MP_NOTE_ON, 0, (unsigned char)notes[next_note], 100, 0, 0 };
+				if (kind == 0)
+					playing = notes[next_note];
+			}
 			next_note++;
 		}
 		unsigned engaged = (release < 0.0f  ||  (float)p < release * 48000.0f);

@@ -1,10 +1,10 @@
 # bento-fx
 
-Forty-two audio effect plugins and nineteen MIDI FX for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
+Forty-six audio effect plugins and nineteen MIDI FX for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
 
 The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Almost every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**; Over Top, Cloud Verb, Tone Ring and Six String are pad-only, and Cloud Lite is insert-only. Every one that can be an insert fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only "over the top" three-band squash (**Over Top**), a resonant filterbank (**Ring Bank**), a lush modulated reverb in two sizes (**Cloud Verb** and **Cloud Lite**), two pad-only string effects (**Tone Ring**, a resonator you slide through a scale, and **Six String**, plucked strings the sound plays), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
 
-New with SDK 1.3 are nineteen **MIDI FX**, which sit between a track's notes and its instrument and change what it plays: **Ratchet** (rolls and flams from each note), **Note Echo** (a delay for notes), **Feel** (tightens your playing onto the grid as you play, or loosens a stiff part), **Mutate** (loops your last notes and slowly changes them), **Euclid** (Euclidean rhythms), **Recall** (always listening: one button loops the last bars you played), **CC Motion** (a synced LFO sent as a MIDI controller), **Multi Motion** (four of those at once, each on its own controller), **Fill** (drum fills at the end of every few bars, from the drums in use), **Runner** (a quick scale run into each note), **Life** (a generator that grows patterns by the Game of Life), **Note Bend** (every note slides into pitch), **Key** (keeps notes in key, moves a pattern to the key you play, adds a harmony), **Note Gate** (lets notes through by rhythm, by bar or by hand), **Strum** (spreads a chord out in time), **Latch** (notes hold until the next ones), **Polyrhythm** (four Euclidean lanes of different lengths), **Stages** (an eight-stage sequencer of pitches and counts) and **Motion Arp** (an arpeggiator that also sends a synced controller). They follow the tempo and the project's key. See [MIDI FX](#midi-fx). Also new: **Warm Strip**, a plain channel strip (drive, filter, compressor) with a button for each one's character; **Key Warp**, an insert for synths that gives every key its own tuning and its own glitches, buttons on most inserts, and effects that follow the project's key.
+New with SDK 1.3 are nineteen **MIDI FX**, which sit between a track's notes and its instrument and change what it plays: **Ratchet** (rolls and flams from each note), **Note Echo** (a delay for notes), **Feel** (tightens your playing onto the grid as you play, or loosens a stiff part), **Mutate** (loops your last notes and slowly changes them), **Euclid** (Euclidean rhythms), **Recall** (always listening: one button loops the last bars you played), **CC Motion** (a synced LFO sent as a MIDI controller), **Multi Motion** (four of those at once, each on its own controller), **Fill** (drum fills at the end of every few bars, from the drums in use), **Runner** (a quick scale run into each note), **Life** (a generator that grows patterns by the Game of Life), **Note Bend** (every note slides into pitch), **Key** (keeps notes in key, moves a pattern to the key you play, adds a harmony), **Note Gate** (lets notes through by rhythm, by bar or by hand), **Strum** (spreads a chord out in time), **Latch** (notes hold until the next ones), **Polyrhythm** (four Euclidean lanes of different lengths), **Stages** (an eight-stage sequencer of pitches and counts) and **Motion Arp** (an arpeggiator that also sends a synced controller). They follow the tempo and the project's key. See [MIDI FX](#midi-fx). Also new: **Vowel** (a formant filter that makes any sound talk), **Harmony** (one or two extra voices a third, a fifth or an octave away, in key), **Pump** (ducking in time with the song) and **Thump** (a tuned low drop under every hit); **Warm Strip**, a plain channel strip (drive, filter, compressor) with a button for each one's character; **Key Warp**, an insert for synths that gives every key its own tuning and its own glitches, buttons on most inserts, and effects that follow the project's key.
 
 🎧 **Listen first:** [`audio/kit-glitch-demo.mp3`](audio/kit-glitch-demo.mp3) (Kit Glitch going from dry to wild) and [`audio/audition.mp3`](audio/audition.mp3) (the 1.1 effects, five seconds each, including a few since merged away; the order is in [`audio/audition-timeline.txt`](audio/audition-timeline.txt)).
 
@@ -96,6 +96,7 @@ You don't have to copy them all. Each effect is its own folder inside `Thoughtgr
 | [Grain Shift](#grain-shift) | Multi | Tune / Fdbk | Granular pitch shifter, ±2 octaves, with feedback cascades |
 | [Grit Forge](#grit-forge) | Amp/Cabinet | Drive / Rect | Distortion, rectifier, and noise that rides the signal |
 | [Halo Rise](#halo-rise) | Reverb | Shimmer / Decay | Shimmer reverb: the tail climbs an octave (or a fifth) on every pass |
+| [Harmony](#harmony) | Multi | Amount / Voice 1 | Adds one or two voices above or below, a third, a fifth or an octave away, in the project's key |
 | [Iron Verb](#iron-verb) | Reverb | Size / Mix | Bright, dense early-digital plate character |
 | [Key Warp](#key-warp) | Multi | Detune / Glitch | Every key gets its own tuning and its own glitch habits: sour and sweet keys, microtonal tunings, stutters and octave jumps on the notes |
 | [Morph Filter](#morph-filter) | Filter | Freq / Type | Low-pass → band-pass → high-pass morph with an ADSR or an envelope follower |
@@ -104,6 +105,7 @@ You don't have to copy them all. Each effect is its own folder inside `Thoughtgr
 | [Petal Echo](#petal-echo) | Delay & Loop | Fdbk / Time | Stereo tempo delay with drive, ping-pong, wow, skew and tilt |
 | [Phase Blend](#phase-blend) | Multi | Speed / Fdbk | Phaser that blends four and six stages |
 | [Precision EQ](#precision-eq) | EQ | 2 Freq / 2 Gain | Four-band parametric EQ |
+| [Pump](#pump) | Compressor | Depth / Curve | The level ducks in time with the song and swells back: sidechain pumping without the sidechain |
 | [Punch Shaper](#punch-shaper) | Compressor | Attack / Sustain | Transient shaper: more or less snap, more or less body |
 | [Ring Bank](#ring-bank) | Filter | Reso / Sweep | Resonant filterbank: seven ringing bands that sing at the top, with a sweepable multimode contour |
 | [Six String](#six-string) | Filter | Style / Pitch | Pad only. Six plucked strings the sound plays: smooth hum, strummed on every hit, or snapped plucks |
@@ -112,9 +114,11 @@ You don't have to copy them all. Each effect is its own folder inside `Thoughtgr
 | [Step Echo](#step-echo) | Delay & Loop | Fdbk / Int B | Delay whose clock steps through intervals, so the repeats come back as a melody |
 | [Step Gate](#step-gate) | Other | Depth / Length | 16-step rhythmic gate locked to the song |
 | [Swell Press](#swell-press) | Compressor | Dynamics / Swell | A compressor you play: compress, limit or sag; bouncy or twitchy gain; notes that swell in |
+| [Thump](#thump) | Other | Level / Pitch | Puts a low, tuned drop under every hit: weight for a thin kick, in the project's key |
 | [Tone Ring](#tone-ring) | Filter | Note / Ring | Pad only. A string resonator you slide through a scale on the project's root: each new note pings, then rings (five plugins: Minor, Major, Penta, Dorian, Key) |
 | [Twin Drive](#twin-drive) | Amp/Cabinet | A Drive / B Fuzz | An overdrive and a fuzz: chained either way, side by side, or ring-multiplied |
 | [Vista Chorus](#vista-chorus) | Multi | Depth / Speed | Wide three-voice chorus that keeps the lows centered |
+| [Vowel](#vowel) | Filter | Vowel / Size | A formant filter: slides through A, E, I, O and U so drums and synths talk |
 | [Warm Strip](#warm-strip) | Amp/Cabinet | Drive / Cutoff | A channel strip for colour: tape or tube drive, a low- or high-pass filter, and a one-knob compressor |
 | [Worn Copy](#worn-copy) | Multi | Wow / Failure | Tape copied until it falls apart: wow, flutter, saturation, failures, four machines, and a tape stop |
 
@@ -158,6 +162,7 @@ The drum glitcher. It cuts the audio into steps on the song's grid. At the start
 | LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Glitch, Chaos, Mix |
 | Repeat | Button (hold) | Off | A beat repeat. While you hold it, the last step's worth of audio loops, every step, from the moment you press. It stops recording while held, so the loop stays the same however long you hold it |
 | Smash | Button (hold) | Off | While you hold it, Glitch goes all the way up |
+| Rewind | Button (hold) | Off | While you hold it, the last third of a second plays backwards, round and round, and nothing new is recorded. Let go and it's back to the live sound. Hit it at the end of a bar for a reverse into the next |
 
 **New in 1.2:** each stutter repeat crossfades from the last one over 1.5 ms, so ratchets sound like cuts rather than clicks smoothed over.
 
@@ -498,6 +503,28 @@ Under the hood: the input goes through a pre-delay and two diffusers into a four
 
 The network runs at 12 kHz like the other reverbs here, so the plain tail stops at about 5 kHz. The shimmer runs at 24 kHz and also goes straight to the output, so the halo keeps its sparkle up to about 10 kHz. As a Live FX it rings out after you let go, with the decay capped at 3 s.
 
+### Harmony
+
+Adds one or two voices above or below what's playing: a third, a fifth, an octave. With Key on they follow the project's scale, so a lead becomes a duet or a trio that stays in key.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Amount | 0–100% | 60% | **X.** How loud the voices are |
+| Voice 1 | Off, Oct Down, 6th Down, 5th Down, 4th Down, 3rd Down, 3rd Up, 4th Up, 5th Up, 6th Up, Oct Up | 3rd Up | **Y.** The first voice's interval |
+| Voice 2 | the same | 5th Up | The second voice's |
+| Balance | −100–100% | 0% | Leans toward voice 1 (left) or voice 2 (right) |
+| Dry | 0–100% | 100% | The level of your own sound |
+| Detune | 0–30 cents | 6 | Puts the voices a few cents either side of the note, so they don't sit dead on it |
+| Width | 0–100% | 60% | Spreads voice 1 to the left and voice 2 to the right |
+| Tone | 1–10 kHz | 6 kHz | Darkens the voices, so they sit behind you |
+| Glide | 0–500 ms | 30 ms | How quickly a voice moves when its interval changes |
+| Chords | Thicken, Octaves, Top Note, Rest | Thicken | What it does when the track plays more than one note at once, when no single interval can be right for all of them. *Thicken:* the voices stop harmonizing and sit a little either side of the notes, like a chorus, which suits any chord. *Octaves:* one voice an octave up, the other an octave down. *Top Note:* it harmonizes the highest note (a melody over held chords); the notes under it move by as much and may leave the key. *Rest:* the voices fade out, and come back for single notes |
+| Key | Button (latches) | On | *On:* the intervals follow the scale. A third above C is E in C major and E♭ in C minor; a third above D is F. *Off:* fixed intervals (major thirds and sixths, perfect fourths and fifths) |
+
+**It wants to know what note you're playing.** To pick the right interval in the scale, and to shift cleanly, it reads the notes the track plays. So it's at its best as an insert on a track playing one note at a time: there the voices are on pitch and smooth. When the track plays a chord, Chords decides what happens. Without notes to read at all (as a Live FX) it takes the project's root note for the intervals, and the voices have a rougher, chorused edge, more so for wide intervals.
+
+The voices are made from a mono sum at half the sample rate, so they're a little soft on top, and up to 30 ms behind you. It waits 85 ms after loading before the voices come in.
+
 ### Iron Verb
 
 A bright, dense character reverb in the spirit of early digital plates, with wide-ranging controls that go from tight metal boxes to long, shimmering washes. The input runs through four diffusers into a two-branch "figure eight" tank; each branch feeds the other, and the output is tapped from several points for density and width.
@@ -672,6 +699,25 @@ A four-band parametric EQ for detailed work. Bands 2 and 3 are bells. Band 1 can
 
 Q is the bandwidth: high is narrow. For High-pass and Low-pass, Q shapes the corner instead (0.7 is flat; higher adds a bump) and Gain is ignored. Shelves keep Q between 0.3 and 2 so the slope stays musical.
 
+### Pump
+
+The level ducks in time with the song and swells back: the sound of a kick pushing everything else down, without needing the kick.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Depth | 0–100% | 70% | **X.** How far the level drops |
+| Curve | 0–100% | 50% | **Y.** How it comes back. Left is a quick dip that's back at full long before the next one (a tight pump). Right is a slow climb that only just gets there (a long, breathing one) |
+| Rate | 1 bar, 1/2, 1/4, 1/8, 1/16 | 1/4 | How often it ducks |
+| Offset | −50–50% | 0% | Moves the dip off the beat, by up to half a cycle either way |
+| Trig | Grid, Notes, Touch | Grid | What starts each dip. *Grid:* the song's clock. *Notes:* each note the track plays (as an insert). *Touch:* each press of the pad |
+| Split | 60 Hz–1 kHz | 200 Hz | With Lows on, what counts as low |
+| Mix | 0–100% | 100% | How much of the ducking is applied |
+| Lows | Button (latches) | Off | Ducks only what's below Split and leaves the top alone: room for a kick without the whole sound pumping |
+| Open | Button (hold) | Off | No ducking while it's down |
+| Shut | Button (hold) | Off | Held at the bottom while it's down |
+
+The level takes about 3 ms to drop, so it doesn't click. With the song stopped, Grid keeps its own time at the tempo.
+
 ### Punch Shaper
 
 A transient shaper: turn each hit's attack up or down, and the body after it, without changing the overall level. Two envelope followers, one fast and one slow, watch the signal. When the fast one leads, a hit is starting; when it falls behind, the sound is ringing out. The audio runs 1.3 ms behind the detector so gain changes land on the very start of a hit.
@@ -814,6 +860,25 @@ Dynamics sets the slope above Sens. 0 does nothing, 50% is a limiter (infinite r
 | Mix | 0–100% | 100% | Parallel compression |
 | Output | −12–12 dB | 0 dB | Level after everything |
 
+### Thump
+
+Puts a low, tuned drop under every hit. It hears a hit (or is told of one) and plays a sine that starts high and falls fast to its note, like the body of a kick drum. Your sound passes through untouched; the thump is added to it.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Level | 0–100% | 50% | **X.** How much of it is added |
+| Pitch | 30–150 Hz | 50 Hz | **Y.** The note it lands on |
+| Drop | 0–4 octaves | 2 | How far above its note it starts |
+| Snap | 0–100% | 60% | How quickly it falls there: from 60 ms (a soft boom) to 8 ms (a click and a punch) |
+| Decay | 40 ms–1 s | 250 ms | How long it rings |
+| Drive | 0–100% | 20% | Pushes it into a soft clip, which adds harmonics so it's heard on small speakers |
+| Sens | 0–100% | 50% | With Trig on Hits, how big a jump in level counts as a hit. Higher catches more |
+| Trig | Hits, Notes, Touch | Hits | What sets it off. *Hits* listens to the sound. *Notes* takes the track's notes (as an insert): exact, and it won't fire on anything else. *Touch* fires on each press of the pad |
+| Key | Button (latches) | On | Moves Pitch to the nearest of the project's root note, so the thump is in tune with the song |
+| Fire | Button | Off | Sets it off by hand |
+
+After a hit it doesn't listen for another for 60 ms, so a hit's own ring doesn't set it off again.
+
 ### Tone Ring
 
 A string resonator you play by sliding. X picks a note from a scale, and every time you slide onto a new one it **pings**: the string is struck at that pitch and rings, while the sound going through keeps it singing. The notes you slide past keep ringing too, so a slide leaves a trail behind it, like running a finger up a harp. **Pad only,** in five plugins. **Tone Ring Minor**, **Major**, **Penta** (minor pentatonic) and **Dorian** each play their own scale, starting on the project's root (a project in C sounds as it did before 1.3). **Tone Ring Key** plays the project's own scale, whichever of the bento's scales that is.
@@ -860,6 +925,23 @@ A wide stereo chorus for anything from subtle movement to a huge stereo image. T
 | Mix | 0–100% | 50% | Dry/wet |
 
 **New in 1.2:** the delay line and its taps run at 24 kHz, the way bucket-brigade choruses did, which halves the work and softens the wet top a little.
+
+### Vowel
+
+A formant filter. It gives any sound a mouth: three resonant peaks placed where a voice puts them for A, E, I, O and U, and you move between them. Sweep it and drums, synths and noise start to talk.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Vowel | 0–100% | 30% | **X.** Slides through A (0%), E (25%), I (50%), O (75%) and U (100%), and everything between |
+| Size | −12 to +12 st | 0 | **Y.** How big the mouth is. Left is a bigger, deeper voice (all the peaks move down, by up to an octave); right a smaller one |
+| Sharp | 0–100% | 50% | How narrow the peaks are. Low is a soft, breathy colour; high a hard, ringing one |
+| Env | −100–100% | 0% | Makes it talk by itself: the louder the sound, the further along the vowels it moves (or, turned left, back). Every drum hit says something |
+| Mix | 0–100% | 100% | Dry and wet |
+| Output | −12 to +12 dB | 0 dB | Output trim |
+| LFO Dest | Off, Vowel, Size | Off | What the LFO moves |
+| LFO Amt, Rate, Sync, Wave | | | The LFO, as on the other effects |
+
+Three band-pass filters a side. It takes away a lot of the low end by its nature, so it suits breaks, leads and noise more than a bass.
 
 ### Warm Strip
 
@@ -1308,7 +1390,7 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 
 | Effect | Buffer | Code loaded |
 |---|---|---|
-| Kit Glitch | 64 KB | 7.8 KB |
+| Kit Glitch | 64 KB | 8.0 KB |
 | Abyss Verb | 37 KB | 6.9 KB |
 | Band Stack | none | 4.8 KB |
 | Bloom Field | 64 KB | 8.0 KB |
@@ -1343,6 +1425,10 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 | Tone Ring (all five) | 13 KB | 5.4 KB (one file) |
 | Twin Drive | none | 5.1 KB |
 | Vista Chorus | 4 KB | 4.3 KB |
+| Vowel | none | 3.6 KB |
+| Harmony | 4 KB | 3.7 KB |
+| Pump | none | 1.6 KB |
+| Thump | none | 2.5 KB |
 | Warm Strip | none | 3.5 KB |
 | Worn Copy | 64 KB | 7.2 KB |
 
@@ -1401,6 +1487,10 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Six String | new | new | 29.4% |
 | Key Warp | new | new | 29.0% |
 | Warm Strip | new | new | 28.9% |
+| Vowel | new | new | 29.6% |
+| Harmony | new | new | 26.9% |
+| Thump | new | new | 22.9% |
+| Pump | new | new | 9.1% |
 
 **Crumble was the one over the line, so I rewrote it.** The old loop ran the grid, stutter, recording, ring mod and drop-outs every frame whether they were doing anything or not, about 90 instructions a frame before it even reached the crusher. Now I split each block into stretches at every grid point and wherever a stutter or drop-out starts or ends. Inside a stretch nothing changes, so each stage gets its own small loop, and only runs if it's active. mu-law is all integers now: `1 + 255|x|` as a float is already the G.711 log curve in its bit pattern, so I round that pattern to the step with a reciprocal multiply and turn it straight back, with no float conversions in between. The dither takes one random number a frame for both channels. Even so, mu-law costs about twice what Linear does, so it holds each value for at least two frames (SRR 2). Worst case is now 27.4% with mu-law and 24.8% with Linear at SRR 1, everything on, LFO included (it was 34.1% and 32.7%). The defaults, and any setting without Dither, Freeze or Drop, sound the same as before. Those three still behave the same way, but their random numbers come out in a different order.
 
@@ -1492,6 +1582,13 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
 - **Levels:** each effect, run on a drum-and-pad loop, stays within a sensible range of the dry level.
 - **Speed:** instruction counts on an emulated Cortex-M7 (see [Performance](#performance)), and every changed plugin compared against the previous version's output on the same audio, so I knew which changes altered the sound and by how much.
 - **Fuzzing (new with the SDK 1.3 build):** every plugin runs 100,000 blocks of random audio (about 4.5 minutes) with everything changing under it at random: every control and button, the tempo (0 to 300 BPM), the key, the song starting, stopping and jumping, notes, the block size, and stretches of silence so the sleep paths run. It's built with the address and undefined-behavior sanitizers, so a read or write outside a plugin's memory, a hang, or a NaN stops the run. All 40 plugins pass three seeds. It found two real bugs, both fixed: Needle Drop's wow delay went below zero past about 40% Wow, which clicked loudly, and Bloom Field could ask for a grain longer than its memory with Octave up, Detune and Error together.
+- **The four new effects, measured:**
+  - *Harmony.* With an A (440 Hz) played and its note read, a third and a fifth up in C major come out at 523.5 and 659.5 Hz (C and E), and in C minor the third is 554.5 Hz. An octave down and up are 220.0 and 880.0. Over a four-note melody the third lands within 0.04 semitones of the right note for each (three semitones above A, D and E, four above C). With the note read, a voice's level is steady (0.0 dB of wobble) and its nearest stray partial is 22 dB below it; without, the level wobbles by 5 dB and the voice sits a few Hz off, which is the rough edge the guide warns about. Amount at 0 is the input. With C and E held together: Thicken puts the voices 1.6 Hz either side of each note; Octaves puts them near an octave down and up (within 5 Hz, since it can't tune itself to two notes at once); Top Note harmonizes the E exactly (G at 392.0 and B at 494.0 Hz) and moves the C by as much; Rest takes the voices to silence within 100 ms and brings them back when one note is let go. On single notes the output is identical with or without the Chords control.
+  - *Vowel.* On noise, the peaks I could tell apart measure 720 and 2472 Hz for A, 533, 1845 and 2496 for E, 269 and 2267 for I, 562, 849 and 2431 for O, and 298, 873 and 2238 for U: within 2% of where a voice puts them. On noise the level stays within 3.5 dB of the input across Vowel and Sharp. On sounds with strong notes of their own it depends on whether a peak lands on one: on my drum loop, which has a tone in it, from 7 dB quieter to 8 dB louder as Vowel moves.
+  - *Pump.* At the default, the level is 0.32 five milliseconds after the beat, 0.77 a quarter of the way to the next and back to 0.99 halfway. Open holds it at 1.0 and Shut at 1 minus Depth. With Lows on, a 60 Hz tone is ducked and a 3 kHz tone is within 0.1 dB of untouched. The biggest step between two samples on a constant input is 1%, so no clicks. Mix at 0 is the input.
+  - *Thump.* Eight clicks get eight thumps, each starting 0.15 ms after its click; a steady tone gets none; a drum loop with 12 kicks and hats between gets 12. The pitch is at 65 Hz after 30 ms and 50.0 by 250 ms with Pitch at 50 Hz. With Key on and the project in A, it lands on 55.0 Hz. Level at 0 is the input.
+  - *Kit Glitch's Rewind.* While held, the output matches the last third of a second reversed (correlation 0.998 on the first pass, 1.0 on the second), and after release it's the live input again. With Rewind off, Kit Glitch's output is identical to the last version's in five settings.
+  - CPU, worst case: Vowel 29.6%, Harmony 26.9%, Thump 22.9%, Pump 9.1%, Kit Glitch 26.8%. Fuzz: three seeds of 150,000 blocks each, clean.
 - **Warm Strip, measured:** with Mix at 0 the output is the input, sample for sample. The filter at 1 kHz takes a 5 kHz tone down 29 dB as a low-pass and a 110 Hz tone down 38 dB as a high-pass. With Asym off a 1 kHz tone gets no second harmonic at all (below −150 dB) and a third at −14 dB; with Asym on the second comes up to −17 dB, and no DC is left. Tube raises the fifth harmonic from −32 to −15 dB. Compress at 100% brings a 20 dB jump in level down to 6 dB (3 dB with Fast on). On a bass-and-tone test, noise and a drum loop, the level stays within about 3.5 dB of the input across Drive, Tube, Asym and Compress, except dense noise with heavy drive and compression together, which comes out up to 6 dB louder. Hiss from the drive folding back (aliasing) is under −47 dB on tones at 440 Hz and 1.2 kHz in every setting but Tube at full Drive (−35 dB); the worst case I found is a loud 4.3 kHz tone through Tube at full Drive, at −19 dB. 28.9% CPU at its busiest settings; three seeds of 150,000 fuzz blocks clean.
 - **Key Warp, measured:**
   - Its tunings land where the table says: within 1.1 cents from middle C up, and within 3.5 cents in the two octaves below (the shifter splices the sound every 15 ms or so, which pulls low notes slightly). Half the Detune is half the offset, and the same key is off by the same amount every time.
@@ -1588,6 +1685,9 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **Four new effects**, for forty-six. **Vowel** is a formant filter that slides through A, E, I, O and U. **Harmony** adds one or two voices a third, fifth or octave away, in the project's key; as an insert it reads the track's notes to pick the right interval and to shift cleanly. **Pump** ducks the level in time with the song (or on each note, or each touch), on everything or just the lows. **Thump** puts a tuned sine drop under every hit, in the project's key.
+- **Kit Glitch 1.3** has a **Rewind** button: hold it and the last third of a second plays backwards. Nothing else about it changes.
+- Two ideas turned out to be here already, so I didn't build them again: the gated reverb is Iron Verb's **Gate** control, and the telephone and radio sounds are Band Stack's **Phone**, **Radio** and **Megaphone** presets.
 - **Three new MIDI FX**, for nineteen: **Fill** (a drum fill at the end of every few bars, made from the drums the pattern uses, or on a button), **Runner** (a quick scale run into each note) and **Life** (an 8 by 8 Game of Life whose passes play as notes in key).
 - **More in four MIDI FX.** Ratchet 1.2 has **Pressure**: with aftertouch, press into a note to roll it, harder for faster. Key 1.1 adds **7th, 9th and Open** to Harmony and an **Invert** control. CC Motion 1.2 and Multi Motion 1.1 add two shapes that aren't LFOs, **Note** and **Velocity**, so a controller can follow what you play. Every new control starts off: with them left alone, all four play exactly as before (checked note for note against the last versions).
 - **New MIDI FX: Multi Motion**: four of CC Motion's LFOs at once, each with its own controller number, shape, rate, depth and center, plus one Amount that scales them all. CC Motion stays as it is, for one controller, pitch bend or pressure.

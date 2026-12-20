@@ -21,10 +21,10 @@ A few things hold for all of them, so I'll say them once:
 - Glitch and lo-fi: [Kit Glitch](#kit-glitch) · [Key Warp](#key-warp) · [Crumble](#crumble) · [Bloom Field](#bloom-field) · [Data Rot](#data-rot)
 - Reverbs: [Abyss Verb](#abyss-verb) · [Iron Verb](#iron-verb) · [Halo Rise](#halo-rise) · [Cloud Verb (and Cloud Lite)](#cloud-verb)
 - Delays: [Petal Echo](#petal-echo) · [Step Echo](#step-echo) · [Clock Shift](#clock-shift) · [Echo Memory](#echo-memory)
-- Filters: [Band Stack](#band-stack) · [Comb Tine](#comb-tine) · [Crease Filter](#crease-filter) · [Dusk LP](#dusk-lp) · [Morph Filter](#morph-filter) · [Ring Bank](#ring-bank) · [Tone Ring](#tone-ring) · [Six String](#six-string)
-- Pitch and modulation: [Freq Drift](#freq-drift) · [Grain Shift](#grain-shift) · [Phase Blend](#phase-blend) · [Spiral Flange](#spiral-flange) · [Vista Chorus](#vista-chorus)
+- Filters: [Band Stack](#band-stack) · [Comb Tine](#comb-tine) · [Crease Filter](#crease-filter) · [Dusk LP](#dusk-lp) · [Morph Filter](#morph-filter) · [Vowel](#vowel) · [Ring Bank](#ring-bank) · [Tone Ring](#tone-ring) · [Six String](#six-string)
+- Pitch and modulation: [Freq Drift](#freq-drift) · [Grain Shift](#grain-shift) · [Harmony](#harmony) · [Phase Blend](#phase-blend) · [Spiral Flange](#spiral-flange) · [Vista Chorus](#vista-chorus)
 - Tape and vinyl: [Worn Copy](#worn-copy) · [Needle Drop](#needle-drop)
-- Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Twin Drive](#twin-drive) · [Warm Strip](#warm-strip) · [Over Top](#over-top) · [Step Gate](#step-gate)
+- Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Twin Drive](#twin-drive) · [Warm Strip](#warm-strip) · [Pump](#pump) · [Thump](#thump) · [Over Top](#over-top) · [Step Gate](#step-gate)
 - EQ: [Precision EQ](#precision-eq)
 - [MIDI FX](#midi-fx): [Ratchet](#ratchet) · [Motion Arp](#motion-arp) · [Note Echo](#note-echo) · [Feel](#feel) · [Mutate](#mutate) · [Euclid](#euclid) · [Polyrhythm](#polyrhythm) · [Stages](#stages) · [Recall](#recall) · [Key](#key) · [Strum](#strum) · [Note Gate](#note-gate) · [Latch](#latch) · [CC Motion](#cc-motion) · [Multi Motion](#multi-motion) · [Note Bend](#note-bend) · [Fill](#fill) · [Runner](#runner) · [Life](#life)
 
@@ -59,6 +59,7 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **LFO** — Glitch on a 4-bar Ramp gives you a build that falls apart toward the drop. S&H on Chaos changes the flavor every bar.
 - **Repeat** (button) — A beat repeat. Hold it and the last step loops from that moment, as long as you hold. Change Grid first to pick the size of the loop: 1/8 for a chunky repeat, 1/32 for a buzz.
 - **Smash** (button) — Hold it for full Glitch. It's the fill button: leave Glitch low and hit Smash at the end of the bar.
+- **Rewind** (button) — Hold it and the last third of a second plays backwards, over and over. Press it on the last beat of a bar and let go on the one: a reverse swell into the downbeat. It works with Glitch at 0, so it can be the only thing the effect does.
 
 ---
 
@@ -406,6 +407,23 @@ Eleven effects have the same five controls, together after Mix and in this order
 
 ---
 
+## Vowel
+
+**What I reach for it for:** making things talk. A drum break that says "wow-ee-ow", a saw lead with a mouth, a noise sweep that sounds like breath.
+
+**Start here:** put it on a drum loop and slide X on the pad. Then try Env at 60%.
+
+- **Vowel (X)** — A at the left, then E, I, O, U at the right. The fun is in moving it: the in-between positions are what make it sound like speech.
+- **Size (Y)** — The size of the voice. Down is a giant, up is a child. Moving both at once on the pad is the most expressive thing it does.
+- **Sharp** — Low for a gentle vocal colour laid over a sound. High for a hard, robotic vowel that rings.
+- **Env** — It moves with the sound's level, so every hit sweeps through a vowel by itself. Positive on drums gives each hit a "wah"; negative gives an "ow".
+- **LFO Dest / Amt / Rate / Sync** — A slow synced sweep of Vowel makes a pad chant in time.
+- **Mix / Output** — At 50–70% Mix the original keeps its body and the vowel sits on top. The level jumps about with the material (a peak landing on a note is loud), so use Output to trim.
+
+It removes most of the low end, so on a full mix or a bass, lower Mix.
+
+---
+
 ## Morph Filter
 
 **What I reach for it for:** filters that move by themselves: envelope sweeps on every note, auto-wah from the input, and smooth morphs between filter types.
@@ -490,6 +508,26 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Speed / Depth / Phase / Lag** — The LFO on the shift amount (up to ±200 Hz).
 - **Shape** — The LFO's wave. Square flips between two shifts; S&H jumps to a new one every cycle.
 - **Mix** — Dry/wet. Around 50% with a small Shift gives the classic "barber-pole phaser."
+
+---
+
+## Harmony
+
+**What I reach for it for:** turning a single line into a duet or a trio that stays in key, without programming the other parts.
+
+**Start here:** use it as an insert on a track playing a lead, one note at a time, with the project's key set. You get a third and a fifth above, panned either side.
+
+- **Amount (X)** — How loud the extra voices are. 30–40% is a hint; 70%+ is a full chord.
+- **Voice 1 (Y) / Voice 2** — The intervals. Third and fifth up is a triad. Third down and third up is close and sweet. Oct Down under a lead thickens it without adding harmony. Set a voice to Off for a duet.
+- **Balance** — Leans toward one voice.
+- **Key** (button) — On, the intervals bend to the scale, so nothing lands on a wrong note. Off for fixed intervals, which is what you want for parallel fifths or octaves on purpose.
+- **Detune / Width** — A few cents and some width make the voices sound like other players, not copies.
+- **Tone** — Turn it down so the harmonies sit behind the lead.
+- **Glide** — Higher, and a voice slides to its new interval when you change Voice 1 on the pad.
+- **Dry** — Down to 0 for the harmony alone.
+- **Chords** — What happens when you play more than one note. Thicken (the default) turns the voices into a gentle chorus, so chords just get wider. Octaves adds weight above and below. Top Note keeps harmonizing your melody while you hold a chord under it. Rest drops the voices out for chords, so the harmony only answers your single-note lines.
+
+It reads the track's notes to know where in the scale you are, and to shift cleanly. As a Live FX, where there are no notes to read, it still works but the voices are rougher and assume the root note. It's a little behind you (up to 30 ms), like a second player.
 
 ---
 
@@ -722,6 +760,36 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **Output** — Trim.
 
 On the pad, X is Drive and Y is Cutoff, so pushing right dirties it and pulling down closes the filter (or thins it, with HP on).
+
+---
+
+## Pump
+
+**What I reach for it for:** making a pad, a bass or a whole bus breathe with the kick, when there's no way to feed the kick in. Also plain rhythmic movement on anything sustained.
+
+**Start here:** the default ducks on every quarter note. Put it on a pad and start the song.
+
+- **Depth (X)** — How much. 40–60% is a mix trick you feel more than hear. 80%+ is the effect, on purpose.
+- **Curve (Y)** — The feel. Low is a quick, tight dip, good at fast tempos and for bass. High is the long, sucking swell of French house.
+- **Rate** — 1/4 for four-on-the-floor. 1/8 for a faster throb. 1/2 or 1 bar for slow swells.
+- **Offset** — If the thing you're ducking under isn't on the beat (an offbeat bass, a snare on 2 and 4), slide the dip to it.
+- **Trig** — Grid is the usual. Notes makes it duck on each note the track itself plays, which gives every note a soft attack. Touch lets you duck by hand from the pad.
+- **Lows / Split** (button) — Ducks only the low end. This is the tidy version: the kick gets its room and the top of the sound doesn't pump at all.
+- **Open / Shut** (buttons) — Open stops the pumping for a bar (a breakdown). Shut holds it down.
+
+## Thump
+
+**What I reach for it for:** kicks that have click but no weight, and giving anything percussive a low note that's in tune with the track.
+
+**Start here:** put it on a kick. Each hit gets a 50 Hz drop under it, moved to the project's root. Turn Level up until you feel it.
+
+- **Level (X)** — How much thump. It's added, so watch the low end doesn't get too hot: 30–50% is usually plenty.
+- **Pitch (Y) / Key** (button) — Where it lands. With Key on it snaps to the root, which is nearly always what you want under a bassline. Turn Key off to tune by ear, or to use it as a tom.
+- **Drop / Snap** — The front of it. Drop 2–3 with Snap high is a tight modern kick; Drop 1 with Snap low is a soft, round boom. Drop at 0 is just a sine note.
+- **Decay** — Short (80–150 ms) keeps out of the bass's way. Long (500 ms+) is an 808-style tail.
+- **Drive** — Adds harmonics. Without some, a 50 Hz thump vanishes on a phone or laptop.
+- **Trig / Sens** — Hits listens to the audio, and Sens sets how easily it fires: lower it if hats set it off, raise it if it misses soft kicks. On a track with more than a kick on it, switch to Notes (as an insert) and it fires on the track's notes exactly.
+- **Fire** (button) — A thump by hand. With Trig on Touch, the pad does the same.
 
 ---
 
