@@ -59,7 +59,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "tone",    "Tone",    1000.0f, 10000.0f, 6000.0f, mp_unit_hz,   mp_curve_exp },
 	{ "glide",   "Glide",   0.0f,  500.0f,  30.0f,   mp_unit_ms,      mp_curve_linear },
 	{ "chords",  "Chords",  0.0f,  3.0f,    0.0f,    mp_unit_choice,  mp_curve_linear },
-	TG_TOGGLE("key", "Key", 1.0f),
+	TG_TOGGLE("key", "In Key", 1.0f),
 };
 
 static const char* const k_voice_names[] =

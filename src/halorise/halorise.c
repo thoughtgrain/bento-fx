@@ -52,7 +52,7 @@
 #define kWindow		1500.0f		// The shifter's head spacing, ticks (62 ms)
 #define kModMax		6.0f		// Mod depth at 100%, ticks
 
-enum { kShimmer, kDecay, kRise, kInterval, kSize, kTone, kLowCut, kPre, kDetune, kDuck, kMix, kMod, kWidth, kFreeze, kWet, kParamCount };
+enum {kShimmer, kDecay, kRise, kInterval, kSize, kTone, kLowCut, kPre, kDetune, kMod, kWidth, kDuck, kMix, kFreeze, kWet, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -62,13 +62,13 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "intv",   "Interval", 0.0f,  3.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "size",   "Size",     0.4f,  1.0f,    0.85f,  mp_unit_percent, mp_curve_linear },
 	{ "tone",   "Tone",     1000.0f, 11000.0f, 6000.0f, mp_unit_hz,  mp_curve_exp },
-	{ "lowc",   "Low Cut",  20.0f, 1000.0f, 150.0f, mp_unit_hz,      mp_curve_exp },
+	{ "lowc",   "HPF",  20.0f, 1000.0f, 150.0f, mp_unit_hz,      mp_curve_exp },
 	{ "pre",    "Pre",      0.0f,  150.0f,  20.0f,  mp_unit_ms,      mp_curve_linear },
 	{ "detune", "Detune",   0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "duck",   "Duck",     0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "mix",    "Mix",      0.0f,  1.0f,    0.35f,  mp_unit_percent, mp_curve_linear },
 	{ "mod",    "Mod",      0.0f,  1.0f,    0.4f,   mp_unit_percent, mp_curve_linear },
 	{ "width",  "Width",    0.0f,  1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },
+	{ "duck",   "Duck",     0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
+	{ "mix",    "Mix",      0.0f,  1.0f,    0.35f,  mp_unit_percent, mp_curve_linear },
 	TG_TOGGLE("freeze", "Freeze", 0.0f),
 	TG_BUTTON("wet", "Wet"),			// Held: all wet, the dry out (a wash)
 };

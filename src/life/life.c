@@ -29,19 +29,19 @@
 
 #include "../tg_midi.h"
 
-enum { kRate, kNote, kSpread, kVoices, kEvolve, kSeed, kGate, kVel, kReseed, kFree, kParamCount };
+enum {kEvolve, kRate, kNote, kSpread, kVoices, kSeed, kGate, kVel, kReseed, kFree, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
+	{ "evolve", "Evolve",   0.0f, 1.0f,   1.0f,   mp_unit_percent, mp_curve_linear },
 	{ "rate",   "Rate",     0.0f, 12.0f,  3.0f,   mp_unit_choice,  mp_curve_linear },	// 1/16
 	{ "note",   "Note",     0.0f, 127.0f, 48.0f,  mp_unit_int,     mp_curve_linear },
-	{ "spread", "Spread",   1.0f, 3.0f,   2.0f,   mp_unit_int,     mp_curve_linear },	// Scale steps a row
+	{ "spread", "Step",   1.0f, 3.0f,   2.0f,   mp_unit_int,     mp_curve_linear },	// Scale steps a row
 	{ "voices", "Voices",   1.0f, 4.0f,   2.0f,   mp_unit_int,     mp_curve_linear },
-	{ "evolve", "Evolve",   0.0f, 1.0f,   1.0f,   mp_unit_percent, mp_curve_linear },
 	{ "seed",   "Seed",     0.1f, 0.6f,   0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "gate",   "Gate",     0.1f, 1.0f,   0.6f,   mp_unit_percent, mp_curve_linear },
 	{ "vel",    "Velocity", 1.0f, 127.0f, 100.0f, mp_unit_int,     mp_curve_linear },
-	{ "reseed", "Reseed",   0.0f, 1.0f,   0.0f,   mp_unit_button,  mp_curve_linear },
+	{ "reseed", "Reroll",   0.0f, 1.0f,   0.0f,   mp_unit_button,  mp_curve_linear },
 	{ "free",   "Free",     0.0f, 1.0f,   0.0f,   mp_unit_toggle,  mp_curve_linear },
 };
 

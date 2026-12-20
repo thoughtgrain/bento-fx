@@ -29,13 +29,13 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "reso",   "Reso",   0.0f,   1.0f,     0.3f,    mp_unit_percent, mp_curve_linear },
 	{ "drive",  "Drive",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "env",    "Env",    -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },	// The input's level moves it
-	{ "key",    "Keytrk", 0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
+	{ "key",    "Key Trk", 0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "speed",  "Speed",  0.125f, 64.0f,    4.0f,    mp_unit_none,    mp_curve_exp },	// Steps per LFO cycle
 	{ "depth",  "Depth",  -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "shape",  "Shape",  0.0f,   5.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "phase",  "Phase",  0.0f,   4.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "lag",    "Lag",    0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
-	{ "spread", "Spread", -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
+	{ "spread", "Width", -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 };
 
 

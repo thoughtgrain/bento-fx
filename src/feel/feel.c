@@ -37,20 +37,20 @@
 
 #include "../tg_midi.h"
 
-enum { kGrid, kForgive, kSwing, kLoosen, kVelRand, kVelCurve, kLength, kChance, kAccent, kAccAmt, kWave, kWaveTime, kWaveVel, kWavePitch, kParamCount };
+enum {kGrid, kForgive, kSwing, kLoosen, kVelRand, kVelCurve, kAccent, kAccAmt, kLength, kChance, kWave, kWaveTime, kWaveVel, kWavePitch, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "grid",    "Grid",     0.0f,  5.0f,  3.0f,  mp_unit_choice,  mp_curve_linear },	// 1/16
 	{ "forgive", "Forgive",  0.0f,  0.5f,  0.25f, mp_unit_percent, mp_curve_linear },
 	{ "swing",   "Swing",    0.5f,  0.75f, 0.5f,  mp_unit_percent, mp_curve_linear },
-	{ "loosen",  "Loosen",   0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
+	{ "loosen",  "Loose",   0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "velrand", "Vel Rand", 0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
-	{ "velcrv",  "Vel Crv",  -1.0f, 1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
-	{ "length",  "Length",   0.0f,  2.0f,  0.0f,  mp_unit_none,    mp_curve_linear },	// Grid steps; 0 = as played
-	{ "chance",  "Chance",   0.0f,  1.0f,  1.0f,  mp_unit_percent, mp_curve_linear },
+	{ "velcrv",  "Dynamics",  -1.0f, 1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "accent",  "Accent",   0.0f,  3.0f,  0.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "accamt",  "Acc Amt",  0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
+	{ "length",  "Gate",   0.0f,  2.0f,  0.0f,  mp_unit_none,    mp_curve_linear },	// Grid steps; 0 = as played
+	{ "chance",  "Chance",   0.0f,  1.0f,  1.0f,  mp_unit_percent, mp_curve_linear },
 	{ "wave",    "Wave",     0.0f,  3.0f,  2.0f,  mp_unit_choice,  mp_curve_linear },	// 1 bar
 	{ "wtime",   "Wv Time",  0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "wvel",    "Wv Vel",   -1.0f, 1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
@@ -61,7 +61,7 @@ static const char* const k_grid_names[] = { "Off", "1/8", "1/8t", "1/16", "1/16t
 static const float k_grid_beats[] = { 0.0f, 0.5f, 1.0f / 3.0f, 0.25f, 1.0f / 6.0f, 0.125f };
 static const char* const k_accent_names[] = { "Downbeat", "Backbeat", "Offbeat", "Beats" };
 static const char* const k_wave_names[] = { "1 beat", "2 beats", "1 bar", "2 bars" };
-static const char* const* const k_choices[kParamCount] = { k_grid_names, 0, 0, 0, 0, 0, 0, 0, k_accent_names, 0, k_wave_names, 0, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { k_grid_names, 0, 0, 0, 0, 0, k_accent_names, 0, 0, 0, k_wave_names, 0, 0, 0 };
 enum { acc_down, acc_back, acc_off, acc_beats };
 
 #define kLoosenSeconds	0.03f

@@ -46,7 +46,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "scale", "Scale", 0.0f,   4.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
 	{ "dep",   "Mod",   0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },	// Up to +-1 semitone
 	{ "spd",   "Speed", 0.05f,  10.0f,    0.5f,     mp_unit_hz,      mp_curve_exp },
-	{ "spread", "Spread", 0.0f,  1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
+	{ "spread", "Width", 0.0f,  1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 	{ "hpf",   "HPF",   20.0f,  4000.0f,  20.0f,    mp_unit_hz,      mp_curve_exp },
 	{ "lpf",   "LPF",   200.0f, 20000.0f, 20000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "mix",   "Mix",   0.0f,   1.0f,     0.5f,     mp_unit_percent, mp_curve_linear },

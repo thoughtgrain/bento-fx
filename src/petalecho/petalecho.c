@@ -30,7 +30,7 @@
 #define kHalfFrames		16384u						// Per channel: 341 ms of half-rate samples
 #define kMaxDelay		(2.0f * (float)kHalfFrames - 64.0f)
 
-enum { kFeedback, kTime, kDrive, kFilter, kWidth, kMod, kAge, kDuck, kMix, kSkew, kFreeze, kRunaway, kParamCount };
+enum {kFeedback, kTime, kDrive, kFilter, kWidth, kMod, kAge, kDuck, kSkew, kMix, kFreeze, kRunaway, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -42,8 +42,8 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "mod",   "Mod",    0.0f,  1.0f,  0.15f, mp_unit_percent, mp_curve_linear },
 	{ "age",   "Age",    0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "duck",  "Duck",   0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
-	{ "mix",   "Mix",    0.0f,  1.0f,  0.35f, mp_unit_percent, mp_curve_linear },
 	{ "skew",  "Skew",   -1.0f, 1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
+	{ "mix",   "Mix",    0.0f,  1.0f,  0.35f, mp_unit_percent, mp_curve_linear },
 	TG_TOGGLE("freeze", "Freeze", 0.0f),
 	TG_BUTTON("runaway", "Runaway"),	// Held: feedback past 100%, so it builds; let go and it decays
 };

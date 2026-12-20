@@ -29,7 +29,7 @@ enum { kLevel, kPitch, kDrop, kSnap, kDecay, kDrive, kSens, kTrig, kKey, kFire, 
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "level", "Level", 0.0f,  1.0f,   0.5f,   mp_unit_percent, mp_curve_linear },
+	{ "level", "Amount", 0.0f,  1.0f,   0.5f,   mp_unit_percent, mp_curve_linear },
 	{ "pitch", "Pitch", 30.0f, 150.0f, 50.0f,  mp_unit_hz,      mp_curve_exp },
 	{ "drop",  "Drop",  0.0f,  4.0f,   2.0f,   mp_unit_none,    mp_curve_linear },	// Octaves
 	{ "snap",  "Snap",  0.0f,  1.0f,   0.6f,   mp_unit_percent, mp_curve_linear },
@@ -37,7 +37,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "drive", "Drive", 0.0f,  1.0f,   0.2f,   mp_unit_percent, mp_curve_linear },
 	{ "sens",  "Sens",  0.0f,  1.0f,   0.5f,   mp_unit_percent, mp_curve_linear },
 	{ "trig",  "Trig",  0.0f,  2.0f,   0.0f,   mp_unit_choice,  mp_curve_linear },
-	TG_TOGGLE("key", "Key", 1.0f),
+	TG_TOGGLE("key", "In Key", 1.0f),
 	TG_BUTTON("fire", "Fire"),
 };
 

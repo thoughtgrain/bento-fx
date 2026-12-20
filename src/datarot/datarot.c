@@ -38,29 +38,29 @@
 #define kTicks		1440u			// The longest frame (60 ms) in 24 kHz ticks
 #define kBufShorts	(2u * 2u * kTicks)	// Two frames (this and the last), stereo
 
-enum { kLoss, kPktAmt, kSpeed, kBandwidth, kWeight, kPackets, kInverse, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kDropout, kParamCount };
+enum {kLoss, kPktAmt, kSpeed, kBandwidth, kWeight, kPackets, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kInverse, kDropout, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "loss",  "Loss",    0.0f, 1.0f,  0.55f, mp_unit_percent, mp_curve_linear },
-	{ "pamt",  "Pkt Amt", 0.0f, 1.0f,  0.15f, mp_unit_percent, mp_curve_linear },
+	{ "pamt",  "Drop Amt", 0.0f, 1.0f,  0.15f, mp_unit_percent, mp_curve_linear },
 	{ "speed", "Speed",   3.0f, 60.0f, 20.0f, mp_unit_ms,      mp_curve_exp },	// Frame length
-	{ "bw",    "Bandwdth", 2.0f, 8.0f, 7.0f,  mp_unit_int,     mp_curve_linear },	// Bands kept
+	{ "bw",    "Bands", 2.0f, 8.0f, 7.0f,  mp_unit_int,     mp_curve_linear },	// Bands kept
 	{ "weight", "Weight", 0.0f, 2.0f,  1.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "pkts",  "Packets", 0.0f, 2.0f,  1.0f,  mp_unit_choice,  mp_curve_linear },
-	TG_TOGGLE("inv", "Inverse", 0.0f),
 	{ "mix",   "Mix",     0.0f, 1.0f,  1.0f,  mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(5),
+	TG_TOGGLE("inv", "Inverse", 0.0f),
 	TG_BUTTON("dropout", "Dropout"),	// Held: packets drop out, all of them
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...)
 static const unsigned char k_mod_to[] = { kLoss, kSpeed, kBandwidth, kPktAmt, kMix };
-static const char* const k_mod_names[] = { "Off", "Loss", "Speed", "Bandwdth", "Pkt Amt", "Mix" };
+static const char* const k_mod_names[] = { "Off", "Loss", "Speed", "Bands", "Drop Amt", "Mix" };
 static const char* const k_weight_names[] = { "Dark", "Neutral", "Bright" };
 static const char* const k_packet_names[] = { "Clean", "Loss", "Repeat" };
 static const char* const* const k_choices[kParamCount] =
-	{ 0, 0, 0, 0, k_weight_names, k_packet_names, 0, 0, TG_MOD_CHOICES(k_mod_names), 0 };
+	{ 0, 0, 0, 0, k_weight_names, k_packet_names, 0, TG_MOD_CHOICES(k_mod_names), 0, 0 };
 
 static const float k_centers[kBands] = { 120.0f, 250.0f, 500.0f, 1000.0f, 2000.0f, 3500.0f, 6000.0f, 9000.0f };
 

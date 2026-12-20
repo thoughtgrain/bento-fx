@@ -32,7 +32,7 @@ enum { kSRR, kBits, kDrive, kCurve, kDither, kRate, kRing, kDrop, kFreeze, kFTim
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "srr",  "SRR",    1.0f,   64.0f,   4.0f,   mp_unit_none,    mp_curve_exp },	// Hold each sample this many frames
+	{ "srr",  "Rate Div",    1.0f,   64.0f,   4.0f,   mp_unit_none,    mp_curve_exp },	// Hold each sample this many frames
 	{ "br",   "Bits",   1.0f,   16.0f,   6.0f,  mp_unit_none,    mp_curve_linear },
 	{ "over", "Drive",  0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "curve", "Curve", 0.0f,   1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
@@ -40,15 +40,15 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "rate", "Rate",   1.0f,   5000.0f, 220.0f, mp_unit_hz,      mp_curve_exp },
 	{ "dep",  "Ring",   0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "drop", "Drop",   0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "frez", "Freeze", 0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	{ "ftim", "F.Time", 0.0f,   3.0f,    1.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "frez", "Stutter", 0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
+	{ "ftim", "St Time", 0.0f,   3.0f,    1.0f,   mp_unit_choice,  mp_curve_linear },
 	TG_MOD_PARAMS(8),
 	TG_BUTTON("hold", "Hold"),		// Held: every slot freezes (Freeze at 100%)
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Bits, SRR, Drive, Ring, Rate, Drop, Freeze, Dither
 static const unsigned char k_mod_to[] = { kBits, kSRR, kDrive, kRing, kRate, kDrop, kFreeze, kDither };
-static const char* const k_mod_names[] = { "Off", "Bits", "SRR", "Drive", "Ring", "Rate", "Drop", "Freeze", "Dither" };
+static const char* const k_mod_names[] = { "Off", "Bits", "Rate Div", "Drive", "Ring", "Rate", "Drop", "Stutter", "Dither" };
 
 static const char* const k_ftime_names[] = { "1/32", "1/16", "1/8", "Rand" };
 static const float k_ftime_steps[] = { 0.5f, 1.0f, 2.0f };

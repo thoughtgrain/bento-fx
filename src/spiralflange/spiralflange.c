@@ -41,7 +41,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "depth", "Depth", 0.0f,   1.0f,     0.7f,    mp_unit_percent, mp_curve_linear },
 	{ "tune",  "Tune",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "lpf",   "LPF",   500.0f, 20000.0f, 8000.0f, mp_unit_hz,      mp_curve_exp },
-	{ "spread", "Spread", 0.0f, 1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
+	{ "spread", "Width", 0.0f, 1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "sync",  "Sync",  0.0f,   7.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	TG_TOGGLE("thru", "Thru-0", 0.0f),
 };

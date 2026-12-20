@@ -27,20 +27,20 @@ enum { kDrive, kRect, kBias, kHPF, kLPF, kNoise, kNoiseFreq, kNoiseRes, kMix, kM
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "drv",  "Drive",  0.0f,   1.0f,     0.4f,     mp_unit_percent, mp_curve_linear },
-	{ "rect", "Rect",   0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
+	{ "rect", "Rectify",   0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 	{ "bias", "Bias",   0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 	{ "hpf",  "HPF",    -1.0f,  1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },	// - before, + after
 	{ "lpf",  "LPF",    200.0f, 20000.0f, 12000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "nois", "Noise",  0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
-	{ "nfrq", "N.Freq", 100.0f, 16000.0f, 4000.0f,  mp_unit_hz,      mp_curve_exp },
-	{ "nres", "N.Res",  0.0f,   1.0f,     0.3f,     mp_unit_percent, mp_curve_linear },
+	{ "nfrq", "N Freq", 100.0f, 16000.0f, 4000.0f,  mp_unit_hz,      mp_curve_exp },
+	{ "nres", "N Reso",  0.0f,   1.0f,     0.3f,     mp_unit_percent, mp_curve_linear },
 	{ "mix",  "Mix",    0.0f,   1.0f,     1.0f,     mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(9),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Drive, Rect, Bias, LPF, HPF, Noise, N.Freq, N.Res, Mix
 static const unsigned char k_mod_to[] = { kDrive, kRect, kBias, kLPF, kHPF, kNoise, kNoiseFreq, kNoiseRes, kMix };
-static const char* const k_mod_names[] = { "Off", "Drive", "Rect", "Bias", "LPF", "HPF", "Noise", "N.Freq", "N.Res", "Mix" };
+static const char* const k_mod_names[] = { "Off", "Drive", "Rectify", "Bias", "LPF", "HPF", "Noise", "N Freq", "N Reso", "Mix" };
 static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 
 typedef struct

@@ -85,7 +85,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "rate",   "Rate",   0.0f, 2.0f,   1.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "glide",  "Glide",  0.0f, 500.0f, 20.0f, mp_unit_ms,      mp_curve_linear },
 	{ "drift",  "Drift",  0.0f, 1.0f,   0.2f,  mp_unit_percent, mp_curve_linear },
-	{ "spread", "Spread", 0.0f, 1.0f,   0.3f,  mp_unit_percent, mp_curve_linear },
+	{ "spread", "Width", 0.0f, 1.0f,   0.3f,  mp_unit_percent, mp_curve_linear },
 	{ "mix",    "Mix",    0.0f, 1.0f,   1.0f,  mp_unit_percent, mp_curve_linear },
 	TG_BUTTON("smash", "Smash"),			// Held: every note glitches
 	TG_BUTTON("reroll", "Reroll"),			// Press: a new random set of tunings and habits

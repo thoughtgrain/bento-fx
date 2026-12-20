@@ -47,7 +47,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "brit",  "Bright",  0.0f,  1.0f,    0.6f,   mp_unit_percent, mp_curve_linear },
 	{ "pre",   "Pre",     0.0f,  150.0f,  10.0f,  mp_unit_ms,      mp_curve_linear },
 	{ "diff",  "Diffuse", 0.0f,  1.0f,    0.7f,   mp_unit_percent, mp_curve_linear },
-	{ "lowc",  "Low Cut", 20.0f, 1000.0f, 100.0f, mp_unit_hz,      mp_curve_exp },
+	{ "lowc",  "HPF", 20.0f, 1000.0f, 100.0f, mp_unit_hz,      mp_curve_exp },
 	{ "air",   "Air",     0.0f,  1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "mod",   "Mod",     0.0f,  1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "gate",  "Gate",    0.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },	// 0 = off

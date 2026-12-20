@@ -36,14 +36,14 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "toneb", "B Tone",  800.0f,  16000.0f, 3500.0f, mp_unit_hz,      mp_curve_exp },
 	{ "mode",  "Mode",    0.0f,    3.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "blend", "Blend",   0.0f,    1.0f,     0.7f,    mp_unit_percent, mp_curve_linear },
-	{ "level", "Level",   -12.0f,  12.0f,    0.0f,    mp_unit_db,      mp_curve_linear },
+	{ "level", "Output",   -12.0f,  12.0f,    0.0f,    mp_unit_db,      mp_curve_linear },
 	{ "mix",   "Mix",     0.0f,    1.0f,     1.0f,    mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(7),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...)
 static const unsigned char k_mod_to[] = { kDriveA, kToneA, kDriveB, kToneB, kBlend, kLevel, kMix };
-static const char* const k_mod_names[] = { "Off", "A Drive", "A Tone", "B Fuzz", "B Tone", "Blend", "Level", "Mix" };
+static const char* const k_mod_names[] = { "Off", "A Drive", "A Tone", "B Fuzz", "B Tone", "Blend", "Output", "Mix" };
 static const char* const k_mode_names[] = { "A > B", "B > A", "Parallel", "Ring" };
 static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, k_mode_names, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
 

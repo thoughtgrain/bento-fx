@@ -41,7 +41,7 @@
 
 #define kLineTicks		4096u		// 170 ms at 24 kHz: down to 20 Hz an octave below
 
-enum { kFreq, kFeedback, kDetune, kLPF, kLow, kEnv, kKeytrk, kSign, kBits, kSpeed, kDepth, kShape, kMix, kPhase, kInKey, kParamCount };
+enum {kFreq, kFeedback, kDetune, kLPF, kLow, kEnv, kKeytrk, kSign, kBits, kSpeed, kDepth, kShape, kPhase, kMix, kInKey, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -51,20 +51,20 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "lpf",    "LPF",    200.0f, 20000.0f, 20000.0f, mp_unit_hz,      mp_curve_exp },	// 20 kHz = open
 	{ "low",    "Low",    20.0f,  1000.0f,  20.0f,    mp_unit_hz,      mp_curve_exp },	// 20 Hz = everything goes through the comb
 	{ "env",    "Env",    -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },	// The input's level moves it
-	{ "key",    "Keytrk", 0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
+	{ "key",    "Key Trk", 0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 	{ "sign",   "Sign",   0.0f,   1.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
 	{ "bits",   "Bits",   4.0f,   16.0f,    16.0f,    mp_unit_none,    mp_curve_linear },	// The line's bits: 16 = clean
 	{ "speed",  "Speed",  0.125f, 64.0f,    8.0f,     mp_unit_none,    mp_curve_exp },	// Steps per cycle
 	{ "depth",  "Depth",  0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 	{ "shape",  "Shape",  0.0f,   5.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
-	{ "mix",    "Mix",    0.0f,   1.0f,     1.0f,     mp_unit_percent, mp_curve_linear },
 	{ "phase",  "Phase",  0.0f,   4.0f,     0.0f,     mp_unit_choice,  mp_curve_linear },
+	{ "mix",    "Mix",    0.0f,   1.0f,     1.0f,     mp_unit_percent, mp_curve_linear },
 	TG_TOGGLE("inkey", "In Key", 0.0f),			// Tune to the nearest note in the project's key
 };
 
 
 static const char* const k_sign_names[] = { "Plus", "Minus" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, k_sign_names, 0, 0, 0, k_tg_lfo_names, 0, k_tg_phase_names, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, 0, 0, 0, 0, k_sign_names, 0, 0, 0, k_tg_lfo_names, k_tg_phase_names, 0, 0 };
 
 typedef struct
 {

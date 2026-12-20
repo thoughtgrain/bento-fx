@@ -34,7 +34,7 @@
 #define kCells		16384u				// Stereo cells (one 32-bit word each)
 #define kFade		128.0f				// The loop's seam crossfade, in cells
 
-enum { kClock, kFeedback, kGlide, kTime, kLoop, kLength, kSpeed, kTone, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kRunaway, kParamCount };
+enum {kClock, kFeedback, kGlide, kTime, kLength, kSpeed, kTone, kMix, kMDest, kMDepth, kMRate, kMSync, kMShape, kLoop, kRunaway, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -42,12 +42,12 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "fdbk",   "Fdbk",   0.0f,   1.0f,     0.45f,   mp_unit_percent, mp_curve_linear },
 	{ "glide",  "Glide",  0.0f,   1.0f,     0.3f,    mp_unit_percent, mp_curve_linear },
 	{ "time",   "Time",   0.02f,  1.0f,     0.35f,   mp_unit_percent, mp_curve_exp },
-	TG_TOGGLE("loop", "Loop", 0.0f),
 	{ "length", "Length", 0.02f,  1.0f,     0.25f,   mp_unit_percent, mp_curve_exp },
-	{ "speed",  "Speed",  0.0f,   4.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
+	{ "speed",  "Play",  0.0f,   4.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "tone",   "Tone",   500.0f, 16000.0f, 6000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "mix",    "Mix",    0.0f,   1.0f,     0.4f,    mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(7),
+	TG_TOGGLE("loop", "Loop", 0.0f),
 	TG_BUTTON("runaway", "Runaway"),	// Held: feedback all the way, so it builds; let go and it decays
 };
 
@@ -61,7 +61,7 @@ static const float k_clock_hz[] =
 static const char* const k_speed_names[] = { "Forward", "Reverse", "Half", "Double", "Half Rev" };
 static const float k_speed[] = { 1.0f, -1.0f, 0.5f, 2.0f, -0.5f };
 static const char* const* const k_choices[kParamCount] =
-	{ k_clock_names, 0, 0, 0, 0, 0, k_speed_names, 0, 0, TG_MOD_CHOICES(k_mod_names), 0 };
+	{ k_clock_names, 0, 0, 0, 0, k_speed_names, 0, 0, TG_MOD_CHOICES(k_mod_names), 0, 0 };
 
 typedef struct
 {

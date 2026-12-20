@@ -41,8 +41,9 @@
 #include "../tg_midi.h"
 
 #define kLanes	4u
-enum { kCC1, kShape1, kRate1, kDepth1, kCenter1, kLaneParams = 5,
-	   kAmount = kLanes * kLaneParams, kRetrig, kOnce, kParamCount };
+// (Amount first, then the lanes: a lane's controls are at p + lane * kLaneParams + these)
+enum { kAmount, kCC1, kShape1, kRate1, kDepth1, kCenter1, kLaneParams = 5,
+	   kRetrig = 1 + kLanes * kLaneParams, kOnce, kParamCount };
 
 #define LANE(n, cc, shape, rate) \
 	{ "cc" #n,     "CC " #n,     1.0f, 119.0f, cc,    mp_unit_int,     mp_curve_linear }, \
@@ -53,11 +54,11 @@ enum { kCC1, kShape1, kRate1, kDepth1, kCenter1, kLaneParams = 5,
 
 static const mp_param_desc k_params[kParamCount] =
 {
+	{ "amount", "Amount",   0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
 	LANE(1, 1.0f,  0.0f, 3.0f),		// Mod wheel: a sine over 1 bar
 	LANE(2, 74.0f, 1.0f, 2.0f),		// 74 (by custom, brightness): a triangle over 2 bars
 	LANE(3, 71.0f, 6.0f, 1.0f),		// 71 (by custom, resonance): a drift over 4 bars
 	LANE(4, 10.0f, 5.0f, 5.0f),		// 10 (pan): a new value every beat
-	{ "amount", "Amount",   0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
 	{ "retrig", "Retrig",   0.0f, 1.0f, 0.0f, mp_unit_toggle,  mp_curve_linear },
 	{ "once",   "One Shot", 0.0f, 1.0f, 0.0f, mp_unit_toggle,  mp_curve_linear },
 };
@@ -66,7 +67,7 @@ static const char* const k_shape_names[] = { "Sine", "Triangle", "Ramp", "Saw", 
 static const char* const k_rate_names[] = { "8 bars", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/16" };
 static const float k_rate_beats[] = { 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f };
 #define LANE_CHOICES	0, k_shape_names, k_rate_names, 0, 0
-static const char* const* const k_choices[kParamCount] = { LANE_CHOICES, LANE_CHOICES, LANE_CHOICES, LANE_CHOICES, 0, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, LANE_CHOICES, LANE_CHOICES, LANE_CHOICES, LANE_CHOICES, 0, 0 };
 enum { shape_sine, shape_tri, shape_ramp, shape_saw, shape_square, shape_sh, shape_drift, shape_note, shape_velocity };
 
 #define kNoteMiddle	60.0f		// The Note shape: this note is Center ...

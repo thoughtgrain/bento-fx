@@ -55,7 +55,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "flut",  "Flutter",  0.0f,   1.0f,    0.2f,   mp_unit_percent, mp_curve_linear },
 	{ "sat",   "Saturate", 0.0f,   1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "model", "Model",    0.0f,   3.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
-	{ "gens",  "Gens",     1.0f,   10.0f,   1.0f,   mp_unit_none,    mp_curve_linear },
+	{ "gens",  "Copies",     1.0f,   10.0f,   1.0f,   mp_unit_none,    mp_curve_linear },
 	{ "stop",  "Stop",     0.0f,   3.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "hiss",  "Hiss",     0.0f,   1.0f,    0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "tone",  "Tone",     -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },

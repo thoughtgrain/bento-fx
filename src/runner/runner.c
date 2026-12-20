@@ -28,7 +28,7 @@ enum { kSpeed, kSteps, kReach, kRunVel, kGate, kDir, kChance, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "speed",  "Speed",   0.0f, 12.0f, 1.0f,  mp_unit_choice,  mp_curve_linear },	// 1/32
+	{ "speed",  "Rate",   0.0f, 12.0f, 1.0f,  mp_unit_choice,  mp_curve_linear },	// 1/32
 	{ "steps",  "Steps",   1.0f, 8.0f,  4.0f,  mp_unit_int,     mp_curve_linear },
 	{ "reach",  "Reach",   2.0f, 24.0f, 12.0f, mp_unit_int,     mp_curve_linear },	// Semitones
 	{ "runvel", "Run Vel", 0.1f, 1.0f,  0.6f,  mp_unit_percent, mp_curve_linear },

@@ -36,20 +36,20 @@
 #define TGM_KEYS	8
 #include "../tg_midi.h"
 
-enum { kBars, kCapture, kOverdub, kFree, kClear, kMode, kVary, kWait, kSlices, kShuffle, kParamCount };
+enum {kMode, kBars, kSlices, kVary, kWait, kCapture, kOverdub, kShuffle, kClear, kFree, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "bars",    "Bars",    0.0f, 3.0f, 1.0f, mp_unit_choice, mp_curve_linear },	// 2 bars
-	{ "capture", "Capture", 0.0f, 1.0f, 0.0f, mp_unit_button, mp_curve_linear },
-	{ "overdub", "Overdub", 0.0f, 1.0f, 0.0f, mp_unit_toggle, mp_curve_linear },
-	{ "free",    "Free",    0.0f, 1.0f, 0.0f, mp_unit_toggle, mp_curve_linear },
-	{ "clear",   "Clear",   0.0f, 1.0f, 0.0f, mp_unit_button, mp_curve_linear },
 	{ "mode",    "Mode",    0.0f, 1.0f, 0.0f, mp_unit_choice, mp_curve_linear },
+	{ "bars",    "Bars",    0.0f, 3.0f, 1.0f, mp_unit_choice, mp_curve_linear },	// 2 bars
+	{ "slices",  "Slices",  0.0f, 4.0f, 0.0f, mp_unit_choice, mp_curve_linear },
 	{ "vary",    "Vary",    0.0f, 1.0f, 0.4f, mp_unit_percent, mp_curve_linear },
 	{ "wait",    "Wait",    0.0f, 3.0f, 1.0f, mp_unit_choice, mp_curve_linear },	// 1 beat
-	{ "slices",  "Slices",  0.0f, 4.0f, 0.0f, mp_unit_choice, mp_curve_linear },
+	{ "capture", "Capture", 0.0f, 1.0f, 0.0f, mp_unit_button, mp_curve_linear },
+	{ "overdub", "Overdub", 0.0f, 1.0f, 0.0f, mp_unit_toggle, mp_curve_linear },
 	{ "shuffle", "Shuffle", 0.0f, 1.0f, 0.0f, mp_unit_button, mp_curve_linear },
+	{ "clear",   "Clear",   0.0f, 1.0f, 0.0f, mp_unit_button, mp_curve_linear },
+	{ "free",    "Free",    0.0f, 1.0f, 0.0f, mp_unit_toggle, mp_curve_linear },
 };
 
 static const char* const k_bars_names[] = { "1 bar", "2 bars", "4 bars", "8 bars" };
@@ -58,7 +58,7 @@ static const char* const k_mode_names[] = { "Loop", "Answer" };
 static const char* const k_wait_names[] = { "1/2 beat", "1 beat", "2 beats", "1 bar" };
 static const char* const k_slices_names[] = { "Off", "2", "4", "8", "16" };
 static const unsigned char k_slices[] = { 0, 2, 4, 8, 16 };
-static const char* const* const k_choices[kParamCount] = { k_bars_names, 0, 0, 0, 0, k_mode_names, 0, k_wait_names, k_slices_names, 0 };
+static const char* const* const k_choices[kParamCount] = { k_mode_names, k_bars_names, k_slices_names, 0, k_wait_names, 0, 0, 0, 0, 0 };
 
 #define kEvents		64u
 #define kPerBeat	960.0			// Remembered times are in 960ths of a beat

@@ -38,7 +38,7 @@
 
 #include "../tg_midi.h"
 
-enum { kCount, kRate, kPattern, kRamp, kGate, kPitch, kChance, kRepeat, kRoll, kRise, kRiseLen, kPressure, kParamCount };
+enum {kCount, kRate, kPattern, kRamp, kGate, kPitch, kChance, kRiseLen, kRepeat, kRoll, kRise, kPressure, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -49,10 +49,10 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "gate",    "Gate",    0.1f,   1.0f,  0.5f,  mp_unit_percent, mp_curve_linear },
 	{ "pitch",   "Pitch",   -12.0f, 12.0f, 0.0f,  mp_unit_int,     mp_curve_linear },
 	{ "chance",  "Chance",  0.0f,   1.0f,  1.0f,  mp_unit_percent, mp_curve_linear },
+	{ "riselen", "Rise Len", 0.0f,  2.0f,  1.0f,  mp_unit_choice,  mp_curve_linear },	// 2 bars
 	{ "repeat",  "Repeat",  0.0f,   1.0f,  0.0f,  mp_unit_toggle,  mp_curve_linear },
 	{ "roll",    "Roll",    0.0f,   1.0f,  0.0f,  mp_unit_button,  mp_curve_linear },
 	{ "rise",    "Rise",    0.0f,   1.0f,  0.0f,  mp_unit_button,  mp_curve_linear },
-	{ "riselen", "Rise Len", 0.0f,  2.0f,  1.0f,  mp_unit_choice,  mp_curve_linear },	// 2 bars
 	{ "press",   "Pressure", 0.0f,  1.0f,  0.0f,  mp_unit_toggle,  mp_curve_linear },
 };
 
@@ -60,7 +60,7 @@ static const char* const k_pattern_names[] = { "Even", "Burst", "Euclid", "Flam"
 static const char* const k_riselen_names[] = { "1 bar", "2 bars", "4 bars" };
 static const float k_rise_bars[] = { 1.0f, 2.0f, 4.0f };
 static const float k_rise_rates[] = { 1.0f, 0.5f, 0.25f, 0.125f };		// Beats: 1/4 to 1/32
-static const char* const* const k_choices[kParamCount] = { 0, k_tgm_div_names, k_pattern_names, 0, 0, 0, 0, 0, 0, 0, k_riselen_names, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, k_tgm_div_names, k_pattern_names, 0, 0, 0, 0, k_riselen_names, 0, 0, 0, 0 };
 static const float k_press_rates[] = { 0.5f, 0.25f, 0.125f, 0.0625f };		// Beats: 1/8 to 1/64
 #define kPressOn	8u			// Pressure (of 127) above which it counts as pressing
 enum { pat_even, pat_burst, pat_euclid, pat_flam };
