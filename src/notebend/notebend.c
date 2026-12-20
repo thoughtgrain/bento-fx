@@ -182,7 +182,7 @@ const mp_note_desc mp_notebend_desc =
 	kParamCount, k_params,
 	sizeof(notebend_state),
 	notebend_init, notebend_reset, notebend_process,
-	k_choices, "Thoughtgrain", MP_CATEGORY_OTHER,
+	k_choices, "Thoughtgrain", MP_CATEGORY_MODULATION,
 	{ 0, 0, 0, 0 }, MP_CC_PASS, 0, MP_MIDI_PASS,
 };
 

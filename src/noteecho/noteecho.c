@@ -133,7 +133,7 @@ const mp_note_desc mp_noteecho_desc =
 	kParamCount, k_params,
 	sizeof(noteecho_state),
 	noteecho_init, noteecho_reset, noteecho_process,
-	k_choices, "Thoughtgrain", MP_CATEGORY_OTHER,
+	k_choices, "Thoughtgrain", MP_CATEGORY_DELAY_LOOP,
 	{ 0, 0, 0, 0 }, MP_CC_PASS, 0, MP_MIDI_PASS,
 };
 

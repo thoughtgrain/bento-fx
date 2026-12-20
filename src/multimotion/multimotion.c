@@ -259,7 +259,7 @@ const mp_note_desc mp_multimotion_desc =
 	kParamCount, k_params,
 	sizeof(multimotion_state),
 	multimotion_init, multimotion_reset, multimotion_process,
-	k_choices, "Thoughtgrain", MP_CATEGORY_OTHER,
+	k_choices, "Thoughtgrain", MP_CATEGORY_MODULATION,
 	{ 0, 0, 0, 0 }, MP_CC_PASS, 0, MP_MIDI_PASS,
 };
 
