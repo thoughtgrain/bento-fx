@@ -999,7 +999,7 @@ A MIDI FX sits between a track's notes and its instrument. It gets everything th
 |---|---|---|
 | [Ratchet](#ratchet) | Arpeggiator | Turns each note into a roll: even, a burst, a Euclidean figure, or a flam. Rise is a build you hold |
 | [Motion Arp](#motion-arp) | Arpeggiator | An arpeggiator that also sends a controller in time with itself: a filter that plucks on every note, or opens over four bars |
-| [Note Echo](#note-echo) | Other | A delay for notes, with pitch steps in key and a bounce that speeds up |
+| [Note Echo](#note-echo) | Delay & Loop | A delay for notes, with pitch steps in key and a bounce that speeds up |
 | [Feel](#feel) | Other | Snaps your playing to the grid as you play, or loosens a stiff part; swing, accents, velocity, length, and a slow wave over the bar |
 | [Fill](#fill) | Generator | Plays a drum fill at the end of every few bars, made from the drums the pattern already uses, or whenever you hold its button |
 | [Life](#life) | Generator | A grid of cells lives by the Game of Life, and each pass across it plays as notes in key: patterns that grow, drift and settle |
@@ -1015,7 +1015,7 @@ A MIDI FX sits between a track's notes and its instrument. It gets everything th
 | [Latch](#latch) | Other | Notes keep sounding after you let go, until the next ones take their place |
 | [CC Motion](#cc-motion) | Modulation | A synced LFO sent as a MIDI controller, pitch bend or aftertouch |
 | [Multi Motion](#multi-motion) | Modulation | Four synced LFOs at once, each sending its own MIDI controller, with one Amount to ride |
-| [Note Bend](#note-bend) | Other | Every note slides into its pitch, from a fixed distance or from the last note |
+| [Note Bend](#note-bend) | Modulation | Every note slides into its pitch, from a fixed distance or from the last note |
 
 A few things hold for all of them:
 
@@ -1686,7 +1686,7 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
-- **Eight plugins moved in the browser.** Vista Chorus, Spiral Flange, Phase Blend and Freq Drift are now under **Modulation**, the category SDK 1.3 added for chorus, flanger and phaser. CC Motion and Multi Motion are under **Modulation** too, since modulation is what they do. Note Bend and Note Echo are under **Other**. Nothing else about them changed.
+- **Four effects moved in the browser.** Vista Chorus, Spiral Flange, Phase Blend and Freq Drift are now under **Modulation**, the category SDK 1.3 added for chorus, flanger and phaser.
 - **Recall 1.2: Capture does Clear's job too,** so the Clear button is gone and Recall's four buttons all fit on the track screen. Press Capture with a loop playing: if you've played something new over it, that becomes the loop; if not, the loop is dropped and it starts listening again. If a loop already holds all 64 notes it can remember, there's no room to keep what you play over it, and Capture leaves silence; press it again to reset.
 - **A tidy-up of names and order across the collection.** Nothing sounds different and saved projects are unaffected (controls are saved by a hidden key, which didn't change). The same idea now has the same name everywhere: for example Spread became **Width** on six effects, Low Cut and HP became **HPF**, Sense became **Sens**, Key became **In Key** on Harmony and Thump, and the knobs called Freeze on Bloom Field and Crumble are now **Pad** and **Stutter**, so Freeze only ever means the hold button. Cryptic labels were spelled out (SRR is **Rate Div**, Pkt Amt is **Drop Amt**, Gens is **Copies**, Crescend is **Swell**). Sixteen plugins had controls moved: Warm Strip's pad controls are now first, toggles that sat among knobs moved after them, Recall leads with Mode, and Life and Multi Motion lead with the control you ride. The full list of renames is in the pull request.
 - **Four new effects**, for forty-six. **Vowel** is a formant filter that slides through A, E, I, O and U. **Harmony** adds one or two voices a third, fifth or octave away, in the project's key; as an insert it reads the track's notes to pick the right interval and to shift cleanly. **Pump** ducks the level in time with the song (or on each note, or each touch), on everything or just the lows. **Thump** puts a tuned sine drop under every hit, in the project's key.
