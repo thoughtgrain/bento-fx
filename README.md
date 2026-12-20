@@ -32,14 +32,27 @@ New with SDK 1.3 are eight **MIDI FX**, which sit between a track's notes and it
 
 You need bento firmware 1.7.7 or later (plugin support for SDK 1.3). Older firmware refuses these plugins with "built for another SDK version": update the bento first.
 
-1. [Download this repo as a zip](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip) (or use the green **Code** button → **Download ZIP**) and unzip it. The plugins are in its [`Plugins/`](Plugins) folder. They're version 1.2, currently an alpha (see [How I tested them](#how-i-tested-them)).
-2. Copy the folders inside its `Plugins` folder into the `Plugins` folder at the root of your microSD card. If the card has no `Plugins` folder yet, copy the whole `Plugins` folder there.
-   **Merge, don't replace:** your card's `Plugins` folder may already hold other plugins (1010music's own, for example). Copy these folders in next to them.
-3. Put the card back in the bento. The plugins show up in the FX browser, listed by category with **Thoughtgrain** as the creator.
+1. [Download this repo as a zip](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip) (or use the green **Code** button → **Download ZIP**) and unzip it. Inside its [`Plugins/`](Plugins) folder is one folder, **`Thoughtgrain`**, which holds every plugin. They're version 1.2, currently an alpha (see [How I tested them](#how-i-tested-them)).
+2. **Updating from an earlier download? Delete the old folders first** (see [below](#updating-from-an-earlier-download)). They used to sit directly in `Plugins`, and the bento refuses a plugin it finds twice.
+3. Copy the `Thoughtgrain` folder into the `Plugins` folder at the root of your microSD card, so the card has `Plugins/Thoughtgrain/kitglitch/plugin.elf` and so on. If the card has no `Plugins` folder yet, make one (or copy the whole `Plugins` folder over).
+   **Merge, don't replace:** your card's `Plugins` folder may already hold other plugins (1010music's own, for example). Put `Thoughtgrain` in next to them.
+4. Put the card back in the bento. The plugins show up in the FX browser, listed by category with **Thoughtgrain** as the creator.
 
-The eight MIDI FX (Ratchet, Note Echo, Feel, Mutate, Euclid, Recall, CC Motion and Note Bend) are in the same `Plugins` folder and show up in a track's MIDI FX list instead.
+To update later, replace the card's `Plugins/Thoughtgrain` folder with the new one. Nothing else on the card is touched.
 
-You don't have to copy them all. Each effect is its own folder (Cloud Verb and Cloud Lite share one, and so do the five Tone Rings), so take only the ones you want.
+The eight MIDI FX (Ratchet, Note Echo, Feel, Mutate, Euclid, Recall, CC Motion and Note Bend) are in the same `Thoughtgrain` folder and show up in a track's MIDI FX list instead.
+
+### Updating from an earlier download
+
+Until now each plugin's folder sat directly in `Plugins` (`Plugins/kitglitch`, `Plugins/abyssverb` ...). They've moved into `Plugins/Thoughtgrain`, so they can't collide with another developer's folder of the same name and an update is one folder. The bento reads both places, so if the old folders stay it finds every plugin twice and refuses the second copy ("duplicate plugin id"), which may be the new one.
+
+So, once: delete these folders from the card's `Plugins` folder, then copy `Thoughtgrain` in. Leave anything that isn't on this list (other people's plugins, and the bento's own `index.xml`, `loaded.xml` and `crashed.txt`).
+
+`abyssverb`, `bandstack`, `bloomfield`, `ccmotion`, `clockshift`, `cloudverb`, `combtine`, `creasefilter`, `crumble`, `datarot`, `dusklp`, `echomemory`, `euclid`, `feel`, `freqdrift`, `grainshift`, `greathall`, `gritforge`, `halorise`, `hotecho`, `ironverb`, `keywarp`, `kitglitch`, `morphfilter`, `mutate`, `needledrop`, `notebend`, `noteecho`, `overtop`, `petalecho`, `phaseblend`, `precisioneq`, `punchshaper`, `ratchet`, `recall`, `ringbank`, `sixstring`, `spiralflange`, `squeeze`, `stepecho`, `stepgate`, `stripeq`, `swellpress`, `tapewow`, `tonering`, `twindrive`, `vistachorus`, `worncopy`
+
+(If my plugins are the only ones on the card, it's quicker to delete everything in `Plugins` and copy `Thoughtgrain` in.) Saved projects aren't affected: they find a plugin by its ID, not by where its file is.
+
+You don't have to copy them all. Each effect is its own folder inside `Thoughtgrain` (Cloud Verb and Cloud Lite share one, and so do the five Tone Rings), so take only the ones you want, and keep them inside a `Thoughtgrain` folder on the card.
 
 ## Live FX, track insert or MIDI FX
 
@@ -1277,8 +1290,9 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
 ## What's in this repo
 
 ```
-Plugins/              Built plugins: copy these folders to the SD card
-  <name>/plugin.elf
+Plugins/
+  Thoughtgrain/       Built plugins: copy this folder into the card's Plugins folder
+    <name>/plugin.elf
 src/
   tg_dsp.h            Shared DSP building blocks
   tg_ks.h             Plucked strings at half rate (Tone Ring, Six String)
@@ -1301,6 +1315,7 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **The plugins moved into one folder: `Plugins/Thoughtgrain`.** The bento now reads plugins two folders deep, so they're grouped under the creator's name: they can't collide with another developer's folder, and an update is one folder to replace. **If you're updating, delete the old folders from the card's `Plugins` folder first** (the list is in [Installing](#updating-from-an-earlier-download)), or the bento finds every plugin twice and refuses one copy. Saved projects aren't affected.
 - **Eight MIDI FX**, the first here (see [MIDI FX](#midi-fx)): **Ratchet** (rolls, bursts, Euclidean figures and flams from each note), **Note Echo** (a note delay with pitch steps and a bounce), **Feel** (live quantize with forgiveness, swing, loosen, velocity and length), **Mutate** (loops your last notes and slowly changes them), **Euclid** (Euclidean rhythms from held keys, or alone on a drum track), **Recall** (always listening: Capture loops the last bars you played), **CC Motion** (a synced LFO as a controller, pitch bend or aftertouch) and **Note Bend** (every note slides into pitch). They follow the tempo and the project's key, and none can leave a note hanging.
 - **New effect: Key Warp**, for synths. It follows the notes on the track and gives every key its own tuning (random sweet and sour keys, or just intonation, Pythagorean, meantone, quarter tones or a stretched piano on the project's root) and its own glitch habits: stutters, gates, reversed attacks, octave jumps and dives that land on the notes. Detune and Glitch are on the pad, with Smash and Reroll buttons. With no notes, hits in the audio stand in for them.
 - **Buttons, the project's key, and the cut controls back.** SDK 1.3 added buttons and the project's key, and it shows 32 controls after all, so the 16-control cap never came.
