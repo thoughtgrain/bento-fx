@@ -990,10 +990,9 @@ Two of these on two tracks with different Steps (16 against 12, say) is a polyrh
 **Start here:** start the song, play. When you like the last two bars, press Capture just after the bar ends. It loops what you played, in time.
 
 - **Bars** — How far back it reaches. Set it before you press Capture.
-- **Capture** (button) — Takes the last Bars bars, up to the nearest beat, so press it around the end of the phrase. Press it again later to take a newer phrase (after Clear).
-- **Overdub** (button) — Adds what you play to the loop, layer by layer. Turn it off and the loop is safe to play over.
+- **Capture** (button) — Takes the last Bars bars, up to the nearest beat, so press it around the end of the phrase. It's also how you move on. Play something new over the loop and press it again: the new playing becomes the loop. Press it without having played anything new and the loop is dropped, ready for the next idea.
+- **Overdub** (button) — Adds what you play to the loop, layer by layer. Turn it off and the loop is safe to play over. Overdubbed notes are part of the loop, so they don't count as "something new" for Capture.
 - **Free** (button) — The loop plays with the song stopped.
-- **Clear** (button) — Forgets everything and listens again.
 - **Slices / Shuffle** (button) — Variations on a loop you've captured. Set Slices to 4 or 8 and press Shuffle: the loop's pieces come back in a new order, some backwards. Press again for another. When one's good, leave it; Slices to Off is your original. 4 slices of a 1-bar loop moves whole beats around, which stays musical; 16 is closer to a scramble.
 - **Mode: Answer** — A different instrument altogether: call and response. Play a phrase and stop, and it plays it back a beat or so later, changed a little. **Vary** at 0 is an echo of the phrase; 30–50% keeps your rhythm and swaps notes around; at 100% it's only loosely related. **Wait** is how long a pause counts as "finished": 1 beat for quick trading, 1 bar if you leave gaps inside your phrases. It needs no button and no running song, so it's good for just playing.
 
