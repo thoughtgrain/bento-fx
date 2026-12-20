@@ -26,7 +26,7 @@ A few things hold for all of them, so I'll say them once:
 - Tape and vinyl: [Worn Copy](#worn-copy) · [Needle Drop](#needle-drop)
 - Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Twin Drive](#twin-drive) · [Warm Strip](#warm-strip) · [Over Top](#over-top) · [Step Gate](#step-gate)
 - EQ: [Precision EQ](#precision-eq)
-- [MIDI FX](#midi-fx): [Ratchet](#ratchet) · [Motion Arp](#motion-arp) · [Note Echo](#note-echo) · [Feel](#feel) · [Mutate](#mutate) · [Euclid](#euclid) · [Polyrhythm](#polyrhythm) · [Stages](#stages) · [Recall](#recall) · [Key](#key) · [Strum](#strum) · [Note Gate](#note-gate) · [Latch](#latch) · [CC Motion](#cc-motion) · [Multi Motion](#multi-motion) · [Note Bend](#note-bend)
+- [MIDI FX](#midi-fx): [Ratchet](#ratchet) · [Motion Arp](#motion-arp) · [Note Echo](#note-echo) · [Feel](#feel) · [Mutate](#mutate) · [Euclid](#euclid) · [Polyrhythm](#polyrhythm) · [Stages](#stages) · [Recall](#recall) · [Key](#key) · [Strum](#strum) · [Note Gate](#note-gate) · [Latch](#latch) · [CC Motion](#cc-motion) · [Multi Motion](#multi-motion) · [Note Bend](#note-bend) · [Fill](#fill) · [Runner](#runner) · [Life](#life)
 
 ---
 
@@ -793,7 +793,7 @@ On the pad, X is Drive and Y is Cutoff, so pushing right dirties it and pulling 
 
 These sit in a track's MIDI FX slot, between its notes and its instrument. They change what the instrument is told to play, so they work with any instrument on the track, and what they play isn't recorded: the sequencer keeps what you actually played. The [README](README.md#midi-fx) has every control's range and default.
 
-Two things I lean on with all of them. They stay in the project's key wherever they make or move a note, so set the key first. And the ones that make notes without you (Mutate, Euclid, Polyrhythm, Stages and Recall's loop) only play while the song plays unless you turn on Free, so nothing drones on when you hit stop.
+Two things I lean on with all of them. They stay in the project's key wherever they make or move a note, so set the key first. And the ones that make notes without you (Mutate, Euclid, Polyrhythm, Stages, Life and Recall's loop) only play while the song plays unless you turn on Free, so nothing drones on when you hit stop.
 
 ## Ratchet
 
@@ -810,6 +810,7 @@ Two things I lean on with all of them. They stay in the project's key wherever t
 - **Repeat** (button) — Hold a pad and it keeps hitting at Rate: a note repeat.
 - **Roll** (button) — Hold it and everything rolls. Leave Chance at 0 and Roll becomes the fill button.
 - **Rise** (button) / **Rise Len** — The build before a drop. Hold Rise and play (or let the sequencer play) a snare: it rolls in quarters, then 8ths, 16ths and 32nds, getting louder, and reaches the top after Rise Len. Let go on the downbeat. I set Rise Len to the length of the build (2 bars usually) and press Rise exactly that far before the drop. It rolls whatever note came last, so on a busy drum track it follows the pattern around; on a track with just the snare it's clean.
+- **Pressure** (button) — For a keyboard or pad controller with aftertouch. Turn it on, hold a note and lean in: it starts rolling, and pressing harder goes from 8ths up to 64ths and gets louder. It's the most playable way to do a roll, because the speed is in your finger.
 
 ## Motion Arp
 
@@ -854,6 +855,33 @@ Depth starts at 0, where it sends nothing at all, so it never touches a controll
 - **Chance** — Thins a part out. 70% on a busy hat line leaves holes in it.
 - **Accent / Acc Amt** — Leans on places in the bar. Backbeat at 40% makes a flat hat line nod on 2 and 4; Offbeat lifts the "and"s for a house feel; Downbeat marks the one. It works on the sequencer's notes as well as yours, so it's a quick way to give a programmed part dynamics.
 - **Wave / Wv Time / Wv Vel / Wv Pitch** — A slow rise and fall across a beat, a bar or two. Wv Vel at 30–50% over 1 bar makes a part swell into the middle of every bar and fall away. Wv Time at 20–40% lets it drag there and catch up, which reads as a player leaning back. Wv Pitch is the odd one: at +3 or +5 over 2 bars, a repeated note climbs the scale and comes home. Keep Wv Time low on drums that have to stay tight.
+
+## Fill
+
+**What I reach for it for:** a drum track that doesn't sound like a four-bar loop. Every fourth bar ends with a fill I didn't have to program, and it's made of the drums already playing, so it fits.
+
+**Start here:** put it on a drum track and play the song. At the end of bar 4 it plays a one-beat fill up through the kit.
+
+- **Every / Length** — How often and how long. 4 bars and 1 beat is a light touch. 8 bars and 2 beats is a proper fill at the end of each phrase. 1 bar and 1/2 beat is a little pickup into every bar.
+- **Style** — Climb and Fall are tom runs, in whatever the kit's pads are. Roll is a snare roll if the snare came last. Scatter is the messy one. Build speeds up, for the end of a section.
+- **Rate** — 1/16 is a normal fill; 1/32 is frantic.
+- **Density** — Under 100% knocks hits out, so fills aren't all the same.
+- **Crescend** — Fills that grow into the downbeat. Turn it down for flat, machine-like fills.
+- **Replace** (button) — On, the beat stops for the fill, like a drummer. Off, the fill plays over the beat.
+- **Fill** (button) — A fill now, for as long as you hold it. Set Every to Off and the button is the only way, for playing fills by hand.
+
+## Life
+
+**What I reach for it for:** something to play against. It's never the same twice, but it isn't random either: shapes hold for a while, move across the bar and break up.
+
+**Start here:** start the song. It plays two-note chords in key from its own grid. Hold a key to move it; press Reseed if it's settled into something dull.
+
+- **Rate** — 1/16 gives a pass every half bar. Slower (1/8) is more like a chord sequence.
+- **Spread / Voices** — Spread 2 with Voices 2–3 gives stacked thirds, so it sounds harmonic. Spread 1 with Voices 1 is a wandering melody.
+- **Evolve** — The control to ride. At 100% it changes every pass. At 30–50% you get a pattern for a bar or two before it moves on. Turn it to 0 when you hear one you like and it loops until you turn it back up.
+- **Seed** — Low (15–20%) starts sparse and often dies quickly; high (40–50%) starts crowded.
+- **Reseed** (button) — A new start.
+- **Note / Velocity / Gate / Free** — Where it sits, how hard, how long, and whether it plays with the song stopped.
 
 ## Mutate
 
@@ -919,6 +947,20 @@ It's a looper for a session, not a recorder: the loop isn't saved with the proje
 
 On a synth track, hold a chord: each lane takes one of its notes, and the chord turns into a slowly shifting pattern. It stops when you let go.
 
+## Runner
+
+**What I reach for it for:** ornament. A plain melody gets little runs into its notes, like a player filling in between them.
+
+**Start here:** play two notes a fifth apart, slowly. The second arrives after a quick run up the scale.
+
+- **Speed / Steps** — Together these are how long the run is, and that's how late the note lands. 1/32 with 2–3 steps is a grace run you barely notice as late. 1/16 with 6–8 steps is a slow, obvious glissando.
+- **Reach** — Stops it running across big leaps. At 12 it runs within an octave and leaves wider jumps alone.
+- **Run Vel** — Keep the run under the note (40–60%) so the note still reads as the arrival.
+- **Dir** — Up only is a classic: runs up into high notes, none coming down.
+- **Chance** — At 30–50% only some leaps get one, which sounds more like a choice.
+
+It's better on leads and arps than on anything that has to be dead on the beat.
+
 ## Stages
 
 **What I reach for it for:** bass lines and sequences made by moving a few sliders instead of programming steps. It's quick to get somewhere I wouldn't have written.
@@ -944,7 +986,7 @@ Hold a key and the whole line moves to start from that note, so you can play the
 - **Lock** — Snap fixes wrong notes; Filter drops them, which is better for fast playing where a snapped note would double its neighbour. Off if you only want the harmony.
 - **Shift** — Moves everything by scale steps. Automating nothing, just turning it: 0, then −2, then −4 walks a riff down the scale and it's always in key.
 - **Follow / Hold / Base** (buttons) — The one I like most. Sequence a one-bar riff in the key's root, turn Follow on, and now the keys you play don't sound: they move the riff. Play the root, the fourth, the fifth. With Hold on (the default) it stays where you put it; off, it comes home when you let go. Base is the key that means "where it was written", middle C unless you change it.
-- **Harmony / H Chance / H Level** — 3rd or 5th for thickness, Triad to turn single notes into chords, Octave for weight. H Chance at 30–50% adds it only now and then, which sounds less mechanical. Turn H Level down so the harmony sits behind the note.
+- **Harmony / H Chance / H Level** — 3rd or 5th for thickness, Triad to turn single notes into chords, Octave for weight. H Chance at 30–50% adds it only now and then, which sounds less mechanical. Turn H Level down so the harmony sits behind the note. 7th and 9th turn one finger into jazz chords; Open is the wide voicing that suits pads. **Invert** moves the chord's bottom notes up an octave, which changes its colour without changing the chord: try 1 or 2 when a chord sounds muddy low down.
 
 ## Strum
 
@@ -997,6 +1039,7 @@ Playing live, it waits 10 ms to collect the chord, which you may feel on fast si
 - **Depth / Center** — How far it swings and around where. Set Center where the control normally sits.
 - **Retrig** (button) — Off, it's locked to the song. On, each note starts the shape again, so a Saw becomes an envelope on every note.
 - **One Shot** (button) — The shape runs once per note and stops where it ended. Ramp with Dest on Pressure is aftertouch that grows as you hold a pad, for instruments that answer it. Saw is a filter that closes after each note and stays closed until the next.
+- **Shape: Note / Velocity** — Not LFOs. Note makes the controller follow the pitch you play: brighter as you go up, the way a synth's keyboard tracking works. Velocity makes it follow how hard you hit: map it to a filter or a decay and soft notes are darker or shorter. Depth sets how much, and negative isn't possible, so for "harder is darker" set it up at the instrument.
 
 ## Multi Motion
 
@@ -1004,7 +1047,7 @@ Playing live, it waits 10 ms to collect the chord, which you may feel on fast si
 
 **Start here:** map four things on the track's instrument to four controller numbers and set CC 1–4 to match. Then turn Depth 1 up, listen, and add the others one at a time. Nothing is sent until a Depth comes up.
 
-- **CC / Shape / Rate / Depth / Center (per lane)** — Each lane is a small CC Motion. Give them different Rates on purpose: 1 bar, 2 bars, 4 bars and 1/4 against each other don't line up for a long time, so the sound keeps changing without sounding random. Slow shapes (Sine, Triangle, Drift) on tone controls; S&H on something that can jump, like pan or a sample start.
+- **CC / Shape / Rate / Depth / Center (per lane)** — Each lane is a small CC Motion. Give them different Rates on purpose: 1 bar, 2 bars, 4 bars and 1/4 against each other don't line up for a long time, so the sound keeps changing without sounding random. Slow shapes (Sine, Triangle, Drift) on tone controls; S&H on something that can jump, like pan or a sample start. The **Note** and **Velocity** shapes aren't LFOs: a lane set to Note makes its controller follow how high you play (keyboard tracking for a filter), and Velocity how hard.
 - **Amount** — All four Depths at once. Set the lanes up at full strength, then ride Amount: 0 is the plain sound, 100% is everything moving. It's the control I'd put under a finger.
 - **Retrig** (button) — Every note restarts all four, so each note gets the same combined shape: a patch that evolves the same way every time you play.
 - **One Shot** (button) — Each lane runs once per note and holds. Four envelopes of different lengths from one note: a Saw at 1/8 on the filter, a Ramp at 1 bar on something slow.

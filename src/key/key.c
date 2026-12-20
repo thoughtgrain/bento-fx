@@ -19,8 +19,11 @@
 //  chord progression you play with a finger.
 //
 //  Harmony adds a second voice in key (a third or a fifth above, an octave,
-//  both for a triad, or below), H Chance how often, and H Level how loud
-//  it is next to the note.
+//  both for a triad, or below), or a whole chord: 7th and 9th stack thirds
+//  on the triad, and Open spreads a triad wide (the fifth, and the third an
+//  octave up). H Chance is how often, and H Level how loud it is next to
+//  the note. Invert turns the chord over: at 1 its lowest note goes up an
+//  octave, at 2 the lowest two, and so on.
 //
 //  A project with no scale counts as major for the steps, and Lock has
 //  nothing to do.
@@ -28,7 +31,7 @@
 
 #include "../tg_midi.h"
 
-enum { kLock, kShift, kFollow, kHold, kBase, kHarmony, kHChance, kHLevel, kParamCount };
+enum { kLock, kShift, kFollow, kHold, kBase, kHarmony, kHChance, kHLevel, kInvert, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -37,16 +40,17 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "follow",  "Follow",   0.0f,   1.0f,   0.0f,  mp_unit_toggle,  mp_curve_linear },
 	{ "hold",    "Hold",     0.0f,   1.0f,   1.0f,  mp_unit_toggle,  mp_curve_linear },
 	{ "base",    "Base",     0.0f,   127.0f, 60.0f, mp_unit_int,     mp_curve_linear },
-	{ "harmony", "Harmony",  0.0f,   6.0f,   1.0f,  mp_unit_choice,  mp_curve_linear },	// 3rd
+	{ "harmony", "Harmony",  0.0f,   9.0f,   1.0f,  mp_unit_choice,  mp_curve_linear },	// 3rd
 	{ "hchance", "H Chance", 0.0f,   1.0f,   1.0f,  mp_unit_percent, mp_curve_linear },
 	{ "hlevel",  "H Level",  0.0f,   1.0f,   0.7f,  mp_unit_percent, mp_curve_linear },
+	{ "invert",  "Invert",   0.0f,   3.0f,   0.0f,  mp_unit_int,     mp_curve_linear },
 };
 
 static const char* const k_lock_names[] = { "Off", "Snap", "Filter" };
-static const char* const k_harmony_names[] = { "Off", "3rd", "5th", "Octave", "Triad", "3rd Below", "Oct Below" };
-static const char* const* const k_choices[kParamCount] = { k_lock_names, 0, 0, 0, 0, k_harmony_names, 0, 0 };
+static const char* const k_harmony_names[] = { "Off", "3rd", "5th", "Octave", "Triad", "3rd Below", "Oct Below", "7th", "9th", "Open" };
+static const char* const* const k_choices[kParamCount] = { k_lock_names, 0, 0, 0, 0, k_harmony_names, 0, 0, 0 };
 enum { lock_off, lock_snap, lock_filter };
-enum { harm_off, harm_third, harm_fifth, harm_octave, harm_triad, harm_third_below, harm_octave_below };
+enum { harm_off, harm_third, harm_fifth, harm_octave, harm_triad, harm_third_below, harm_octave_below, harm_seventh, harm_ninth, harm_open };
 
 typedef struct
 {
@@ -162,32 +166,60 @@ static void key_process(void* state, mp_note_block* blk)
 
 		unsigned src = tgm_key_down(&st->keys, evt->note, evt->channel);
 		float len = src ? TGM_HELD : 0.25f;
-		tgm_add(&st->pool, 0.0f, len, note, evt->velocity, evt->channel, evt->flags, src);
 
-		unsigned harmony = tgm_choice(p[kHarmony], 6u);
-		if (harmony == harm_off  ||  p[kHChance] <= tgm_rnd(&st->seed))
-			continue;
-		float vel = (float)evt->velocity * tgm_clampf(p[kHLevel], 0.0f, 1.0f);
-		int with[2] = { -1, -1 };
-		switch (harmony)
+		// The chord: the note, and what Harmony adds to it
+		int tones[5] = { note, -1, -1, -1, -1 };
+		unsigned harmony = tgm_choice(p[kHarmony], 9u);
+		if (harmony != harm_off  &&  tgm_rnd(&st->seed) < p[kHChance])
+			switch (harmony)
+			{
+				case harm_third:		tones[1] = move_steps(tr, note, 2); break;
+				case harm_fifth:		tones[1] = move_steps(tr, note, 4); break;
+				case harm_octave:		tones[1] = note + 12; break;
+				case harm_third_below:	tones[1] = move_steps(tr, note, -2); break;
+				case harm_octave_below:	tones[1] = note - 12; break;
+				case harm_open:			tones[1] = move_steps(tr, note, 4); tones[2] = move_steps(tr, note, 2) + 12; break;
+				default:				// A triad, and for 7th and 9th the thirds stacked on it
+					tones[1] = move_steps(tr, note, 2);
+					tones[2] = move_steps(tr, note, 4);
+					if (harmony == harm_seventh  ||  harmony == harm_ninth)
+						tones[3] = move_steps(tr, note, 6);
+					if (harmony == harm_ninth)
+						tones[4] = move_steps(tr, note, 8);
+					break;
+			}
+
+		// Invert: the lowest note goes up an octave, that many times
+		unsigned chord = 0;
+		for (unsigned h = 1; h < 5u; h++)
+			chord |= (0 <= tones[h]  &&  tones[h] <= 127);
+		for (unsigned turn = tgm_choice(p[kInvert], 3u); chord  &&  0u < turn; turn--)
 		{
-			case harm_third:		with[0] = move_steps(tr, note, 2); break;
-			case harm_fifth:		with[0] = move_steps(tr, note, 4); break;
-			case harm_octave:		with[0] = note + 12; break;
-			case harm_triad:		with[0] = move_steps(tr, note, 2); with[1] = move_steps(tr, note, 4); break;
-			case harm_third_below:	with[0] = move_steps(tr, note, -2); break;
-			default:				with[0] = note - 12; break;
+			unsigned lowest = 0;
+			for (unsigned h = 1; h < 5u; h++)
+				if (0 <= tones[h]  &&  tones[h] <= 127  &&  tones[h] < tones[lowest])
+					lowest = h;
+			if (tones[lowest] + 12 <= 127)
+				tones[lowest] += 12;
 		}
-		for (unsigned h = 0; h < 2u; h++)
-			if (0 <= with[h]  &&  with[h] <= 127  &&  with[h] != note)
-				tgm_add(&st->pool, 0.0f, len, with[h], vel, evt->channel, evt->flags, src);
+
+		float vel = (float)evt->velocity * tgm_clampf(p[kHLevel], 0.0f, 1.0f);
+		tgm_add(&st->pool, 0.0f, len, tones[0], evt->velocity, evt->channel, evt->flags, src);
+		for (unsigned h = 1; h < 5u; h++)
+		{
+			unsigned twice = 0;
+			for (unsigned g = 0; g < h; g++)
+				twice |= (tones[g] == tones[h]);
+			if (0 <= tones[h]  &&  tones[h] <= 127  &&  !twice)
+				tgm_add(&st->pool, 0.0f, len, tones[h], vel, evt->channel, evt->flags, src);
+		}
 	}
 	tgm_step(&st->pool, &st->keys, blk, at, blk->frames, bps);
 }
 
 const mp_note_desc mp_key_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.key", "Key", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.key", "Key", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	sizeof(key_state),
 	key_init, key_reset, key_process,

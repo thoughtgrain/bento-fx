@@ -13,6 +13,8 @@
 //   set changes a control at a beat (a button press, say). stop=1 leaves
 //   the transport stopped (the clock still runs).
 //
+//   touch=40@1,0@2 sends channel pressure (to a plugin that takes it).
+//
 // note fuzz seed blocks [key=value ...]
 //   Random playing (some notes played, some from the sequencer), controls, buttons, tempo, key and block sizes, with the
 //   transport starting, stopping and jumping. Every note out must be valid,
@@ -55,6 +57,10 @@ static int by_offset(const void* a, const void* b)
 }
 
 // One block. Returns the events out, sorted as the host would; print != 0 lists them.
+// Channel pressure to hand the plugin in the next block (if it takes it)
+static mp_midi_evt g_midi_in[4];
+static unsigned g_midi_in_count;
+
 static void block(mp_note_evt* in, unsigned in_count, unsigned frames, double sample_beats, int print, const char* what)
 {
 	mp_note_evt out[MP_MAX_NOTES_OUT + 8];
@@ -68,6 +74,9 @@ static void block(mp_note_evt* in, unsigned in_count, unsigned frames, double sa
 	blk.frames = frames; blk.params = g_params; blk.params_changed = 0xFFFFFFFFu; blk.transport = &g_tr;
 	blk.cc_out = cc; blk.cc_out_max = MP_MAX_CCS;
 	blk.midi_out = midi; blk.midi_out_max = MP_MAX_MIDI;
+	if (d->midi_in & (1u << MP_MIDI_CHANNEL_PRESSURE))
+		blk.midi_in = g_midi_in, blk.midi_in_count = g_midi_in_count;
+	g_midi_in_count = 0;
 	d->process(g_state, &blk);
 
 	if (blk.out_max < blk.out_count  ||  blk.cc_out_max < blk.cc_out_count  ||  blk.midi_out_max < blk.midi_out_count)
@@ -159,6 +168,8 @@ static int run(int argc, char** argv)
 {
 	struct { double at, len; int note, vel, flags; int sent_on, sent_off; } notes[128];
 	struct { double at; int param; float value; int done; } sets[96];
+	struct { double at; int value; int done; } presses[32];
+	int press_count = 0;
 	int note_count = 0, set_count = 0;
 	double beats = 8.0;
 	start();
@@ -189,6 +200,14 @@ static int run(int argc, char** argv)
 				notes[note_count].len = len ? atof(len + 1) : 0.25;
 				notes[note_count].sent_on = notes[note_count].sent_off = 0;
 				note_count++;
+			}
+		else if (!strcmp(argv[a], "touch"))			// touch=value@beat,...: channel pressure in
+			for (char* t = strtok(eq + 1, ","); t  &&  press_count < 32; t = strtok(NULL, ","))
+			{
+				char* at = strchr(t, '@');
+				presses[press_count].value = atoi(t);
+				presses[press_count].at = at ? atof(at + 1) : 0.0;
+				presses[press_count++].done = 0;
 			}
 		else if (!strcmp(argv[a], "set"))
 			for (char* t = strtok(eq + 1, ","); t  &&  set_count < 96; t = strtok(NULL, ","))
@@ -232,6 +251,13 @@ static int run(int argc, char** argv)
 				notes[n].sent_off = 1;
 			}
 		}
+		for (int s = 0; s < press_count; s++)
+			if (!presses[s].done  &&  presses[s].at < g_tr.beat_pos + 128.0 * sb)
+			{
+				g_midi_in[0] = (mp_midi_evt){ 0, 0, MP_MIDI_CHANNEL_PRESSURE, 0, 0, (unsigned short)presses[s].value };
+				g_midi_in_count = 1;
+				presses[s].done = 1;
+			}
 		block(in, in_count, 128, sb, 1, "run");
 	}
 	if (g_bad)
@@ -316,6 +342,11 @@ static int fuzz(int argc, char** argv)
 				held[slot] = 0;
 			}
 		}
+		if (fz_rnd() % 150 == 0)
+		{
+			g_midi_in[0] = (mp_midi_evt){ 0, 0, MP_MIDI_CHANNEL_PRESSURE, 0, 0, (unsigned short)((fz_rnd() % 3 == 0) ? 0 : fz_rnd() % 128) };
+			g_midi_in_count = 1;
+		}
 		block(in, in_count, frames, g_tr.beats_per_sample, 0, "fuzz");
 	}
 
@@ -340,6 +371,8 @@ static int fuzz(int argc, char** argv)
 	g_tr.state = MP_TRANSPORT_STOPPED;
 	g_tr.tempo_bpm = 120.0f;
 	g_tr.beats_per_sample = 120.0 / (60.0 * 48000.0);
+	g_midi_in[0] = (mp_midi_evt){ 0, 0, MP_MIDI_CHANNEL_PRESSURE, 0, 0, 0 };		// ... and the pressure comes off
+	g_midi_in_count = 1;
 	block(in, in_count, 128, g_tr.beats_per_sample, 0, "release");
 	for (int b = 0; b < 15000; b++)
 		block(in, 0, 128, g_tr.beats_per_sample, 0, "after");

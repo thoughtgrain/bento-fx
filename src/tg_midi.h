@@ -403,4 +403,37 @@ static inline void tgm_pass(mp_note_block* blk, const mp_note_evt* evt)
 	mp_note_out(blk, tgm_offset(blk, evt), evt->type, evt->channel, evt->note, evt->velocity, evt->flags);
 }
 
+//-----------------------------------------------------------------------------
+// Scale steps. A project with no scale counts as major.
+//-----------------------------------------------------------------------------
+
+// Whether a note is in the scale
+static inline unsigned tgm_in_scale(const mp_transport* tr, int note)
+{
+	unsigned mask = tr->scale_mask & 0xFFFu;
+	if (mask == 0u)
+		mask = 0xAB5u;
+	int degree = (note - (int)(tr->key_root % 12u)) % 12;
+	if (degree < 0)
+		degree += 12;
+	return (mask >> degree) & 1u;
+}
+
+// A note moved by that many steps of the scale. (One that's out of the
+// scale starts from the scale note below it.)
+static inline int tgm_move_steps(const mp_transport* tr, int note, int steps)
+{
+	for (int d = 0; d < 12  &&  !tgm_in_scale(tr, note); d++)
+		note--;
+	for (; 0 < steps  &&  note < 127; steps--)
+		for (int d = 0; d < 12  &&  note < 127; d++)
+			if (tgm_in_scale(tr, ++note))
+				break;
+	for (; steps < 0  &&  0 < note; steps++)
+		for (int d = 0; d < 12  &&  0 < note; d++)
+			if (tgm_in_scale(tr, --note))
+				break;
+	return note;
+}
+
 #endif // TG_MIDI_H
