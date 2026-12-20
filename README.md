@@ -1,10 +1,10 @@
 # bento-fx
 
-Forty-one audio effect plugins and fourteen MIDI FX for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
+Forty-two audio effect plugins and fourteen MIDI FX for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
 
 The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Almost every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**; Over Top, Cloud Verb, Tone Ring and Six String are pad-only, and Cloud Lite is insert-only. Every one that can be an insert fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only "over the top" three-band squash (**Over Top**), a resonant filterbank (**Ring Bank**), a lush modulated reverb in two sizes (**Cloud Verb** and **Cloud Lite**), two pad-only string effects (**Tone Ring**, a resonator you slide through a scale, and **Six String**, plucked strings the sound plays), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
 
-New with SDK 1.3 are fourteen **MIDI FX**, which sit between a track's notes and its instrument and change what it plays: **Ratchet** (rolls and flams from each note), **Note Echo** (a delay for notes), **Feel** (tightens your playing onto the grid as you play, or loosens a stiff part), **Mutate** (loops your last notes and slowly changes them), **Euclid** (Euclidean rhythms), **Recall** (always listening: one button loops the last bars you played), **CC Motion** (a synced LFO sent as a MIDI controller), **Note Bend** (every note slides into pitch), **Key** (keeps notes in key, moves a pattern to the key you play, adds a harmony), **Note Gate** (lets notes through by rhythm, by bar or by hand), **Strum** (spreads a chord out in time), **Latch** (notes hold until the next ones), **Polyrhythm** (four Euclidean lanes of different lengths) and **Stages** (an eight-stage sequencer of pitches and counts). They follow the tempo and the project's key. See [MIDI FX](#midi-fx). Also new: **Key Warp**, an insert for synths that gives every key its own tuning and its own glitches, buttons on most inserts, and effects that follow the project's key.
+New with SDK 1.3 are fourteen **MIDI FX**, which sit between a track's notes and its instrument and change what it plays: **Ratchet** (rolls and flams from each note), **Note Echo** (a delay for notes), **Feel** (tightens your playing onto the grid as you play, or loosens a stiff part), **Mutate** (loops your last notes and slowly changes them), **Euclid** (Euclidean rhythms), **Recall** (always listening: one button loops the last bars you played), **CC Motion** (a synced LFO sent as a MIDI controller), **Note Bend** (every note slides into pitch), **Key** (keeps notes in key, moves a pattern to the key you play, adds a harmony), **Note Gate** (lets notes through by rhythm, by bar or by hand), **Strum** (spreads a chord out in time), **Latch** (notes hold until the next ones), **Polyrhythm** (four Euclidean lanes of different lengths) and **Stages** (an eight-stage sequencer of pitches and counts). They follow the tempo and the project's key. See [MIDI FX](#midi-fx). Also new: **Warm Strip**, a plain channel strip (drive, filter, compressor) with a button for each one's character; **Key Warp**, an insert for synths that gives every key its own tuning and its own glitches, buttons on most inserts, and effects that follow the project's key.
 
 🎧 **Listen first:** [`audio/kit-glitch-demo.mp3`](audio/kit-glitch-demo.mp3) (Kit Glitch going from dry to wild) and [`audio/audition.mp3`](audio/audition.mp3) (the 1.1 effects, five seconds each, including a few since merged away; the order is in [`audio/audition-timeline.txt`](audio/audition-timeline.txt)).
 
@@ -115,6 +115,7 @@ You don't have to copy them all. Each effect is its own folder inside `Thoughtgr
 | [Tone Ring](#tone-ring) | Filter | Note / Ring | Pad only. A string resonator you slide through a scale on the project's root: each new note pings, then rings (five plugins: Minor, Major, Penta, Dorian, Key) |
 | [Twin Drive](#twin-drive) | Amp/Cabinet | A Drive / B Fuzz | An overdrive and a fuzz: chained either way, side by side, or ring-multiplied |
 | [Vista Chorus](#vista-chorus) | Multi | Depth / Speed | Wide three-voice chorus that keeps the lows centered |
+| [Warm Strip](#warm-strip) | Amp/Cabinet | Drive / Cutoff | A channel strip for colour: tape or tube drive, a low- or high-pass filter, and a one-knob compressor |
 | [Worn Copy](#worn-copy) | Multi | Wow / Failure | Tape copied until it falls apart: wow, flutter, saturation, failures, four machines, and a tape stop |
 
 ---
@@ -860,6 +861,26 @@ A wide stereo chorus for anything from subtle movement to a huge stereo image. T
 
 **New in 1.2:** the delay line and its taps run at 24 kHz, the way bucket-brigade choruses did, which halves the work and softens the wet top a little.
 
+### Warm Strip
+
+A channel strip for colour: drive into a filter into a compressor, each with one knob that matters and a button for its character. Nothing wild. It's for making a sound fuller, rounder or more controlled, and it's the plain saturation and compression the other drives here aren't.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Drive | 0–100% | 35% | **X.** How hard the sound is pushed into the saturator: up to 20 dB (tape) or 30 dB (Tube). The level is brought back down as it goes up, so the knob changes the colour more than the volume |
+| Tone | −100–100% | 0% | Tilts the driven sound darker or brighter around 700 Hz, by about 4 dB each way |
+| Cutoff | 20 Hz–20 kHz | 12 kHz | **Y.** The filter, 12 dB per octave, after the drive |
+| Reso | 0–100% | 0% | A peak at the cutoff. 0 is flat (no bump) |
+| Compress | 0–100% | 30% | A whole compressor on one knob: as it goes up the threshold comes down (to −30 dB), the ratio goes up (to 6:1), and the level it takes away is added back. 0 is off |
+| Mix | 0–100% | 100% | Dry and wet. Lower is parallel drive and compression |
+| Output | −12 to +12 dB | 0 dB | Output trim |
+| Tube | Button (latches) | Off | *Off (tape):* one gentle stage, and the top end softens as you drive it (from 18 kHz down to 7 kHz at full Drive). *On:* two stages, one into the next, for a firmer edge that keeps its highs |
+| Asym | Button (latches) | Off | *Off:* both halves of the wave are treated alike, which gives odd harmonics: clean, a little hollow. *On:* one half is pushed harder, which adds even harmonics: thicker and warmer |
+| HP | Button (latches) | Off | *Off:* low-pass. *On:* high-pass |
+| Fast | Button (latches) | Off | The compressor's speed. *Off:* 20 ms in, 250 ms out, which lets the front of a note through and holds a mix together. *On:* 1 ms and 60 ms, which grabs drums |
+
+The four buttons are the four the track screen shows. The order is fixed: drive, tone, filter, compressor. It adds no delay and uses no buffer.
+
 ### Worn Copy
 
 Tape, copied until it falls apart. Wow and flutter, saturation, a tape that fails, four kinds of machine, how many generations of copying, and a tape stop.
@@ -1221,6 +1242,7 @@ The bento gives each plugin a small block for its variables, plus an optional bu
 | Tone Ring (all five) | 13 KB | 5.4 KB (one file) |
 | Twin Drive | none | 5.1 KB |
 | Vista Chorus | 4 KB | 4.3 KB |
+| Warm Strip | none | 3.5 KB |
 | Worn Copy | 64 KB | 7.2 KB |
 
 What the device allows:
@@ -1277,6 +1299,7 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Tone Ring | new | new | 29.4% |
 | Six String | new | new | 29.4% |
 | Key Warp | new | new | 29.0% |
+| Warm Strip | new | new | 28.9% |
 
 **Crumble was the one over the line, so I rewrote it.** The old loop ran the grid, stutter, recording, ring mod and drop-outs every frame whether they were doing anything or not, about 90 instructions a frame before it even reached the crusher. Now I split each block into stretches at every grid point and wherever a stutter or drop-out starts or ends. Inside a stretch nothing changes, so each stage gets its own small loop, and only runs if it's active. mu-law is all integers now: `1 + 255|x|` as a float is already the G.711 log curve in its bit pattern, so I round that pattern to the step with a reciprocal multiply and turn it straight back, with no float conversions in between. The dither takes one random number a frame for both channels. Even so, mu-law costs about twice what Linear does, so it holds each value for at least two frames (SRR 2). Worst case is now 27.4% with mu-law and 24.8% with Linear at SRR 1, everything on, LFO included (it was 34.1% and 32.7%). The defaults, and any setting without Dither, Freeze or Drop, sound the same as before. Those three still behave the same way, but their random numbers come out in a different order.
 
@@ -1368,6 +1391,7 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
 - **Levels:** each effect, run on a drum-and-pad loop, stays within a sensible range of the dry level.
 - **Speed:** instruction counts on an emulated Cortex-M7 (see [Performance](#performance)), and every changed plugin compared against the previous version's output on the same audio, so I knew which changes altered the sound and by how much.
 - **Fuzzing (new with the SDK 1.3 build):** every plugin runs 100,000 blocks of random audio (about 4.5 minutes) with everything changing under it at random: every control and button, the tempo (0 to 300 BPM), the key, the song starting, stopping and jumping, notes, the block size, and stretches of silence so the sleep paths run. It's built with the address and undefined-behavior sanitizers, so a read or write outside a plugin's memory, a hang, or a NaN stops the run. All 40 plugins pass three seeds. It found two real bugs, both fixed: Needle Drop's wow delay went below zero past about 40% Wow, which clicked loudly, and Bloom Field could ask for a grain longer than its memory with Octave up, Detune and Error together.
+- **Warm Strip, measured:** with Mix at 0 the output is the input, sample for sample. The filter at 1 kHz takes a 5 kHz tone down 29 dB as a low-pass and a 110 Hz tone down 38 dB as a high-pass. With Asym off a 1 kHz tone gets no second harmonic at all (below −150 dB) and a third at −14 dB; with Asym on the second comes up to −17 dB, and no DC is left. Tube raises the fifth harmonic from −32 to −15 dB. Compress at 100% brings a 20 dB jump in level down to 6 dB (3 dB with Fast on). On a bass-and-tone test, noise and a drum loop, the level stays within about 3.5 dB of the input across Drive, Tube, Asym and Compress, except dense noise with heavy drive and compression together, which comes out up to 6 dB louder. Hiss from the drive folding back (aliasing) is under −47 dB on tones at 440 Hz and 1.2 kHz in every setting but Tube at full Drive (−35 dB); the worst case I found is a loud 4.3 kHz tone through Tube at full Drive, at −19 dB. 28.9% CPU at its busiest settings; three seeds of 150,000 fuzz blocks clean.
 - **Key Warp, measured:**
   - Its tunings land where the table says: within 1.1 cents from middle C up, and within 3.5 cents in the two octaves below (the shifter splices the sound every 15 ms or so, which pulls low notes slightly). Half the Detune is half the offset, and the same key is off by the same amount every time.
   - Spread at 100% measures 12.2 cents flat on the left and 12.1 sharp on the right.
@@ -1455,6 +1479,7 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **New effect: Warm Strip**, a channel strip for colour, asked for by a user: drive, then a low- or high-pass filter, then a one-knob compressor, with four buttons for their character (Tape or Tube, symmetric or asymmetric, low- or high-pass, slow or fast). It's the plain, not-too-wild saturation and compression the other drives here aren't.
 - **Six new MIDI FX**, for fourteen: **Key** (keeps notes in the project's key, moves a pattern to the key you play, and adds a harmony), **Note Gate** (lets notes through by a rhythm, by bar, or while you hold a button), **Strum** (spreads chords out in time), **Latch** (notes hold until the next ones), **Polyrhythm** (four Euclidean lanes of different lengths) and **Stages** (eight stages of pitch and count).
 - **More in five of the first eight.** Ratchet 1.1 has **Rise**, a build you hold: the roll doubles in speed and swells. Feel 1.1 has **Accent** (lean on the downbeat, backbeats, offbeats or every beat) and a **Wave** that pushes timing, velocity and pitch over the bar. Note Bend 1.1 has **Mono**. CC Motion 1.1 has **One Shot**, a swell or fade per note. Recall 1.1 has **Slices** and **Shuffle**, which deal the loop's pieces into a new order, and an **Answer** mode that plays your phrases back to you, changed. Recall now remembers 64 notes instead of 72, to make room. Nothing that was saved changes: every new control starts where the old behaviour was.
 - **CC Motion 1.0.1: it no longer touches controllers you didn't pick.** Turning its CC knob used to send the LFO to every number the knob passed, volume (7) and expression (11) included, and a controller keeps the last value it's sent, so a track could be left silent even with the effect removed. Now it goes quiet while CC or Dest is being turned and starts on the new number once the knob rests. Depth starts at 0 and sends nothing there, so loading it changes nothing. The CC range is 1–119 (no channel mode messages), and bank select, data entry and the RPN controllers are skipped.

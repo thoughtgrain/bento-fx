@@ -24,7 +24,7 @@ A few things hold for all of them, so I'll say them once:
 - Filters: [Band Stack](#band-stack) · [Comb Tine](#comb-tine) · [Crease Filter](#crease-filter) · [Dusk LP](#dusk-lp) · [Morph Filter](#morph-filter) · [Ring Bank](#ring-bank) · [Tone Ring](#tone-ring) · [Six String](#six-string)
 - Pitch and modulation: [Freq Drift](#freq-drift) · [Grain Shift](#grain-shift) · [Phase Blend](#phase-blend) · [Spiral Flange](#spiral-flange) · [Vista Chorus](#vista-chorus)
 - Tape and vinyl: [Worn Copy](#worn-copy) · [Needle Drop](#needle-drop)
-- Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Twin Drive](#twin-drive) · [Over Top](#over-top) · [Step Gate](#step-gate)
+- Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Twin Drive](#twin-drive) · [Warm Strip](#warm-strip) · [Over Top](#over-top) · [Step Gate](#step-gate)
 - EQ: [Precision EQ](#precision-eq)
 - [MIDI FX](#midi-fx): [Ratchet](#ratchet) · [Note Echo](#note-echo) · [Feel](#feel) · [Mutate](#mutate) · [Euclid](#euclid) · [Polyrhythm](#polyrhythm) · [Stages](#stages) · [Recall](#recall) · [Key](#key) · [Strum](#strum) · [Note Gate](#note-gate) · [Latch](#latch) · [CC Motion](#cc-motion) · [Note Bend](#note-bend)
 
@@ -702,6 +702,26 @@ Eleven effects have the same five controls, together after Mix and in this order
 - **LFO** — Blend on a slow sine in Ring mode gives you a snarl that comes and goes. A Tone on a synced triangle is an auto-wah-ish sweep.
 
 **Why it doesn't fizz.** Both clippers are anti-aliased: instead of clipping each sample, they clip the average over the step between samples (the antiderivative trick). That stops the high harmonics from folding back down as inharmonic fizz, which matters most at the high gains the fuzz runs at.
+
+---
+
+## Warm Strip
+
+**What I reach for it for:** the everyday job: a bit of warmth, a bit of control, a bit of filtering, on anything, without it turning into an effect. Drums, bass, a whole bus.
+
+**Start here:** the default is tape drive at 35% with light compression. Turn Drive up until you hear it, then back a little.
+
+- **Drive (X)** — Colour first, grit later. Under 40% it thickens; past 70% it's audibly driven. The volume stays about level as you turn it, so you're hearing the tone change, not loudness.
+- **Tube** (button) — Off is tape: softer, and it rounds off the top as you push, so it flatters harsh sources. On is firmer and brighter and holds an edge, which suits bass and drums that need to cut.
+- **Asym** (button) — On adds even harmonics, which reads as warmth and weight. I turn it on for bass and vocals, off for a cleaner, tighter drive on drums.
+- **Tone** — Tilt after the drive. A little left takes the fizz off heavy drive; a little right restores air that tape took away.
+- **Cutoff (Y) / Reso / HP** (button) — A plain filter after the drive. As a low-pass it tames the top of a driven sound (4–8 kHz). With HP on it cleans up lows that the drive thickened (60–150 Hz). Reso adds a bump at the cutoff; keep it low for a strip, higher if you're sweeping the pad.
+- **Compress** — One knob. 20–40% just evens things out. 60% and up is audible squash, with the level made up for you.
+- **Fast** (button) — Off lets the front of each note through, which keeps punch: use it on a mix or anything sustained. On clamps quickly, for drums and plucks you want levelled.
+- **Mix** — 40–60% with Drive and Compress pushed is parallel processing: weight without losing the dynamics.
+- **Output** — Trim.
+
+On the pad, X is Drive and Y is Cutoff, so pushing right dirties it and pulling down closes the filter (or thins it, with HP on).
 
 ---
 
