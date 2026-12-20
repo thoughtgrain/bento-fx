@@ -19,6 +19,18 @@
 //  It sends a value only when it changes, once a block at most (about 375
 //  times a second), on the channel of the last note played.
 //
+//  It's careful about what it touches:
+//
+//  - Depth starts at 0, and at 0 it sends nothing, so loading it changes
+//    nothing until you turn it up. Back at 0 it sends Center once and stops.
+//  - Turning CC or Dest doesn't sweep. It goes quiet while the knob moves
+//    and starts on the new number a third of a second after it stops, so the
+//    numbers on the way (volume, 7, and expression, 11, among them) are
+//    never sent.
+//  - It can't send the channel mode messages (120-127: all sound off, reset
+//    controllers, all notes off...), and it sends nothing on bank select
+//    (32), data entry (6, 38) or the RPN controllers (96-101).
+//
 
 #include "../tg_midi.h"
 
@@ -27,10 +39,10 @@ enum { kDest, kCC, kShape, kRate, kDepth, kCenter, kRetrig, kParamCount };
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "dest",   "Dest",   0.0f, 2.0f,   0.0f, mp_unit_choice,  mp_curve_linear },
-	{ "cc",     "CC",     0.0f, 127.0f, 1.0f, mp_unit_int,     mp_curve_linear },	// Mod wheel
+	{ "cc",     "CC",     1.0f, 119.0f, 1.0f, mp_unit_int,     mp_curve_linear },	// Mod wheel
 	{ "shape",  "Shape",  0.0f, 6.0f,   0.0f, mp_unit_choice,  mp_curve_linear },
 	{ "rate",   "Rate",   0.0f, 7.0f,   3.0f, mp_unit_choice,  mp_curve_linear },	// 1 bar
-	{ "depth",  "Depth",  0.0f, 1.0f,   0.5f, mp_unit_percent, mp_curve_linear },
+	{ "depth",  "Depth",  0.0f, 1.0f,   0.0f, mp_unit_percent, mp_curve_linear },	// Sends nothing until it's raised
 	{ "center", "Center", 0.0f, 1.0f,   0.5f, mp_unit_percent, mp_curve_linear },
 	{ "retrig", "Retrig", 0.0f, 1.0f,   0.0f, mp_unit_toggle,  mp_curve_linear },
 };
@@ -52,12 +64,26 @@ typedef struct
 	int			sent;			// The last value sent, -1 for none
 	unsigned	sent_as;		// ... and what as (the destination and CC number)
 	unsigned	chan;
+	unsigned	target;			// What it sends to: the destination and CC number
+	unsigned	asked;			// ... and what the knobs ask for, once they've settled
+	unsigned	have_target;
+	unsigned	wait;			// Frames until the knobs count as settled
+	unsigned	settle;			// A third of a second, in frames
+	unsigned	moving;			// It has sent something since Depth was last 0
 } ccmotion_state;
+
+// Controllers that aren't for modulating: bank select, data entry, RPN and NRPN
+static unsigned cc_reserved(unsigned cc)
+{
+	return cc == 6u  ||  cc == 32u  ||  cc == 38u  ||  (96u <= cc  &&  cc <= 101u)  ||  119u < cc;
+}
 
 static void ccmotion_reset(void* state)
 {
 	ccmotion_state* st = (ccmotion_state*)state;
+	unsigned settle = st->settle;
 	memset(st, 0, sizeof(*st));
+	st->settle = settle;
 	st->seed = 0x2545F491u;
 	st->sent = -1;
 	st->cycle = -0x7FFFFFFF;
@@ -66,6 +92,7 @@ static void ccmotion_reset(void* state)
 static void ccmotion_init(void* state, const mp_init_info* info)
 {
 	ccmotion_reset(state);
+	((ccmotion_state*)state)->settle = (unsigned)(info->sample_rate / 3.0f);
 }
 
 // sin(2 pi x) for x in 0..1, near enough for a controller
@@ -119,23 +146,57 @@ static void ccmotion_process(void* state, mp_note_block* blk)
 	}
 	float level = tgm_clampf(p[kCenter] + 0.5f * p[kDepth] * y, 0.0f, 1.0f);
 
-	unsigned dest = tgm_choice(p[kDest], 2u), cc = tgm_choice(p[kCC], 127u);
-	int value = (int)(level * ((dest == dest_bend) ? 16383.0f : 127.0f) + 0.5f);
-	unsigned as = (dest << 8) | ((dest == dest_cc) ? cc : 0u) | (st->chan << 16);
-	if (value == st->sent  &&  as == st->sent_as)
+	// Where to. A change of Dest or CC waits for the knob to rest, and
+	// nothing is sent meanwhile, so the numbers on the way are left alone.
+	unsigned want_dest = tgm_choice(p[kDest], 2u);
+	unsigned want_cc = (unsigned)tgm_clampf(p[kCC] + 0.5f, 1.0f, 119.0f);
+	unsigned want = (want_dest << 8) | ((want_dest == dest_cc) ? want_cc : 0u);
+	if (!st->have_target)
+	{
+		st->target = st->asked = want;		// As loaded: nothing to wait for
+		st->have_target = 1;
+	}
+	else if (want != st->asked)
+	{
+		st->asked = want;
+		st->wait = st->settle;
+	}
+	if (st->wait)
+	{
+		st->wait = (blk->frames < st->wait) ? st->wait - blk->frames : 0;
+		if (st->wait)
+			return;
+		st->target = st->asked;
+	}
+	unsigned dest = st->target >> 8, cc = st->target & 0xFFu;
+	if (dest == dest_cc  &&  cc_reserved(cc))
 		return;
+
+	// Depth at 0: nothing, but for Center once if it had been moving
+	unsigned still = (p[kDepth] <= 0.0f);
+	if (still  &&  !st->moving)
+		return;
+
+	int value = (int)(level * ((dest == dest_bend) ? 16383.0f : 127.0f) + 0.5f);
+	unsigned as = st->target | (st->chan << 16);
+	if (value == st->sent  &&  as == st->sent_as)
+	{
+		st->moving = !still;
+		return;
+	}
 	unsigned ok = (dest == dest_cc) ? mp_cc_out(blk, 0, st->chan, cc, (unsigned)value)
 				: mp_midi_out(blk, 0, st->chan, (dest == dest_bend) ? MP_MIDI_PITCH_BEND : MP_MIDI_CHANNEL_PRESSURE, 0, (unsigned)value);
 	if (ok)
 	{
 		st->sent = value;
 		st->sent_as = as;
+		st->moving = !still;
 	}
 }
 
 const mp_note_desc mp_ccmotion_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.ccmotion", "CC Motion", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.ccmotion", "CC Motion", MP_VERSION(1, 0, 1),
 	kParamCount, k_params,
 	sizeof(ccmotion_state),
 	ccmotion_init, ccmotion_reset, ccmotion_process,

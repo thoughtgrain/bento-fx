@@ -1023,14 +1023,16 @@ An LFO that sends a MIDI controller, pitch bend or aftertouch to the track, in t
 | Control | Range | Default | What it does |
 |---|---|---|---|
 | Dest | CC, Pitch Bend, Pressure | CC | What it sends |
-| CC | 0–127 | 1 (mod wheel) | Which controller, when Dest is CC |
+| CC | 1–119 | 1 (mod wheel) | Which controller, when Dest is CC. Turning it doesn't sweep: it goes quiet while the knob moves and starts on the new number a third of a second after it stops |
 | Shape | Sine, Triangle, Ramp, Saw, Square, S&H, Drift | Sine | S&H jumps to a new random value each cycle; Drift glides between them |
 | Rate | 8 bars … 1/16 | 1 bar | One cycle |
-| Depth | 0–100% | 50% | How far it swings either side of Center |
+| Depth | 0–100% | 0% | How far it swings either side of Center. At 0 it sends nothing, so it does nothing until you turn this up |
 | Center | 0–100% | 50% | The middle of the swing |
 | Retrig | Button (latches) | Off | Off, it follows the song's position, so it's at the same place in the bar every time. On, every note starts the cycle over |
 
 It sends a value only when it changes, once a block at most (about 375 a second), on the channel of the last note played.
+
+A controller keeps the last value it was sent, so I've made it careful about what it touches. It can't send the channel mode messages (120–127: all sound off, reset controllers, all notes off), and it sends nothing on bank select (32), data entry (6, 38) or the RPN controllers (96–101). Volume (7) and expression (11) are allowed, since a tremolo is a fair thing to want, but they can leave a track quiet: if one does, set Center to 100% with Depth at 1%, wait a moment, then take Depth to 0.
 
 ### Note Bend
 
@@ -1252,7 +1254,7 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
   - Mutate with Change at 0 repeats what was played, in order. In Order mode the loop only ever holds the notes you played. Locked, every pass is identical.
   - Euclid's 5 over 16 plays steps 1, 5, 8, 11 and 14.
   - Recall plays a captured bar back with every note on its original time (to 1/960 of a beat) and at its original length, and an overdubbed note comes back a lap later.
-  - CC Motion's sine swings 32 to 95 at the defaults (64 ± 32), in about 127 messages a bar.
+  - CC Motion's sine swings 32 to 95 at Depth 50% (64 ± 32), in about 127 messages a bar, and sends nothing at its default Depth of 0.
   - Note Bend sends the bend one block before the note, and is back at center 82 ms later at the default 80 ms.
 - **Buttons and key, measured:**
   - Every hold button matches its knob at the value it stands in for, bit for bit (Wet and Mix 100%, Runaway and Fdbk at the top, Smash and Glitch 100%, Fill and Rate 1/32, Hold and Freeze 100%, Brake and a Normal Stop), and the sound returns when it's let go.
@@ -1315,6 +1317,7 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **CC Motion 1.0.1: it no longer touches controllers you didn't pick.** Turning its CC knob used to send the LFO to every number the knob passed, volume (7) and expression (11) included, and a controller keeps the last value it's sent, so a track could be left silent even with the effect removed. Now it goes quiet while CC or Dest is being turned and starts on the new number once the knob rests. Depth starts at 0 and sends nothing there, so loading it changes nothing. The CC range is 1–119 (no channel mode messages), and bank select, data entry and the RPN controllers are skipped.
 - **The plugins moved into one folder: `Plugins/Thoughtgrain`.** The bento now reads plugins two folders deep, so they're grouped under the creator's name: they can't collide with another developer's folder, and an update is one folder to replace. **If you're updating, delete the old folders from the card's `Plugins` folder first** (the list is in [Installing](#updating-from-an-earlier-download)), or the bento finds every plugin twice and refuses one copy. Saved projects aren't affected.
 - **Eight MIDI FX**, the first here (see [MIDI FX](#midi-fx)): **Ratchet** (rolls, bursts, Euclidean figures and flams from each note), **Note Echo** (a note delay with pitch steps and a bounce), **Feel** (live quantize with forgiveness, swing, loosen, velocity and length), **Mutate** (loops your last notes and slowly changes them), **Euclid** (Euclidean rhythms from held keys, or alone on a drum track), **Recall** (always listening: Capture loops the last bars you played), **CC Motion** (a synced LFO as a controller, pitch bend or aftertouch) and **Note Bend** (every note slides into pitch). They follow the tempo and the project's key, and none can leave a note hanging.
 - **New effect: Key Warp**, for synths. It follows the notes on the track and gives every key its own tuning (random sweet and sour keys, or just intonation, Pythagorean, meantone, quarter tones or a stretched piano on the project's root) and its own glitch habits: stutters, gates, reversed attacks, octave jumps and dives that land on the notes. Detune and Glitch are on the pad, with Smash and Reroll buttons. With no notes, hits in the audio stand in for them.
