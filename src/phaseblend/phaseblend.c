@@ -204,7 +204,7 @@ const mp_fx_desc mp_phaseblend_desc =
 	sizeof(phaseblend_state), 0,
 	phaseblend_init, phaseblend_reset, phaseblend_process, 0,
 	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
-	k_choices, "Thoughtgrain", MP_CATEGORY_MULTI,
+	k_choices, "Thoughtgrain", MP_CATEGORY_MODULATION,
 };
 
 MP_FX_ENTRY(mp_phaseblend_desc);

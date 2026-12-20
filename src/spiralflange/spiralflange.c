@@ -277,7 +277,7 @@ const mp_fx_desc mp_spiralflange_desc =
 	sizeof(spiralflange_state), 2u * kLineFrames * sizeof(short),
 	spiralflange_init, spiralflange_reset, spiralflange_process, 0,
 	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
-	k_choices, "Thoughtgrain", MP_CATEGORY_MULTI,
+	k_choices, "Thoughtgrain", MP_CATEGORY_MODULATION,
 };
 
 MP_FX_ENTRY(mp_spiralflange_desc);

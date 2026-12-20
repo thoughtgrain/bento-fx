@@ -232,7 +232,7 @@ const mp_note_desc mp_ccmotion_desc =
 	kParamCount, k_params,
 	sizeof(ccmotion_state),
 	ccmotion_init, ccmotion_reset, ccmotion_process,
-	k_choices, "Thoughtgrain", MP_CATEGORY_MODULATION,
+	k_choices, "Thoughtgrain", MP_CATEGORY_OTHER,
 	{ 0, 0, 0, 0 }, MP_CC_PASS, 0, MP_MIDI_PASS,
 };
 

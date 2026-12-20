@@ -332,7 +332,7 @@ const mp_fx_desc mp_freqdrift_desc =
 	sizeof(freqdrift_state), 0,
 	freqdrift_init, freqdrift_reset, freqdrift_process, 0,
 	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
-	k_choices, "Thoughtgrain", MP_CATEGORY_MULTI,
+	k_choices, "Thoughtgrain", MP_CATEGORY_MODULATION,
 };
 
 MP_FX_ENTRY(mp_freqdrift_desc);
