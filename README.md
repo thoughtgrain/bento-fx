@@ -1013,8 +1013,8 @@ A MIDI FX sits between a track's notes and its instrument. It gets everything th
 | [Strum](#strum) | Chord | Spreads a chord's notes out in time, up, down or taking turns |
 | [Note Gate](#note-gate) | Other | Decides which notes get through: by a rhythm, by bar, or while you hold a button |
 | [Latch](#latch) | Other | Notes keep sounding after you let go, until the next ones take their place |
-| [CC Motion](#cc-motion) | Other | A synced LFO sent as a MIDI controller, pitch bend or aftertouch |
-| [Multi Motion](#multi-motion) | Other | Four synced LFOs at once, each sending its own MIDI controller, with one Amount to ride |
+| [CC Motion](#cc-motion) | Modulation | A synced LFO sent as a MIDI controller, pitch bend or aftertouch |
+| [Multi Motion](#multi-motion) | Modulation | Four synced LFOs at once, each sending its own MIDI controller, with one Amount to ride |
 | [Note Bend](#note-bend) | Other | Every note slides into its pitch, from a fixed distance or from the last note |
 
 A few things hold for all of them:
@@ -1686,7 +1686,7 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
-- **Eight plugins moved in the browser.** Vista Chorus, Spiral Flange, Phase Blend and Freq Drift are now under **Modulation**, the category SDK 1.3 added for chorus, flanger and phaser. CC Motion, Multi Motion, Note Bend and Note Echo moved to **Other**: the SDK's Modulation and Delay & Loop categories are for audio effects, and its MIDI FX categories are Arpeggiator, Chord and Generator. Nothing else about them changed.
+- **Eight plugins moved in the browser.** Vista Chorus, Spiral Flange, Phase Blend and Freq Drift are now under **Modulation**, the category SDK 1.3 added for chorus, flanger and phaser. CC Motion and Multi Motion are under **Modulation** too, since modulation is what they do. Note Bend and Note Echo are under **Other**. Nothing else about them changed.
 - **Recall 1.2: Capture does Clear's job too,** so the Clear button is gone and Recall's four buttons all fit on the track screen. Press Capture with a loop playing: if you've played something new over it, that becomes the loop; if not, the loop is dropped and it starts listening again. If a loop already holds all 64 notes it can remember, there's no room to keep what you play over it, and Capture leaves silence; press it again to reset.
 - **A tidy-up of names and order across the collection.** Nothing sounds different and saved projects are unaffected (controls are saved by a hidden key, which didn't change). The same idea now has the same name everywhere: for example Spread became **Width** on six effects, Low Cut and HP became **HPF**, Sense became **Sens**, Key became **In Key** on Harmony and Thump, and the knobs called Freeze on Bloom Field and Crumble are now **Pad** and **Stutter**, so Freeze only ever means the hold button. Cryptic labels were spelled out (SRR is **Rate Div**, Pkt Amt is **Drop Amt**, Gens is **Copies**, Crescend is **Swell**). Sixteen plugins had controls moved: Warm Strip's pad controls are now first, toggles that sat among knobs moved after them, Recall leads with Mode, and Life and Multi Motion lead with the control you ride. The full list of renames is in the pull request.
 - **Four new effects**, for forty-six. **Vowel** is a formant filter that slides through A, E, I, O and U. **Harmony** adds one or two voices a third, fifth or octave away, in the project's key; as an insert it reads the track's notes to pick the right interval and to shift cleanly. **Pump** ducks the level in time with the song (or on each note, or each touch), on everything or just the lows. **Thump** puts a tuned sine drop under every hit, in the project's key.
