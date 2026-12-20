@@ -525,8 +525,9 @@ It removes most of the low end, so on a full mix or a bass, lower Mix.
 - **Tone** — Turn it down so the harmonies sit behind the lead.
 - **Glide** — Higher, and a voice slides to its new interval when you change Voice 1 on the pad.
 - **Dry** — Down to 0 for the harmony alone.
+- **Chords** — What happens when you play more than one note. Thicken (the default) turns the voices into a gentle chorus, so chords just get wider. Octaves adds weight above and below. Top Note keeps harmonizing your melody while you hold a chord under it. Rest drops the voices out for chords, so the harmony only answers your single-note lines.
 
-It reads the track's notes to know where in the scale you are, and to shift cleanly. On chords, or as a Live FX where there are no notes to read, it still works but the voices are rougher and assume the root note. It's a little behind you (up to 30 ms), like a second player.
+It reads the track's notes to know where in the scale you are, and to shift cleanly. As a Live FX, where there are no notes to read, it still works but the voices are rougher and assume the root note. It's a little behind you (up to 30 ms), like a second player.
 
 ---
 

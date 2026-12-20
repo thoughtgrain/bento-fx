@@ -18,6 +18,16 @@
 //  the intervals are fixed: major thirds and sixths, perfect fourths and
 //  fifths.
 //
+//  Chords is what it does when the track plays more than one note at once,
+//  when no single interval can be right for all of them:
+//
+//    Thicken    the voices stop harmonizing and sit a little either side
+//               of the notes: a chorus, which suits any chord
+//    Octaves    one voice an octave up, the other an octave down
+//    Top Note   it harmonizes the highest note (a melody over held chords);
+//               the notes under it move by as much, and may leave the key
+//    Rest       the voices fade out, and come back for single notes
+//
 //  Detune puts the voices a few cents either side, so they don't sit dead
 //  on the note. Width spreads them left and right. Tone darkens them so
 //  they sit behind you, and Glide is how quickly a voice moves when its
@@ -35,7 +45,7 @@
 
 #include "../tg_dsp.h"
 
-enum { kAmount, kVoice1, kVoice2, kBalance, kDry, kDetune, kWidth, kTone, kGlide, kKey, kParamCount };
+enum { kAmount, kVoice1, kVoice2, kBalance, kDry, kDetune, kWidth, kTone, kGlide, kChords, kKey, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -48,6 +58,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "width",   "Width",   0.0f,  1.0f,    0.6f,    mp_unit_percent, mp_curve_linear },
 	{ "tone",    "Tone",    1000.0f, 10000.0f, 6000.0f, mp_unit_hz,   mp_curve_exp },
 	{ "glide",   "Glide",   0.0f,  500.0f,  30.0f,   mp_unit_ms,      mp_curve_linear },
+	{ "chords",  "Chords",  0.0f,  3.0f,    0.0f,    mp_unit_choice,  mp_curve_linear },
 	TG_TOGGLE("key", "Key", 1.0f),
 };
 
@@ -55,12 +66,16 @@ static const char* const k_voice_names[] =
 	{ "Off", "Oct Down", "6th Down", "5th Down", "4th Down", "3rd Down", "3rd Up", "4th Up", "5th Up", "6th Up", "Oct Up" };
 static const signed char k_voice_steps[] = { 0, -7, -5, -4, -3, -2, 2, 3, 4, 5, 7 };		// Steps of the scale
 static const signed char k_voice_semis[] = { 0, -12, -9, -7, -5, -4, 4, 5, 7, 9, 12 };		// Key off
-static const char* const* const k_choices[kParamCount] = { 0, k_voice_names, k_voice_names, 0, 0, 0, 0, 0, 0, 0 };
+static const char* const k_chords_names[] = { "Thicken", "Octaves", "Top Note", "Rest" };
+static const char* const* const k_choices[kParamCount] = { 0, k_voice_names, k_voice_names, 0, 0, 0, 0, 0, 0, k_chords_names, 0 };
+enum { chords_thicken, chords_octaves, chords_top, chords_rest };
 
 #define kRing		2048u					// Half-rate frames (85 ms); a power of two
 #define kMask		(kRing - 1u)
 #define kWin		720.0f					// The shifter's window: 30 ms, or the even number of the note's cycles nearest that
 #define kNear		6.0f					// The nearest a read head gets to the write head
+#define kHeld		8u						// Notes it keeps track of at once
+#define kThicken	0.10f					// Thicken: at least this far either side, semitones
 
 typedef struct
 {
@@ -79,7 +94,10 @@ typedef struct
 	unsigned	second;			// 1 on the second frame of a pair
 	float		half;			// The first frame of the pair
 	voice		v[2];
-	int			note;			// The last note played, -1 for none
+	int			note;			// The note it goes by: the last played (in a chord, with Top Note, the highest), -1 for none
+	unsigned char	held[kHeld];	// The notes that are down
+	unsigned	count;
+	float		rest;			// Rest: the voices' level, 1 for single notes, falling to 0 in a chord
 	tg_ramp		amount, dry;
 	unsigned	primed;
 } harmony_state;
@@ -93,6 +111,7 @@ static void harmony_reset(void* state)
 	st->ring = ring;
 	st->sample_rate = sr;
 	st->note = -1;
+	st->rest = 1.0f;
 	st->write = kRing;
 	st->v[0].delay = st->v[1].delay = kNear + 0.5f * kWin;
 }
@@ -159,15 +178,40 @@ static void harmony_process(void* state, const mp_fx_block* blk)
 	float sr = st->sample_rate;
 	short* const ring = st->ring;
 
+	// The notes that are down, and which one to go by
 	for (unsigned n = 0; n < blk->note_count; n++)
+	{
+		unsigned note = blk->notes[n].note, at = st->count;
+		for (unsigned i = 0; i < st->count; i++)
+			if (st->held[i] == note)
+				at = i;
+		if (at < st->count)
+			st->held[at] = st->held[--st->count];		// (Off, or played again: out of the list)
 		if (blk->notes[n].type == MP_NOTE_ON)
-			st->note = blk->notes[n].note;
+		{
+			if (st->count == kHeld)
+				st->count--;
+			st->held[st->count++] = (unsigned char)note;
+			st->note = (int)note;
+		}
+		else if (st->count == 1u)
+			st->note = st->held[0];						// A chord let go down to one note: that one
+	}
+	unsigned chord = (2u <= st->count), chords = tg_choice(p[kChords]);
+	if (chords_rest < chords)
+		chords = chords_rest;
+	if (chord  &&  chords == chords_top)
+		for (unsigned i = 0; i < st->count; i++)
+			if (st->note < (int)st->held[i])
+				st->note = st->held[i];
+	// (Thicken and Octaves treat every note alike, so there's no one note to tune the window to)
+	unsigned tuned = (0 <= st->note)  &&  !(chord  &&  chords != chords_top);
 
 	// The window. A shifter like this only lands exactly on pitch if its
 	// window is a whole number of the sound's cycles (otherwise its partials
 	// sit a few Hz off, and it sounds rough). With a note to go by, it is.
 	float win = kWin;
-	if (0 <= st->note)
+	if (tuned)
 	{
 		// (An even number of cycles: the two heads are half a window apart, and have to agree too)
 		float pair = sr / tg_pitch_to_hz((float)st->note);				// Two cycles, in half-rate frames
@@ -176,7 +220,7 @@ static void harmony_process(void* state, const mp_fx_block* blk)
 		win = tg_clamp(win, 64.0f, (float)kRing - 64.0f);
 	}
 	const float inv_win = 1.0f / win, half_win = 0.5f * win;
-	const float fade_a = (0 <= st->note) ? 1.0f : 2.0f, fade_b = fade_a - 1.0f;
+	const float fade_a = tuned ? 1.0f : 2.0f, fade_b = fade_a - 1.0f;
 
 	// Each voice's shift, and how far its heads move for every frame written
 	unsigned key = tg_on(p[kKey]);
@@ -194,6 +238,10 @@ static void harmony_process(void* state, const mp_fx_block* blk)
 		int steps = k_voice_steps[choice];
 		float semis = (!key  ||  steps == 7  ||  steps == -7) ? (float)k_voice_semis[choice] : (float)steps_to_semis(tr, from, steps);
 		semis += (v ? -detune : detune) * (choice ? 1.0f : 0.0f);
+		if (chord  &&  chords == chords_thicken)
+			semis = (v ? -1.0f : 1.0f) * fmaxf(detune, kThicken);
+		else if (chord  &&  chords == chords_octaves)
+			semis = v ? -12.0f : 12.0f;
 		if (!st->primed)
 			st->v[v].semis = semis;
 		st->v[v].semis += (semis - st->v[v].semis) * glide;
@@ -205,7 +253,8 @@ static void harmony_process(void* state, const mp_fx_block* blk)
 	}
 
 	// (The buffer isn't cleared on a reset, so the voices wait until the ring is all ours: 85 ms)
-	float amount_to = (kRing <= st->filled) ? tg_clamp(p[kAmount], 0.0f, 1.0f) : 0.0f;
+	st->rest += (((chord  &&  chords == chords_rest) ? 0.0f : 1.0f) - st->rest) * tg_ms_coef(40.0f, sr / (float)frames);
+	float amount_to = (kRing <= st->filled) ? tg_clamp(p[kAmount], 0.0f, 1.0f) * st->rest : 0.0f;
 	st->filled += (st->filled < kRing) ? (frames + 1u) / 2u : 0u;
 	tg_ramp_begin(&st->amount, amount_to, frames, st->primed);
 	tg_ramp_begin(&st->dry, tg_clamp(p[kDry], 0.0f, 1.0f), frames, st->primed);
