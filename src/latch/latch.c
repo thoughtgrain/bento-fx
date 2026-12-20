@@ -27,7 +27,7 @@ enum { kLatch, kMode, kOnly, kClear, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "latch", "Latch", 0.0f, 1.0f, 1.0f, mp_unit_toggle, mp_curve_linear },
+	{ "latch", "On", 0.0f, 1.0f, 1.0f, mp_unit_toggle, mp_curve_linear },
 	{ "mode",  "Mode",  0.0f, 2.0f, 0.0f, mp_unit_choice, mp_curve_linear },
 	{ "only",  "Notes", 0.0f, 2.0f, 1.0f, mp_unit_choice, mp_curve_linear },	// Played
 	{ "clear", "Clear", 0.0f, 1.0f, 0.0f, mp_unit_button, mp_curve_linear },

@@ -63,11 +63,11 @@ You don't have to copy them all. Each effect is its own folder inside `Thoughtgr
 - **Over Top, Tone Ring and Six String are Live FX only.** They don't show up in the Track FX list, since their two controls are made for the pad.
 - **Tone Ring comes in five plugins:** Minor, Major, Penta (minor pentatonic) and Dorian each have their own scale and start on the project's root, and Tone Ring Key plays the project's scale. A pad has no knob to spare for a scale, so each is its own plugin. All five are in one folder and load together, at the cost of one.
 - **Cloud Verb is Live FX only, and Cloud Lite is its insert version.** They're one reverb in two plugins (one folder): the Live FX can use 256 KB of memory and an insert only 64, so Cloud Verb uses the room for longer lines and Cloud Lite fits the insert limit. Cloud Verb has just Space and Bloom, since a Live FX's other controls can't be reached.
-- Live FX get no note information, so anything that follows notes (Morph Filter's note envelope, Keytrk, Kit Glitch's Hits trigger, LFO restart on notes) only works as an insert. Morph Filter's **Source: Input** follows the audio instead, so it works as a Live FX too. Key Warp listens for hits in the audio when it gets no notes.
+- Live FX get no note information, so anything that follows notes (Morph Filter's note envelope, Key Trk, Kit Glitch's Hits trigger, LFO restart on notes) only works as an insert. Morph Filter's **Source: Input** follows the audio instead, so it works as a Live FX too. Key Warp listens for hits in the audio when it gets no notes.
 
 **As a track insert** (Mixer → select the track → **Track FX** → pick the effect → **Load**):
 - Every control gets a knob. Settings are saved with the project and with track patches.
-- The effect hears the track's notes, so Morph Filter's envelope, the **Keytrk** controls, Kit Glitch's **Hits** trigger, Key Warp's per-key tunings and the LFOs' **Phase** option can follow your playing.
+- The effect hears the track's notes, so Morph Filter's envelope, the **Key Trk** controls, Kit Glitch's **Hits** trigger, Key Warp's per-key tunings and the LFOs' **Phase** option can follow your playing.
 - One insert per track, on up to eight tracks at once, and each track can use a different effect.
 
 **As a MIDI FX** (a track's MIDI FX slot):
@@ -82,19 +82,19 @@ You don't have to copy them all. Each effect is its own folder inside `Thoughtgr
 | [Kit Glitch](#kit-glitch) | Multi | Glitch / Chaos | Stutters, reverses, pitch jumps, gates and crush, from gentle to intense, on the grid or on every hit |
 | [Abyss Verb](#abyss-verb) | Reverb | Decay / Mix | Small rooms to vast halls; Decay sets the space's size too |
 | [Band Stack](#band-stack) | EQ | Shift / Mix | Eight-band level shaper: flat at 100%, telephone or radio when you pull bands down |
-| [Bloom Field](#bloom-field) | Delay & Loop | Freeze / Glitch | Listens for each new note: it blooms into a pad, and its first moment repeats |
+| [Bloom Field](#bloom-field) | Delay & Loop | Pad / Glitch | Listens for each new note: it blooms into a pad, and its first moment repeats |
 | [Clock Shift](#clock-shift) | Delay & Loop | Clock / Fdbk | Delay and micro-looper on one clock: slow it down and everything gets longer, lower and grainier |
 | [Cloud Verb](#cloud-verb) | Reverb | Space / Bloom | Live FX only. Lush, slowly shifting cloud of a reverb, up to 40 s, with a swelling attack |
 | [Cloud Lite](#cloud-verb) | Reverb | Decay / Bloom | Insert only. The same reverb in 64 KB, smaller at the top of Size |
 | [Comb Tine](#comb-tine) | Filter | Freq / Fdbk | Deep, lo-fi tuned stereo comb: ringing strings or hollow tubes |
 | [Crease Filter](#crease-filter) | Filter | Fold / Freq | Wavefolder into a resonant 8-mode filter |
-| [Crumble](#crumble) | Multi | SRR / Bits | Lo-fi box: bits, sample rate, drive, ring mod, drop-outs, stutters |
-| [Data Rot](#data-rot) | Multi | Loss / Pkt Amt | A codec squeezed too hard: sparkly, watery dropouts, lost and stuck packets |
+| [Crumble](#crumble) | Multi | Rate Div / Bits | Lo-fi box: bits, sample rate, drive, ring mod, drop-outs, stutters |
+| [Data Rot](#data-rot) | Multi | Loss / Drop Amt | A codec squeezed too hard: sparkly, watery dropouts, lost and stuck packets |
 | [Dusk LP](#dusk-lp) | Filter | Freq / Reso | 24 dB resonant low-pass with a tempo-synced LFO |
 | [Echo Memory](#echo-memory) | Delay & Loop | Scan / Collect | A delay with a 2.7 s memory: echoes pulled from anywhere in it, scattered, reversed or shifted |
 | [Freq Drift](#freq-drift) | Multi | Shift / Alt | Frequency shifter: from gentle phasing to metallic clang |
 | [Grain Shift](#grain-shift) | Multi | Tune / Fdbk | Granular pitch shifter, ±2 octaves, with feedback cascades |
-| [Grit Forge](#grit-forge) | Amp/Cabinet | Drive / Rect | Distortion, rectifier, and noise that rides the signal |
+| [Grit Forge](#grit-forge) | Amp/Cabinet | Drive / Rectify | Distortion, rectifier, and noise that rides the signal |
 | [Halo Rise](#halo-rise) | Reverb | Shimmer / Decay | Shimmer reverb: the tail climbs an octave (or a fifth) on every pass |
 | [Harmony](#harmony) | Multi | Amount / Voice 1 | Adds one or two voices above or below, a third, a fifth or an octave away, in the project's key |
 | [Iron Verb](#iron-verb) | Reverb | Size / Mix | Bright, dense early-digital plate character |
@@ -114,12 +114,12 @@ You don't have to copy them all. Each effect is its own folder inside `Thoughtgr
 | [Step Echo](#step-echo) | Delay & Loop | Fdbk / Int B | Delay whose clock steps through intervals, so the repeats come back as a melody |
 | [Step Gate](#step-gate) | Other | Depth / Length | 16-step rhythmic gate locked to the song |
 | [Swell Press](#swell-press) | Compressor | Dynamics / Swell | A compressor you play: compress, limit or sag; bouncy or twitchy gain; notes that swell in |
-| [Thump](#thump) | Other | Level / Pitch | Puts a low, tuned drop under every hit: weight for a thin kick, in the project's key |
+| [Thump](#thump) | Other | Amount / Pitch | Puts a low, tuned drop under every hit: weight for a thin kick, in the project's key |
 | [Tone Ring](#tone-ring) | Filter | Note / Ring | Pad only. A string resonator you slide through a scale on the project's root: each new note pings, then rings (five plugins: Minor, Major, Penta, Dorian, Key) |
 | [Twin Drive](#twin-drive) | Amp/Cabinet | A Drive / B Fuzz | An overdrive and a fuzz: chained either way, side by side, or ring-multiplied |
 | [Vista Chorus](#vista-chorus) | Multi | Depth / Speed | Wide three-voice chorus that keeps the lows centered |
 | [Vowel](#vowel) | Filter | Vowel / Size | A formant filter: slides through A, E, I, O and U so drums and synths talk |
-| [Warm Strip](#warm-strip) | Amp/Cabinet | Drive / Cutoff | A channel strip for colour: tape or tube drive, a low- or high-pass filter, and a one-knob compressor |
+| [Warm Strip](#warm-strip) | Amp/Cabinet | Drive / Freq | A channel strip for colour: tape or tube drive, a low- or high-pass filter, and a one-knob compressor |
 | [Worn Copy](#worn-copy) | Multi | Wow / Failure | Tape copied until it falls apart: wow, flutter, saturation, failures, four machines, and a tape stop |
 
 ---
@@ -129,18 +129,20 @@ You don't have to copy them all. Each effect is its own folder inside `Thoughtgr
 A few conventions that apply everywhere:
 
 - **Controls come in the same order on every insert.** On the track FX screen, the first two knobs are always the effect's X and Y, so what you perform with on the pad is also where you reach first on the track. Knobs 3 to 7 (the rest of the top row) are the core of the sound. The second row starts with the shaping and character controls, then Mix, then the LFO where there is one, so it's in the same place on every effect that has it. The last knob (row 3) holds the one control you'll touch least. The exceptions: Ring Bank and Band Stack keep their bands first, Precision EQ starts with Preset, and where Y is Mix (Abyss Verb, Iron Verb) it's at knob 2. The tables below are in this order.
+- **MIDI FX controls come in one order too:** what it plays and when, then how much, then the latching buttons, then the hold buttons. Where there's one control you'd ride while playing (Life's Evolve, Multi Motion's Amount), it's first.
+- **One name for one idea.** Width is stereo width, HPF and LPF are the cuts, Output is the level out, Sens is how easily something triggers, In Key follows the project's key, Trig is what starts an event, Gate is a note's length, Loose is uneven timing, and Freeze is always the button that holds what's in an effect.
 - **Defaults are starting points you can hear.** Every effect changes the sound the moment you add it, without jumping much in level, and as a Live FX everything but X and Y stays at these settings. The EQs start on a preset; set Preset to Off for a flat start.
 - **Mix** blends dry and wet. On the delays and reverbs, the dry signal stays at full level up to 50% and the wet reaches full level at 50%, so 50% means "both at full".
 - **Speed in steps** (Dusk LP, Comb Tine) means sequencer steps (16th notes) per LFO cycle, so 16 = one bar. It follows the tempo.
 - **Phase** (Dusk LP, Comb Tine, Freq Drift): *Off* lets the LFO run free. 0/90/180/270 restart it at that point on every note (inserts only).
-- **Keytrk** (Comb Tine, Dusk LP, Morph Filter): moves the tuning or cutoff with the notes on the track. C4 plays the knob's value as set; 100% follows the keyboard exactly. Inserts only.
+- **Key Trk** (Comb Tine, Dusk LP, Morph Filter): moves the tuning or cutoff with the notes on the track. C4 plays the knob's value as set; 100% follows the keyboard exactly. Inserts only.
 - **Duck** (the four reverbs, Petal Echo): dips the wet while you play and lets it come up in the gaps. At 100% a full-level input takes it down about 19 dB; it falls back over about 250 ms.
 - **Env** (Dusk LP, Comb Tine, Freq Drift, Phase Blend): the input's level moves the effect's main control (the cutoff, tuning, shift or notches), from −48 dB (none) to −6 dB (all of it): an auto-wah. Negative moves it the other way.
 - **Buttons** (inserts only): some controls are buttons, in a row under the knobs on the Track FX screen. A *latching* button flips each time you press it and is saved with the project, like a knob. A *hold* button is on only while you hold it, and is never saved. The pad can't reach buttons, so as a Live FX they stay off (or at their default). The tables list them after the knobs.
 - **Freeze** (the four reverbs, Petal Echo, Echo Memory): a latching button. It holds what's in the effect and stops taking new input. On the reverbs and Petal Echo it only holds while the effect is engaged; as a Live FX, letting go of the pad lets the tail ring out as usual.
 - **Wet** (the four reverbs): a hold button that takes the mix all wet, for a wash out of a part.
 - **Runaway** (Petal Echo, Step Echo, Clock Shift): a hold button that takes the feedback to its top, so the echoes build; let go and they decay.
-- **The project's key:** Tone Ring and Six String follow it by themselves. Ring Bank and Comb Tine have an **In Key** button that tunes them to it, and Grain Shift's Scale has a Key choice. A chromatic project leaves them as they were.
+- **The project's key:** Tone Ring and Six String follow it by themselves. Ring Bank and Comb Tine have an **In Key** button that tunes them to it, Harmony and Thump have one that keeps their notes in it, and Grain Shift's Scale has a Key choice. A chromatic project leaves them as they were.
 - **Sync** (Phase Blend, Spiral Flange, Vista Chorus): locks the LFO or sweep to the song, from 4 bars down to a 16th. While the song plays it sits at the same place in the bar every time; stopped, it runs on at the synced rate.
 - **The mod LFO** (eleven effects: Kit Glitch, Clock Shift, Crease Filter, Crumble, Data Rot, Echo Memory, Grit Forge, Morph Filter, Ring Bank, Step Echo and Twin Drive): see [below](#the-mod-lfo).
 - **Preset** (the two EQs): a ready-made curve laid on top of the knobs, with Amount for how much. A plugin can't move its own knobs (the bento owns them), so the preset adds to them rather than setting them.
@@ -157,7 +159,7 @@ The drum glitcher. It cuts the audio into steps on the song's grid. At the start
 | Chaos | 0–100% | 40% | **Y.** Low is rhythmic (stutters, gates); high is wild (reverses, pitch, tape stops, crush) |
 | Grid | 1/8, 1/16, 1/32 | 1/16 | Step size. 1/8 needs about 91 BPM or faster and 1/16 about 46 BPM; slower than that, the step halves so it fits in memory |
 | Pattern | Free, A–H | A | A–H make the dice repeat every two bars, so a glitch pattern plays the same way each time; each letter is a different pattern. *Free* never repeats |
-| Trigger | Grid, Hits, Touch | Grid | What starts the steps. Grid: the song's grid. Hits: each note on the track starts a fresh step, so stutters catch the drums' attacks (inserts; as a Live FX it stays on Grid). Touch: the pattern starts the moment you press the pad |
+| Trig | Grid, Hits, Touch | Grid | What starts the steps. Grid: the song's grid. Hits: each note on the track starts a fresh step, so stutters catch the drums' attacks (inserts; as a Live FX it stays on Grid). Touch: the pattern starts the moment you press the pad |
 | Mix | 0–100% | 100% | Dry/wet |
 | LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Glitch, Chaos, Mix |
 | Repeat | Button (hold) | Off | A beat repeat. While you hold it, the last step's worth of audio loops, every step, from the moment you press. It stops recording while held, so the loop stays the same however long you hold it |
@@ -180,7 +182,7 @@ Eleven effects have an LFO that can move one of their own controls: Kit Glitch, 
 | LFO Sync | Off, 4 bar, 2 bar, 1 bar, 1/2, 1/4, 1/8, 1/16 | Off | One cycle per note value. While the song plays it sits at the same place in the bar every time |
 | LFO Wave | Sine, Tri, Saw, Ramp, Square, S&H | Sine | S&H holds a new random value each cycle. Ring Bank adds Env, an envelope follower. |
 
-It works like turning the knob: the effect runs exactly as if you'd moved that control, once a block (every 2.7 ms). Most effects smooth their controls, so it glides; a few (Crease Filter's and Grit Forge's filters) step at that rate, which you may hear on fast, deep sweeps. Controls that would click or warble when moved (pre-delays, Abyss Verb's Decay, Iron Verb's Size, Grain Shift's Window, the Keytrk controls) aren't on the lists. Neither are choice controls; to change those on the pad, use the X/Y assignment instead.
+It works like turning the knob: the effect runs exactly as if you'd moved that control, once a block (every 2.7 ms). Most effects smooth their controls, so it glides; a few (Crease Filter's and Grit Forge's filters) step at that rate, which you may hear on fast, deep sweeps. Controls that would click or warble when moved (pre-delays, Abyss Verb's Decay, Iron Verb's Size, Grain Shift's Window, the Key Trk controls) aren't on the lists. Neither are choice controls; to change those on the pad, use the X/Y assignment instead.
 
 It costs about 0.2–0.5% of the CPU budget at most, and about 1.3 KB of code per effect (see [Memory, CPU and limits](#memory-cpu-and-limits)).
 
@@ -194,8 +196,8 @@ One reverb from small rooms to vast halls. **Decay** sets both how long it rings
 | Mix | 0–100% | 40% | **Y.** Dry/wet. Past 50%, as the dry fades out, the wet gets a makeup by Decay, so short tails at full wet don't drop away |
 | Pre | 0–150 ms | 15 ms | Pre-delay before the reverb starts |
 | Early | 0–100% | 30% | Six early reflections, panned, spread with the space's size (7 to 49 ms after the pre-delay at full size). Below 0.5 s of Decay they come in by themselves, to give a small room its walls |
-| Freq | 500 Hz–16 kHz | 4 kHz | Where the tail's treble damping starts |
-| Gain | 0–100% | 50% | How much treble above Freq survives each pass. 100% keeps it bright; lower is darker |
+| Tr Freq | 500 Hz–16 kHz | 4 kHz | Where the tail's treble damping starts |
+| Treble | 0–100% | 50% | How much treble above Tr Freq survives each pass. 100% keeps it bright; lower is darker |
 | HPF | 20 Hz–2 kHz | 60 Hz | High-pass on what goes into the reverb (keeps kicks and bass out of the tail) |
 | LPF | 500 Hz–20 kHz | 12 kHz | Low-pass on what goes in (the reverb itself stops at about 5 kHz, so settings above 4.5 kHz all sound the same) |
 | Mod | 0–100% | 25% | Slowly moves two of the delay lines, which smooths the metallic ring long tails can get |
@@ -223,7 +225,7 @@ Eight bands, each with its own level: a low shelf at 60 Hz, six bells (115 Hz to
 
 ### Bloom Field
 
-A sampler that listens. Every time a new note starts, two things happen: the note gets caught and **blooms into a pad** that holds under what you play next (Freeze), and its **first moment repeats** until the next note cuts it off (Glitch). Play a chord, and the chord keeps sounding as a soft pad; play the next one, and the pad turns into it.
+A sampler that listens. Every time a new note starts, two things happen: the note gets caught and **blooms into a pad** that holds under what you play next (Pad), and its **first moment repeats** until the next note cuts it off (Glitch). Play a chord, and the chord keeps sounding as a soft pad; play the next one, and the pad turns into it.
 
 How it hears a note: a fast level follower against a slow one. When the fast one jumps past the slow one by enough, that's a new note. Sens sets how big the jump has to be and how quiet a note can be and still count.
 
@@ -231,7 +233,7 @@ The pad waits 25 ms after the note starts (so the attack doesn't end up in it), 
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| Freeze | 0–100% | 70% | **X.** The pad's level |
+| Pad | 0–100% | 70% | **X.** The pad's level |
 | Glitch | 0–100% | 0% | **Y.** The repeats' level |
 | Size | 20–235 ms | 120 ms | How much of each note's start repeats |
 | Sens | 0–100% | 50% | How easily it hears a new note: up hears smaller jumps (down to 1.3×) and quieter notes (down to −60 dB) |
@@ -243,7 +245,7 @@ The pad waits 25 ms after the note starts (so the attack doesn't end up in it), 
 | Tone | 0–100% | 100% | A low-pass on the pad, from wide open (100%) down to 1 kHz |
 | Detune | 0–100% | 0% | Plays the pad's two grains up to 25 cents apart, so it chorus-beats against itself |
 | Mix | 0–100% | 50% | Dry and wet (the pad plus the repeats) |
-| Spread | 0–100% | 50% | Pans each grain somewhere random, for width (even from a mono source) |
+| Width | 0–100% | 50% | Pans each grain somewhere random, for width (even from a mono source) |
 | Hold | Button (latches) | Off | Stops listening: what it has stays, whatever you play |
 
 It records and plays at 24 kHz, so the pad and the repeats stop at about 11 kHz. Memory is the limit on Size: two pad recordings and two glitch recordings (one plays while the next records) take the whole 64 KB.
@@ -259,7 +261,7 @@ A delay and a micro-looper that share one clock. The memory is a line of cells w
 | Glide | 0–100% | 30% | How fast the clock reaches a new step. 0 jumps; higher swoops like a tape slowing |
 | Time | 2–100% | 35% | The echo, as a share of the line: the line is 0.34 s at 48k, 1 s at 16k and 8 s at 2k, so lower clocks give longer echoes |
 | Length | 2–100% | 25% | Loop length, as a share of the line |
-| Speed | Forward, Reverse, Half, Double, Half Rev | Forward | How the loop plays. Half and Double are an octave down and up |
+| Play | Forward, Reverse, Half, Double, Half Rev | Forward | How the loop plays. Half and Double are an octave down and up |
 | Tone | 500 Hz–16 kHz | 6 kHz | Low-pass on the echoes |
 | Mix | 0–100% | 40% | Dry/wet |
 | LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Clock, Glide, Time, Fdbk, Length, Tone, Mix |
@@ -320,15 +322,15 @@ A deep comb takes out everything between its teeth, so drums and bass get quiete
 | LPF | 200 Hz–20 kHz | 20 kHz | Low-pass inside the feedback: lower is a duller, woodier ring. At 20 kHz it's off |
 | Low | 20 Hz–1 kHz | 20 Hz | Everything below this stays out of the comb and dry, so a kick keeps its weight while the top rings. At 20 Hz it's off |
 | Env | −100 to +100% | 0% | The input's level moves the tuning, up to an octave either way |
-| Keytrk | 0–100% | 0% | Tuning follows the track's notes (inserts) |
+| Key Trk | 0–100% | 0% | Tuning follows the track's notes (inserts) |
 | Sign | Plus, Minus | Plus | Polarity: string-like (peaks at the pitch's harmonics) or hollow (peaks between them, an octave lower) |
 | Bits | 4–16 | 16 | Stores the comb's line at fewer bits, for grit in the ringing. 16 is clean |
 | Speed | 0.125–64 steps | 8 | LFO cycle length, in steps |
 | Depth | 0–100% | 0% | How far the LFO bends the tuning (up to an octave) |
 | Shape | Sine, Tri, Saw, Ramp, Square, S&H | Sine | The built-in LFO's wave |
-| Mix | 0–100% | 100% | Dry/wet. Any dry signal fills the notches, so less than 100% softens the comb |
 | Phase | Off, 0, 90, 180, 270 | Off | LFO restart point on each note (insert) |
-| In Key | Button (latches) | Off | Tunes the comb to the nearest note in the project's key, after Keytrk, Env and the LFO, so it can move and still land on the scale |
+| Mix | 0–100% | 100% | Dry/wet. Any dry signal fills the notches, so less than 100% softens the comb |
+| In Key | Button (latches) | Off | Tunes the comb to the nearest note in the project's key, after Key Trk, Env and the LFO, so it can move and still land on the scale |
 
 ### Crease Filter
 
@@ -341,31 +343,31 @@ A wavefolder between a high-pass and a resonant filter, with distortion at the e
 | Reso | 0–100% | 20% | Filter resonance |
 | Type | LP 4, LP 2, BP 2, HP 2, LP Notch, Notch, Two Notch, Off | LP 4 | Filter mode. *LP Notch* is a low-pass with a notch an octave above; *Two Notch* puts notches at Freq and an octave up |
 | Dist | 0–100% | 0% | Distortion after the filter |
-| In Lvl | −12 to +18 dB | 0 dB | Level into the folder; more level means more folds |
-| Out Lvl | −24 to +6 dB | −7 dB | Level into the filter |
-| HP | 20 Hz–2 kHz | 20 Hz | High-pass before the folder (folding lows makes mud) |
-| LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Reso, Fold, Dist, HP, In Lvl, Out Lvl |
+| Input | −12 to +18 dB | 0 dB | Level into the folder; more level means more folds |
+| Output | −24 to +6 dB | −7 dB | Level into the filter |
+| HPF | 20 Hz–2 kHz | 20 Hz | High-pass before the folder (folding lows makes mud) |
+| LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Reso, Fold, Dist, HPF, Input, Output |
 
 **New in 1.2:** no new controls, but it's 30% lighter: the filter type is chosen once a block, and the folder is skipped at Fold 0. I tried an anti-aliased triangle folder here; it aliased far more than this sine folder's smooth folds, so the sine stays and the sound is unchanged.
 
 ### Crumble
 
-The lo-fi box. In order: stutter (Freeze) → overdrive → sample-rate and bit reduction → ring mod → drop-outs. Freeze and Drop roll dice on the song's grid and fade over 1.5 ms, so they cut cleanly without clicks.
+The lo-fi box. In order: stutter (Stutter) → overdrive → sample-rate and bit reduction → ring mod → drop-outs. Stutter and Drop roll dice on the song's grid and fade over 1.5 ms, so they cut cleanly without clicks.
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| SRR | 1–64 | 4 | **X.** Sample-rate reduction: each sample is held this many frames |
+| Rate Div | 1–64 | 4 | **X.** Sample-rate reduction: each sample is held this many frames |
 | Bits | 1–16 | 6 | Bit depth, now continuous (6.5 sits between 6 and 7 bits), so it sweeps smoothly. 16 is clean; 4 and below is crunchy |
 | Drive | 0–100% | 0% | Overdrive before the crushing |
-| Curve | Linear, mu-law | Linear | The quantizer. mu-law spends its steps on quiet sounds, like 8-bit samplers and phone lines: quiet tails stay, loud parts grit. It holds each value for at least 2 frames (SRR 2), to keep the CPU down |
+| Curve | Linear, mu-law | Linear | The quantizer. mu-law spends its steps on quiet sounds, like 8-bit samplers and phone lines: quiet tails stay, loud parts grit. It holds each value for at least 2 frames (Rate Div 2), to keep the CPU down |
 | Dither | 0–100% | 0% | Noise before the quantizer: trades the buzzy edge of low bit depths for hiss |
 | Rate | 1 Hz–5 kHz | 220 Hz | Ring-mod frequency |
 | Ring | 0–100% | 0% | Ring-mod depth |
 | Drop | 0–100% | 0% | How often the audio cuts out, and for how long (1 to 4 32nds) |
-| Freeze | 0–100% | 0% | Chance of a stutter on each slice: the last slice repeats once or twice (once for slices over about 110 ms, which is all the memory allows) |
-| F.Time | 1/32, 1/16, 1/8, Rand | 1/16 | Stutter slice length. Slices are capped at about 170 ms, so 1/16 shortens below about 89 BPM and 1/8 below about 178 BPM |
-| LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Bits, SRR, Drive, Ring, Rate, Drop, Freeze, Dither |
-| Hold | Button (hold) | Off | While you hold it, every slice stutters (Freeze at 100%), at F.Time's length |
+| Stutter | 0–100% | 0% | Chance of a stutter on each slice: the last slice repeats once or twice (once for slices over about 110 ms, which is all the memory allows) |
+| St Time | 1/32, 1/16, 1/8, Rand | 1/16 | Stutter slice length. Slices are capped at about 170 ms, so 1/16 shortens below about 89 BPM and 1/8 below about 178 BPM |
+| LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Bits, Rate Div, Drive, Ring, Rate, Drop, Stutter, Dither |
+| Hold | Button (hold) | Off | While you hold it, every slice stutters (Stutter at 100%), at St Time's length |
 
 On the pad, **Y** is Bits.
 
@@ -376,19 +378,19 @@ The sound of audio squeezed too hard: a low-bitrate MP3, a video call breaking u
 | Control | Range | Default | What it does |
 |---|---|---|---|
 | Loss | 0–100% | 55% | **X.** How readily quieter bands get dropped. More Loss drops more |
-| Pkt Amt | 0–100% | 15% | **Y.** How often Packets happens |
+| Drop Amt | 0–100% | 15% | **Y.** How often Packets happens |
 | Speed | 3–60 ms | 20 ms | Frame length. Short is a fizzy sparkle; long is a slow, watery flicker |
-| Bandwdth | 2–8 bands | 7 | How many bands are kept, from the bottom up. Lower is a lower bitrate |
+| Bands | 2–8 bands | 7 | How many bands are kept, from the bottom up. Lower is a lower bitrate |
 | Weight | Dark, Neutral, Bright | Neutral | Which bands it favors keeping |
 | Packets | Clean, Loss, Repeat | Loss | *Loss:* drops whole frames (a bad connection). *Repeat:* replays the last frame instead (a skipping CD) |
 | Mix | 0–100% | 100% | Dry/wet |
-| LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Loss, Speed, Bandwdth, Pkt Amt, Mix |
+| LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Loss, Speed, Bands, Drop Amt, Mix |
 | Inverse | Button (latches) | Off | *On:* plays only what was taken away |
 | Dropout | Button (hold) | Off | While you hold it, every packet drops: the signal cuts out in frames until you let go |
 
 ### Dusk LP
 
-A resonant 24 dB/octave low-pass with a built-in LFO. **Lag** offsets the right channel's LFO for movement across the stereo field; **Spread** pulls the two cutoffs apart.
+A resonant 24 dB/octave low-pass with a built-in LFO. **Lag** offsets the right channel's LFO for movement across the stereo field; **Width** pulls the two cutoffs apart.
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
@@ -396,13 +398,13 @@ A resonant 24 dB/octave low-pass with a built-in LFO. **Lag** offsets the right 
 | Reso | 0–100% | 30% | **Y.** Resonance, up to the edge of self-oscillation |
 | Drive | 0–100% | 0% | Saturates the input and the resonance itself, so the resonance growls and compresses on loud material instead of just getting louder |
 | Env | −100 to +100% | 0% | The input's level opens the cutoff, up to 4 octaves: an auto-wah. Negative closes it on hits |
-| Keytrk | 0–100% | 0% | Cutoff follows the track's notes (inserts) |
+| Key Trk | 0–100% | 0% | Cutoff follows the track's notes (inserts) |
 | Speed | 0.125–64 steps | 4 | LFO cycle length, in steps |
 | Depth | −100% to +100% | 0% | LFO sweep, up to ±4 octaves. Negative flips the direction |
 | Shape | Sine, Tri, Saw, Ramp, Square, S&H | Sine | The LFO's wave. S&H holds a new random value each cycle |
 | Phase | Off, 0, 90, 180, 270 | Off | LFO restart point on each note (insert) |
 | Lag | 0–100% | 0% | Right channel's LFO offset, up to half a cycle |
-| Spread | −100% to +100% | 0% | Left and right cutoffs pulled apart, up to an octave |
+| Width | −100% to +100% | 0% | Left and right cutoffs pulled apart, up to an octave |
 
 ### Echo Memory
 
@@ -430,7 +432,7 @@ A frequency shifter. Unlike a pitch shifter, it moves every frequency by the sam
 | Shift | −100% to +100% | 10% | **X.** The shift. The knob is curved for fine control near zero: 10% ≈ 2.5 Hz, 34% ≈ 100 Hz, 50% ≈ 310 Hz, 100% = 2.5 kHz. Negative shifts down |
 | Alt | 0–100% | 0% | **Y.** Blends to the opposite shift (up becomes down). Halfway gives ring-mod-like tones |
 | Fdbk | 0–95% | 0% | Sends the shifted sound back in, so each pass shifts again: the classic spiraling, endlessly climbing or falling sound |
-| Spread | −100% to +100% | 0% | Left and right shifted apart, up to 50 Hz (slow stereo swirl) |
+| Width | −100% to +100% | 0% | Left and right shifted apart, up to 50 Hz (slow stereo swirl) |
 | Env | −100 to +100% | 0% | The input's level moves the shift, up to 500 Hz either way |
 | Speed | 0.02–20 Hz | 0.3 Hz | LFO speed |
 | Depth | 0–100% | 0% | LFO swing on the shift, up to ±200 Hz |
@@ -452,7 +454,7 @@ A granular pitch shifter. Two read heads move through a delay line at the new sp
 | Scale | Chrom, Major, Minor, Penta, Key | Chrom | Snaps the shift (Tune plus Mod) to the scale's nearest interval, so the Mod LFO steps through notes instead of sliding. Key uses the project's scale |
 | Mod | 0–100% | 0% | LFO on the pitch, up to ±1 semitone (detune and vibrato) |
 | Speed | 0.05–10 Hz | 0.5 Hz | LFO speed |
-| Spread | 0–100% | 0% | Pans each grain somewhere random as it starts, so the shifted sound scatters across the stereo field |
+| Width | 0–100% | 0% | Pans each grain somewhere random as it starts, so the shifted sound scatters across the stereo field |
 | HPF | 20 Hz–4 kHz | 20 Hz | High-pass on the wet sound |
 | LPF | 200 Hz–20 kHz | 20 kHz | Low-pass on the wet sound (tames octave-up fizz) |
 | Mix | 0–100% | 50% | Dry/wet |
@@ -465,15 +467,15 @@ Distortion with character. In order: overdrive → blend toward the full-wave re
 | Control | Range | Default | What it does |
 |---|---|---|---|
 | Drive | 0–100% | 40% | **X.** Overdrive (gain up to about 40×). The level is matched as you turn it, so at ordinary levels it stays within a few dB: Drive changes the tone, not the volume. Very hot input comes out a little quieter, as distortion does |
-| Rect | 0–100% | 0% | **Y.** Blend toward the rectified signal. A measured trim by Drive and Rect keeps the level steady (rectifying otherwise lost up to 12 dB) |
+| Rectify | 0–100% | 0% | **Y.** Blend toward the rectified signal. A measured trim by Drive and Rectify keeps the level steady (rectifying otherwise lost up to 12 dB) |
 | Bias | 0–100% | 0% | Pushes the wave off center into the saturator: even harmonics, and at the top a sputtering, gated edge like a dying fuzz |
 | HPF | −100% to +100% | 0% | High-pass from 20 Hz up to 2.5 kHz. Negative puts it **before** the distortion (tighter, less mud); positive puts it **after** (thinner) |
 | LPF | 200 Hz–20 kHz | 12 kHz | Output low-pass (tames fizz) |
 | Noise | 0–100% | 0% | Level of the signal-following noise |
-| N.Freq | 100 Hz–16 kHz | 4 kHz | The noise filter's cutoff |
-| N.Res | 0–100% | 30% | The noise filter's resonance |
+| N Freq | 100 Hz–16 kHz | 4 kHz | The noise filter's cutoff |
+| N Reso | 0–100% | 30% | The noise filter's resonance |
 | Mix | 0–100% | 100% | Dry/wet |
-| LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Drive, Rect, Bias, LPF, HPF, Noise, N.Freq, N.Res, Mix |
+| LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Drive, Rectify, Bias, LPF, HPF, Noise, N Freq, N Reso, Mix |
 
 **New in 1.2:** the drive's saturator is anti-aliased, so heavy drive on high notes stays clean instead of folding into inharmonic grit (about 10 dB less aliasing at full drive).
 
@@ -491,13 +493,13 @@ Under the hood: the input goes through a pre-delay and two diffusers into a four
 | Interval | Octave, Fifth, Oct+Fifth, Down Oct | Octave | How far each pass shifts |
 | Size | 40–100% | 85% | The space's size (the network's line lengths) |
 | Tone | 1–11 kHz | 6 kHz | Damping inside the tail: lower is darker and makes the climb fade sooner |
-| Low Cut | 20 Hz–1 kHz | 150 Hz | Takes the lows out of what goes in, so the tail doesn't get muddy |
+| HPF | 20 Hz–1 kHz | 150 Hz | Takes the lows out of what goes in, so the tail doesn't get muddy |
 | Pre | 0–150 ms | 20 ms | Pre-delay |
 | Detune | 0–100% | 0% | The shimmer drifts up to 30 cents either way, so each pass comes back slightly off and the halo choruses against the tail |
-| Duck | 0–100% | 0% | Dips the tail while you play and lets it bloom in the gaps |
-| Mix | 0–100% | 35% | Dry and wet |
 | Mod | 0–100% | 40% | Moves two of the lines slowly, so long tails don't ring |
 | Width | 0–100% | 100% | The reverb's stereo width; 0 is mono |
+| Duck | 0–100% | 0% | Dips the tail while you play and lets it bloom in the gaps |
+| Mix | 0–100% | 35% | Dry and wet |
 | Freeze | Button (latches) | Off | Holds the tail (no new input, no damping, no shimmer) while it's engaged |
 | Wet | Button (hold) | Off | While you hold it, the mix goes all wet and the dry drops out: a wash to end a phrase on. Let go and it's back at Mix |
 
@@ -505,7 +507,7 @@ The network runs at 12 kHz like the other reverbs here, so the plain tail stops 
 
 ### Harmony
 
-Adds one or two voices above or below what's playing: a third, a fifth, an octave. With Key on they follow the project's scale, so a lead becomes a duet or a trio that stays in key.
+Adds one or two voices above or below what's playing: a third, a fifth, an octave. With In Key on they follow the project's scale, so a lead becomes a duet or a trio that stays in key.
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
@@ -519,7 +521,7 @@ Adds one or two voices above or below what's playing: a third, a fifth, an octav
 | Tone | 1–10 kHz | 6 kHz | Darkens the voices, so they sit behind you |
 | Glide | 0–500 ms | 30 ms | How quickly a voice moves when its interval changes |
 | Chords | Thicken, Octaves, Top Note, Rest | Thicken | What it does when the track plays more than one note at once, when no single interval can be right for all of them. *Thicken:* the voices stop harmonizing and sit a little either side of the notes, like a chorus, which suits any chord. *Octaves:* one voice an octave up, the other an octave down. *Top Note:* it harmonizes the highest note (a melody over held chords); the notes under it move by as much and may leave the key. *Rest:* the voices fade out, and come back for single notes |
-| Key | Button (latches) | On | *On:* the intervals follow the scale. A third above C is E in C major and E♭ in C minor; a third above D is F. *Off:* fixed intervals (major thirds and sixths, perfect fourths and fifths) |
+| In Key | Button (latches) | On | *On:* the intervals follow the scale. A third above C is E in C major and E♭ in C minor; a third above D is F. *Off:* fixed intervals (major thirds and sixths, perfect fourths and fifths) |
 
 **It wants to know what note you're playing.** To pick the right interval in the scale, and to shift cleanly, it reads the notes the track plays. So it's at its best as an insert on a track playing one note at a time: there the voices are on pitch and smooth. When the track plays a chord, Chords decides what happens. Without notes to read at all (as a Live FX) it takes the project's root note for the intervals, and the voices have a rougher, chorused edge, more so for wide intervals.
 
@@ -537,7 +539,7 @@ A bright, dense character reverb in the spirit of early digital plates, with wid
 | Bright | 0–100% | 60% | Treble in the tail (damping from 1.5 kHz up to the reverb's 5.4 kHz top; Air adds shimmer above it) |
 | Pre | 0–150 ms | 10 ms | Pre-delay |
 | Diffuse | 0–100% | 70% | How much the attack is smeared before the tank. Low keeps discrete echoes at the start |
-| Low Cut | 20 Hz–1 kHz | 100 Hz | High-pass inside the tank |
+| HPF | 20 Hz–1 kHz | 100 Hz | High-pass inside the tank |
 | Air | 0–100% | 30% | Puts back the top the reverb's lower internal rate leaves out: lifts the tail's band above 3 kHz and adds harmonics up past 12 kHz |
 | Mod | 0–100% | 30% | Slowly moves the allpasses where each branch starts, which keeps long tails from ringing |
 | Gate | 0–100% | 0% (off) | The gated plate: while the input is above −30 dB the tail rings; when it stops, the tail holds for 500 ms (low settings) down to 100 ms (100%), then shuts. The 80s drum sound |
@@ -562,12 +564,12 @@ The bend comes from a small pitch shifter, so the whole sound takes the newest k
 | Rate | 1/8, 1/16, 1/32 | 1/16 | How long a glitch lasts, at the tempo (it halves at slow tempos to fit in memory) |
 | Glide | 0–500 ms | 20 ms | How fast the tuning slides from one key's to the next |
 | Drift | 0–100% | 20% | A slow wander on top, up to 15 cents |
-| Spread | 0–100% | 30% | Bends the left side flat and the right sharp, up to 12 cents each, for width |
+| Width | 0–100% | 30% | Bends the left side flat and the right sharp, up to 12 cents each, for width |
 | Mix | 0–100% | 100% | Dry/wet. Below 100% the dry and the bent sound beat against each other, like a chorus |
 | Smash | Button (hold) | Off | While you hold it, every note glitches |
 | Reroll | Button | Off | Press for a new random set: new tunings for Rand A, B and C, and new habits for every key. It goes back to the first set when the project reloads |
 
-With Detune, Drift and Spread all at 0 and no glitch playing, the sound passes straight through, untouched and with no delay.
+With Detune, Drift and Width all at 0 and no glitch playing, the sound passes straight through, untouched and with no delay.
 
 ### Morph Filter
 
@@ -582,13 +584,13 @@ A resonant filter that morphs smoothly from low-pass through band-pass to high-p
 | Poles | 2, 4 | 2 | 2 is 12 dB/octave. 4 adds a second stage in front (without resonance) for 24 dB/octave |
 | Env | −100% to +100% | 0% | Envelope amount, up to ±5 octaves. Negative closes the filter on each note |
 | Source | Notes, Input | Notes | What drives the envelope. Notes: the ADSR. Input: the input's own level, followed with Attack and Release, for an auto-wah or a filter that opens on every hit (works as a Live FX too) |
-| Keytrk | 0–100% | 0% | Cutoff follows the track's notes (inserts) |
+| Key Trk | 0–100% | 0% | Cutoff follows the track's notes (inserts) |
 | Attack | 0.5 ms–5 s | 5 ms | Envelope attack |
 | Decay | 5 ms–10 s | 300 ms | Envelope decay |
 | Sustain | 0–100% | 30% | Envelope sustain level |
 | Release | 5 ms–10 s | 300 ms | Envelope release |
 | LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: Freq, Reso, Type, Env, Drive, Attack, Decay, Sustain, Release |
-| Trig | Button (hold) | Off | Plays the envelope like a held note: press for attack and decay, let go for release. With it, Source: Notes works on tracks with no notes, and by hand |
+| Fire | Button (hold) | Off | Plays the envelope like a held note: press for attack and decay, let go for release. With it, Source: Notes works on tracks with no notes, and by hand |
 
 ### Needle Drop
 
@@ -656,8 +658,8 @@ A stereo tempo-synced delay that evolves: drive on the way in, ping-pong width, 
 | Mod | 0–100% | 15% | Wow: slow wobble of the delay time |
 | Age | 0–100% | 0% | Wears the loop: each pass is cut to fewer bits (16 down to 5) and held for up to 6 ticks, so later repeats crumble more than early ones |
 | Duck | 0–100% | 0% | Dips the echoes while you play and brings them up in the gaps |
-| Mix | 0–100% | 35% | Dry/wet |
 | Skew | −100% to +100% | 0% | Shortens one side's delay, by up to half: positive shortens the left, negative the right |
+| Mix | 0–100% | 35% | Dry/wet |
 | Freeze | Button (latches) | Off | Loops what's there with no loss and no new input (the wow stops while frozen) |
 | Runaway | Button (hold) | Off | While you hold it, the feedback goes to 110%, so the echoes build and swell. Let go and they decay at Fdbk |
 
@@ -676,7 +678,7 @@ A phaser that blends between four and six stages, with an LFO that morphs from a
 | Shape | −100% to +100% | 0% | LFO shape: −100% falling ramp, 0 triangle, +100% rising ramp |
 | Sync | Off, 4 bar … 1/16 | Off | Locks the LFO to the song (see the conventions above). Off uses Speed |
 | Lag | 0–100% | 25% | Right channel's LFO offset, for stereo sweeps |
-| FB From | Out, 4th | Out | Feedback from the output (as before) or from after the fourth stage, which keeps the resonance on the two lower notches when Stages blends in six |
+| Fdbk Tap | Out, 4th | Out | Feedback from the output (as before) or from after the fourth stage, which keeps the resonance on the two lower notches when Stages blends in six |
 | Mix | 0–100% | 50% | 50% is the classic phaser sound (equal dry and phased) |
 
 ### Precision EQ
@@ -726,12 +728,12 @@ A transient shaper: turn each hit's attack up or down, and the body after it, wi
 |---|---|---|---|
 | Attack | −24 to +24 dB | +6 dB | **X.** Boost or cut the start of each hit |
 | Sustain | −24 to +24 dB | 0 dB | **Y.** Boost or cut the body and tail |
-| A.Time | ¼–4× | 1× | Stretches or shortens the attack stage relative to what Sense sets: long makes the whole front of a snare jump out, short just the click |
-| S.Time | ¼–4× | 1× | The same for the sustain stage |
-| Sense | 0–100% | 50% | How quick the detectors are: low is broad, high is twitchy |
+| A Time | ¼–4× | 1× | Stretches or shortens the attack stage relative to what Sens sets: long makes the whole front of a snare jump out, short just the click |
+| S Time | ¼–4× | 1× | The same for the sustain stage |
+| Sens | 0–100% | 50% | How quick the detectors are: low is broad, high is twitchy |
 | Gate | −80 to 0 dB | −60 dB | Below this level nothing changes, so quiet noise isn't pumped up |
 | Band | Full, Low, Mid, High | Full | What the detector listens to. *Low* shapes the kick without reacting to hats; *High* the reverse |
-| B.Freq | −2 to +2 octaves | 0 | Moves Band's split up or down: Low's 200 Hz, Mid's 1.2 kHz or High's 4 kHz |
+| B Freq | −2 to +2 octaves | 0 | Moves Band's split up or down: Low's 200 Hz, Mid's 1.2 kHz or High's 4 kHz |
 | Clip | 0–100% | 0% | Drives the output (up to 12 dB) into a soft clipper just under full scale: a little keeps boosted attacks from spiking, a lot is the dense, loud front of a clipped drum bus |
 | Output | −24 to +12 dB | 0 dB | Output trim |
 | Mix | 0–100% | 100% | Dry/wet |
@@ -778,7 +780,7 @@ A barber-pole flanger: the sweep keeps rising (or falling) and never turns aroun
 | Depth | 0–100% | 70% | Amount of flanged signal (this effect has no separate Mix) |
 | Tune | 0–100% | 0% | Lowers the delay range: from flanging, through comb tones, to short slapback |
 | LPF | 500 Hz–20 kHz | 8 kHz | Low-pass in the feedback |
-| Spread | 0–100% | 0% | Puts the right side's comb further along the sweep than the left's, so the sweep moves across the stereo field. A gentle widening: the sides differ by 2–3 dB |
+| Width | 0–100% | 0% | Puts the right side's comb further along the sweep than the left's, so the sweep moves across the stereo field. A gentle widening: the sides differ by 2–3 dB |
 | Sync | Off, 4 bar … 1/16 | Off | One sweep per note value, locked to the song; Speed's sign still picks up or down, and Speed 0 still holds |
 | Thru-0 | Button (latches) | Off | Through-zero flanging: the dry is delayed to the middle of the sweep and the taps pass through it, inverted, so the comb collapses into the deep null of two tape machines flanged by hand |
 
@@ -794,11 +796,11 @@ A stereo-linked compressor. The detector listens to a high-passed copy of the in
 | Attack | 0.1–100 ms | 10 ms | How fast it clamps down |
 | Release | 10 ms–2 s | 150 ms | How fast it lets go |
 | Knee | 0–12 dB | 6 dB | How gradually compression starts. 0 is a hard knee; 6 dB is the old fixed knee |
-| SC HPF | 20–500 Hz | 20 Hz | High-pass on the detector only. Raise it to stop the kick from pumping everything |
+| Det HPF | 20–500 Hz | 20 Hz | High-pass on the detector only. Raise it to stop the kick from pumping everything |
 | Glue | 0–100% | 0% | Program-dependent release, as bus compressors have: quick peaks recover at Release, held reduction recovers up to four times slower, so a mix holds together instead of pumping |
-| Mix | 0–100% | 100% | Blend in the uncompressed sound (parallel compression) |
 | Detect | Peak, RMS | Peak | Peak reacts to the loudest sample; RMS to the average over about 10 ms, smoother on sustained sounds |
 | Link | 0–100% | 100% | 100% compresses both sides together; lower lets each side follow more of its own level, down to two separate compressors at 0 |
+| Mix | 0–100% | 100% | Blend in the uncompressed sound (parallel compression) |
 | Auto | Button (latches) | On | Adds back what the compressor takes from a signal at −12 dB, about what a mix's loud parts lose, so the level holds as you push Thresh down or Ratio up (within about 1 dB across the pad) |
 
 ### Step Echo
@@ -834,7 +836,7 @@ A 16-step rhythmic gate (the classic trance gate). Pattern picks the 16 step lev
 | Random | 0–100% | 0% | Swaps steps for random levels. The random set changes each cycle and repeats every 8 cycles (8 bars at 1/16), so it's the same every playthrough |
 | Attack | 0.5–100 ms | 2 ms | Fade-in of each pulse |
 | Release | 1–500 ms | 25 ms | Fade-out of each pulse |
-| Stereo | 0–8 steps | 0 | Runs the right side's pattern up to 8 steps behind the left's, so the gate bounces across the field |
+| R Offset | 0–8 steps | 0 | Runs the right side's pattern up to 8 steps behind the left's, so the gate bounces across the field |
 | Mode | Volume, Filter | Volume | Filter gates a low-pass (150 Hz closed, wide open) instead of the volume: the gaps go dark rather than silent |
 | Step 1–16 | 0–100% each | 100, 0, 60, 100, 0, 100, 60, 0, 100, 0, 60, 100, 0, 100, 0, 80% | Each step's level, for Pattern: Steps. 0 is a closed step |
 | Fill | Button (hold) | Off | While you hold it, the steps run at 1/32: a roll |
@@ -866,7 +868,7 @@ Puts a low, tuned drop under every hit. It hears a hit (or is told of one) and p
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| Level | 0–100% | 50% | **X.** How much of it is added |
+| Amount | 0–100% | 50% | **X.** How much of it is added |
 | Pitch | 30–150 Hz | 50 Hz | **Y.** The note it lands on |
 | Drop | 0–4 octaves | 2 | How far above its note it starts |
 | Snap | 0–100% | 60% | How quickly it falls there: from 60 ms (a soft boom) to 8 ms (a click and a punch) |
@@ -874,7 +876,7 @@ Puts a low, tuned drop under every hit. It hears a hit (or is told of one) and p
 | Drive | 0–100% | 20% | Pushes it into a soft clip, which adds harmonics so it's heard on small speakers |
 | Sens | 0–100% | 50% | With Trig on Hits, how big a jump in level counts as a hit. Higher catches more |
 | Trig | Hits, Notes, Touch | Hits | What sets it off. *Hits* listens to the sound. *Notes* takes the track's notes (as an insert): exact, and it won't fire on anything else. *Touch* fires on each press of the pad |
-| Key | Button (latches) | On | Moves Pitch to the nearest of the project's root note, so the thump is in tune with the song |
+| In Key | Button (latches) | On | Moves Pitch to the nearest of the project's root note, so the thump is in tune with the song |
 | Fire | Button | Off | Sets it off by hand |
 
 After a hit it doesn't listen for another for 60 ms, so a hit's own ring doesn't set it off again.
@@ -904,9 +906,9 @@ Two different drives in one box. A is a smooth overdrive; B is a fuzz with its l
 | B Tone | 800 Hz–16 kHz | 3.5 kHz | Low-pass after the fuzz |
 | Mode | A > B, B > A, Parallel, Ring | A > B | The order. The two series orders sound quite different, since the second drive shapes the first. Parallel runs them side by side. Ring multiplies them, for a ring-mod snarl that follows your playing |
 | Blend | 0–100% | 70% | Series: how much of the second drive you hear (0% is the first alone). Parallel: A against B. Ring: the plain sum against the product |
-| Level | −12 to +12 dB | 0 dB | Output trim |
+| Output | −12 to +12 dB | 0 dB | Output trim |
 | Mix | 0–100% | 100% | Dry/wet |
-| LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: A Drive, A Tone, B Fuzz, B Tone, Blend, Level, Mix |
+| LFO Dest, Amt, Rate, Sync, Wave | see [the mod LFO](#the-mod-lfo) | Off | Dest can be: A Drive, A Tone, B Fuzz, B Tone, Blend, Output, Mix |
 
 ### Vista Chorus
 
@@ -950,8 +952,8 @@ A channel strip for colour: drive into a filter into a compressor, each with one
 | Control | Range | Default | What it does |
 |---|---|---|---|
 | Drive | 0–100% | 35% | **X.** How hard the sound is pushed into the saturator: up to 20 dB (tape) or 30 dB (Tube). The level is brought back down as it goes up, so the knob changes the colour more than the volume |
+| Freq | 20 Hz–20 kHz | 12 kHz | **Y.** The filter, 12 dB per octave, after the drive |
 | Tone | −100–100% | 0% | Tilts the driven sound darker or brighter around 700 Hz, by about 4 dB each way |
-| Cutoff | 20 Hz–20 kHz | 12 kHz | **Y.** The filter, 12 dB per octave, after the drive |
 | Reso | 0–100% | 0% | A peak at the cutoff. 0 is flat (no bump) |
 | Compress | 0–100% | 30% | A whole compressor on one knob: as it goes up the threshold comes down (to −30 dB), the ratio goes up (to 6:1), and the level it takes away is added back. 0 is off |
 | Mix | 0–100% | 100% | Dry and wet. Lower is parallel drive and compression |
@@ -977,9 +979,9 @@ The sound runs through a short delay line whose length moves, which bends the pi
 | Flutter | 0–100% | 20% | Fast pitch and level shiver |
 | Saturate | 0–100% | 30% | Tape drive: quiet parts come up a little, loud ones squash |
 | Model | Cassette, VHS, Reel, Microcass | Cassette | The machine: its band, how much it hisses, how much it wobbles |
-| Gens | 1–10 | 1 | How many times the tape was copied (in between too) |
+| Copies | 1–10 | 1 | How many times the tape was copied (in between too) |
 | Stop | Off, Quick, Normal, Slow | Off | The motor stops and the pitch falls to nothing, in 0.2 s (Quick), 0.5 s (Normal) or 1.2 s (Slow). Off again, it spins back up just as fast and slides back into time. The dry sound cuts out while it's stopped, so it works at any Mix |
-| Hiss | 0–100% | 30% | Tape noise (Model and Gens scale it) |
+| Hiss | 0–100% | 30% | Tape noise (Model and Copies scale it) |
 | Tone | −100–100% | 0% | Moves the band down or up by up to an octave |
 | Mix | 0–100% | 100% | Dry and wet (Hiss is in the wet) |
 | Width | 0–100% | 30% | Lets the right channel wobble on its own |
@@ -1040,10 +1042,10 @@ Turns each note into a roll. Every note that comes in becomes Count hits, laid o
 | Gate | 10–100% | 50% | Each hit's length, as a share of the gap |
 | Pitch | −12–12 st | 0 | Moves each hit up or down from the last, in the project's key |
 | Chance | 0–100% | 100% | How many notes roll at all. The rest play as they were |
+| Rise Len | 1, 2, 4 bars | 2 bars | How long Rise takes to reach 1/32 and full level. Hold on past it and it stays there |
 | Repeat | Button (latches) | Off | The pattern keeps going for as long as the key is held: a note repeat |
 | Roll | Button (hold) | Off | While it's down, every note rolls and repeats, whatever Chance says |
 | Rise | Button (hold) | Off | A build. While it's down, the newest note rolls: quarter notes at first, then 1/8, 1/16 and 1/32, getting louder (from half its velocity to all of it) over Rise Len. Let go and it stops at once. A new note takes the roll over |
-| Rise Len | 1, 2, 4 bars | 2 bars | How long Rise takes to reach 1/32 and full level. Hold on past it and it stays there |
 | Pressure | Button (latches) | Off | Puts the roll under your finger, for a controller that sends aftertouch. Press into a held note and it rolls; press harder and it's faster and louder (1/8, 1/16, 1/32, then 1/64). Ease off and it stops |
 
 ### Motion Arp
@@ -1052,18 +1054,18 @@ An arpeggiator that also sends a controller in time with itself, so one plugin p
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| Mode | Up, Down, Up/Down, Random, As Played, Chord | Up | The order of the held keys. *Up/Down* doesn't repeat the top and bottom notes. *Chord* plays them all on every step |
+| Order | Up, Down, Up/Down, Random, As Played, Chord | Up | The order of the held keys. *Up/Down* doesn't repeat the top and bottom notes. *Chord* plays them all on every step |
 | Rate | note values | 1/16 | A note every Rate |
 | Octaves | 1–4 | 1 | How many octaves it climbs through (in Chord, each step moves up one) |
 | Gate | 10–100% | 50% | Each note's length, as a share of a step |
 | Swing | 50–75% | 50% | How late every other step is |
-| Latch | Button (latches) | Off | It keeps going after you let go, until the first key of the next chord |
 | Dest | CC, Pitch Bend, Pressure | CC | What the motion sends |
 | CC | 1–119 | 1 (mod wheel) | Which controller, when Dest is CC |
 | Shape | Fall, Rise, Sine, Triangle, S&H | Fall | How it moves. *Fall* starts at the top and comes down; *S&H* is a new random value each time |
 | CC Rate | Note, 1/4, 1/2, 1 bar, 2, 4, 8 bars | Note | *Note:* the shape runs once for every note the arp plays, so Fall is an envelope on each note and S&H a new value per note. *A length:* the shape runs over that span of the song, so Rise at 4 bars is a slow opening |
 | Depth | 0–100% | 0% | How far it swings either side of Center. At 0 it sends nothing, so it's a plain arp until you turn this up |
 | Center | 0–100% | 50% | The middle of the swing |
+| Latch | Button (latches) | Off | It keeps going after you let go, until the first key of the next chord |
 
 It's locked to the song's clock and runs whenever keys are held, playing or stopped. The notes you hold aren't played themselves. The controller follows the same safety rules as [CC Motion](#cc-motion): it doesn't sweep through numbers while you turn CC, can't send 120–127, and skips bank select, data entry and the RPN controllers. The arp's notes are held back one block (under 3 ms), so each note's controller value is in place when it starts.
 
@@ -1093,13 +1095,13 @@ The timing and touch of what you play. With the default it tightens your playing
 | Grid | Off, 1/8, 1/8t, 1/16, 1/16t, 1/32 | 1/16 | Each note waits for the next grid line |
 | Forgive | 0–50% | 25% | A note that's this far past a line or less (as a share of a step) plays at once instead of waiting for the next. 0 makes every late note wait; 50% lets through anything in the first half of a step |
 | Swing | 50–75% | 50% | Pushes every other grid line later. It moves sequenced notes too, since they sit on those lines |
-| Loosen | 0–100% | 0% | Each note is late by a random amount, up to 30 ms: the opposite of Grid, for a stiff sequence |
+| Loose | 0–100% | 0% | Each note is late by a random amount, up to 30 ms: the opposite of Grid, for a stiff sequence |
 | Vel Rand | 0–100% | 0% | Scatters the velocities |
-| Vel Crv | −100–100% | 0% | Left squeezes velocities toward a medium touch (all the way left, every note is the same). Right spreads them apart |
-| Length | 0–2 steps | 0 (as played) | Above 0, every note gets the same length, in grid steps (16ths with Grid off) |
-| Chance | 0–100% | 100% | Lets only that share of the notes through |
+| Dynamics | −100–100% | 0% | Left squeezes velocities toward a medium touch (all the way left, every note is the same). Right spreads them apart |
 | Accent | Downbeat, Backbeat, Offbeat, Beats | Downbeat | Which places in the bar are leaned on: beat 1, beats 2 and 4, the "and"s, or every beat |
 | Acc Amt | 0–100% | 0% | How hard: notes on those places get up to 35% louder and the rest up to 55% quieter. Where Vel Rand scatters, this is on purpose |
+| Gate | 0–2 steps | 0 (as played) | Above 0, every note gets the same length, in grid steps (16ths with Grid off) |
+| Chance | 0–100% | 100% | Lets only that share of the notes through |
 | Wave | 1 beat, 2 beats, 1 bar, 2 bars | 1 bar | The span of a slow shape laid over the music: nothing at its start, most in the middle, nothing at the end. The next three controls follow it |
 | Wv Time | 0–100% | 0% | Notes get later by the wave, up to a 16th in the middle, so the playing drags into the middle of the bar and catches up |
 | Wv Vel | −100–100% | 0% | Notes get louder in the middle (right) or quieter (left), by up to 60% |
@@ -1118,7 +1120,7 @@ Plays a drum fill for you at the end of every few bars, made from the drums the 
 | Rate | note values | 1/16 | A hit every Rate |
 | Style | Roll, Climb, Fall, Scatter, Build | Climb | *Roll:* the newest note, over and over. *Climb:* up through the notes, lowest to highest, like toms. *Fall:* down through them. *Scatter:* any of them, at random. *Build:* the newest note at half speed, then Rate, then double |
 | Density | 0–100% | 100% | How many of the hits are played |
-| Crescend | 0–100% | 50% | How much it grows from quiet to full across the fill |
+| Swell | 0–100% | 50% | How much it grows from quiet to full across the fill |
 | Replace | Button (latches) | On | On, the pattern's own notes are left out while the fill plays. Off, the fill goes on top |
 | Fill | Button (hold) | Off | Plays a fill for as long as you hold it, whenever you like |
 
@@ -1132,15 +1134,15 @@ The grid is read a column at a time, one column every Rate: each live cell in th
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
+| Evolve | 0–100% | 100% | How often the grid moves on after a pass. Lower holds a pattern for a few passes; 0 freezes it into a loop |
 | Rate | note values | 1/16 | A column every Rate, so a pass is eight of them |
 | Note | 0–127 | 48 | The bottom row's note, with no key held |
-| Spread | 1–3 steps | 2 | How many steps of the scale apart the rows are. 2 stacks thirds, so columns come out as chords |
+| Step | 1–3 steps | 2 | How many steps of the scale apart the rows are. 2 stacks thirds, so columns come out as chords |
 | Voices | 1–4 | 2 | The most notes a column plays at once (the lowest cells win) |
-| Evolve | 0–100% | 100% | How often the grid moves on after a pass. Lower holds a pattern for a few passes; 0 freezes it into a loop |
 | Seed | 10–60% | 30% | How much of the grid starts alive when it's sown |
 | Gate | 10–100% | 60% | Each note's length, as a share of a step |
 | Velocity | 1–127 | 100 | How hard, with no key held |
-| Reseed | Button | Off | Sows the grid again at random |
+| Reroll | Button | Off | Sows the grid again at random |
 | Free | Button (latches) | Off | Plays while the transport is stopped too |
 
 When the grid dies out or stops changing, it's sown again by itself, so it never falls silent for long. Hold a key and the bottom row moves to that note. The notes you hold aren't played themselves.
@@ -1174,7 +1176,7 @@ A rhythm generator: Hits pulses spread as evenly as they'll go over Steps steps.
 | Rotate | 0–15 | 0 | Turns the pattern round |
 | Rate | note values | 1/16 | The step length |
 | Repeats | 0–4 | 0 | Extra hits after each pulse, evenly inside the step and each a little quieter. With Up or Down each one moves on a note, so pulses become runs |
-| Voicing | Chord, Up, Down, Random | Chord | How held keys are used. *Chord:* all of them on every pulse. *Up, Down:* one a pulse, stepping through them. *Random:* any one |
+| Order | Chord, Up, Down, Random | Chord | How held keys are used. *Chord:* all of them on every pulse. *Up, Down:* one a pulse, stepping through them. *Random:* any one |
 | Range | 0–3 octaves | 0 | Up and Down carry on through this many extra octaves |
 | Note | 0–127 | 60 | What it plays with no key held |
 | Velocity | 1–127 | 100 | ... and how hard (held keys keep their own) |
@@ -1189,16 +1191,15 @@ It's always listening. Play something you like, press Capture, and the last few 
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| Bars | 1, 2, 4, 8 bars | 2 bars | How far back Capture reaches |
-| Capture | Button | Off | Loops the last Bars bars, counted back from the nearest beat |
-| Overdub | Button (latches) | Off | What you play over the loop is added to it. Off, the loop is safe: playing over it isn't remembered |
-| Free | Button (latches) | Off | The loop plays while the transport is stopped too |
-| Clear | Button | Off | Drops the loop and forgets everything; then it listens again |
-| Slices | Off, 2, 4, 8, 16 | Off | Cuts the loop into that many equal pieces, for Shuffle |
-| Shuffle | Button | Off | Deals the slices into a new order, with about one in four played backwards (its notes in reverse order). Every press is a new deal. Slices at Off is the loop as you played it; the loop itself is never changed |
 | Mode | Loop, Answer | Loop | *Answer* makes it a partner instead of a looper: see below |
+| Bars | 1, 2, 4, 8 bars | 2 bars | How far back Capture reaches |
+| Slices | Off, 2, 4, 8, 16 | Off | Cuts the loop into that many equal pieces, for Shuffle |
 | Vary | 0–100% | 40% | Answer mode: how much the answer differs. At 0 it's your phrase again. Higher, more notes are swapped for others from the phrase or moved a step or two in the project's key, with a different touch |
 | Wait | 1/2 beat, 1 beat, 2 beats, 1 bar | 1 beat | Answer mode: how long you have to be quiet before it answers |
+| Capture | Button | Off | Loops the last Bars bars, counted back from the nearest beat. With a loop already playing, it moves on: if you've played something new over the loop, that becomes the loop; if you haven't, the loop is dropped, everything is forgotten, and it listens again. In Answer mode it forgets the phrase |
+| Overdub | Button (latches) | Off | What you play over the loop is added to it (and counts as part of the loop, not as something new to capture). Off, playing over the loop leaves it as it is |
+| Shuffle | Button | Off | Deals the slices into a new order, with about one in four played backwards (its notes in reverse order). Every press is a new deal. Slices at Off is the loop as you played it; the loop itself is never changed |
+| Free | Button (latches) | Off | The loop plays while the transport is stopped too |
 
 **Answer mode.** Play a phrase and stop. After Wait of quiet, it plays the phrase back in your rhythm, starting on the next beat, changed by Vary. Then it listens for the next phrase. Start playing while it's answering and it stops to listen. It needs no button and no running song. Capture, Overdub, Bars, Slices and Shuffle are for Loop mode.
 
@@ -1214,13 +1215,13 @@ Everything to do with the project's key, in one place: it keeps notes in key, mo
 |---|---|---|---|
 | Lock | Off, Snap, Filter | Snap | For wrong notes. *Snap* moves a note that's out of key to the nearest one in it. *Filter* leaves it out |
 | Shift | −14–14 steps | 0 | Moves every note by that many steps of the scale, so a pattern keeps its shape and stays in key: 2 is a third up, −4 a fifth down |
-| Follow | Button (latches) | Off | You play the shift. The keys you play stop sounding and transpose what the sequencer plays instead: play the key a step above Base and the pattern moves up a step. One pattern becomes a chord progression you play with a finger |
-| Hold | Button (latches) | On | Follow: the shift stays when you let go. Off, the pattern goes home when you do |
 | Base | 0–127 | 60 | Follow: the key that means "no change" |
 | Harmony | Off, 3rd, 5th, Octave, Triad, 3rd Below, Oct Below, 7th, 9th, Open | 3rd | Adds a second voice in key, or a chord. *Triad* adds a third and a fifth, *7th* and *9th* stack more thirds on that, and *Open* spreads a triad wide (the fifth, and the third an octave up) |
 | H Chance | 0–100% | 100% | How many notes get the harmony |
 | H Level | 0–100% | 70% | The harmony's velocity, as a share of the note's |
 | Invert | 0–3 | 0 | Turns the chord over: at 1 its lowest note goes up an octave, at 2 the lowest two, and so on |
+| Follow | Button (latches) | Off | You play the shift. The keys you play stop sounding and transpose what the sequencer plays instead: play the key a step above Base and the pattern moves up a step. One pattern becomes a chord progression you play with a finger |
+| Hold | Button (latches) | On | Follow: the shift stays when you let go. Off, the pattern goes home when you do |
 
 A note that's already sounding keeps its pitch when the shift changes; the next note takes the new one. With Follow on, only what you play steers and only what the sequencer plays sounds.
 
@@ -1265,12 +1266,12 @@ Notes keep sounding after you let go, until the next ones take their place. For 
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| Latch | Button (latches) | On | The whole thing on or off. Off, the held notes are let go and it plays as normal |
+| On | Button (latches) | On | The whole thing on or off. Off, the held notes are let go and it plays as normal |
 | Mode | Chord, Toggle, Add | Chord | *Chord:* the first key of a new chord (pressed with no other key down) lets the old notes go; keys added while one is down join in. *Toggle:* each key turns its own note on, and off the next time. *Add:* everything stays until Clear |
 | Notes | All, Played, Sequenced | Played | What it applies to. The rest plays as normal |
 | Clear | Button | Off | Lets everything go at once |
 
-It holds notes on purpose, so if a note is stuck, Clear (or Latch off) is how to end it.
+It holds notes on purpose, so if a note is stuck, Clear (or On switched off) is how to end it.
 
 ### Polyrhythm
 
@@ -1298,15 +1299,15 @@ Fills the gap between one note and the next with a quick run up or down the scal
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
-| Speed | note values | 1/32 | The time for each note of the run |
+| Rate | note values | 1/32 | The time for each note of the run |
 | Steps | 1–8 | 4 | The most notes in a run. With a wide leap it plays the last few before the note, so the run always arrives |
 | Reach | 2–24 st | 12 | The widest leap it runs at all. Past that, the note plays as it was |
 | Run Vel | 10–100% | 60% | How loud the run is next to the note |
-| Gate | 10–100% | 80% | The run notes' length, as a share of Speed |
+| Gate | 10–100% | 80% | The run notes' length, as a share of Rate |
 | Dir | Both, Up, Down | Both | Limits it to leaps upward or downward |
 | Chance | 0–100% | 100% | How many leaps get a run |
 
-The note itself is later by the length of its run: a live effect can't play the run before it knows where it's going. Four steps at 1/32 is half a beat, so keep Speed quick and Steps low for parts that have to stay on the beat. Notes that come together are a chord: they share one delay, and only the first gets a run. A note keeps its length.
+The note itself is later by the length of its run: a live effect can't play the run before it knows where it's going. Four steps at 1/32 is half a beat, so keep Rate quick and Steps low for parts that have to stay on the beat. Notes that come together are a chord: they share one delay, and only the first gets a run. A note keeps its length.
 
 ### Stages
 
@@ -1319,7 +1320,7 @@ A sequencer of eight stages, where each stage is a pitch and a count. A few slid
 | Stages | 1–8 | 8 | How many of the eight are used |
 | Rate | note values | 1/16 | The step length |
 | Gate | 10–100% | 60% | Each note's length, as a share of a step |
-| Mode | Repeat, Tie | Repeat | What a count above 1 does. *Repeat* plays the note that many times. *Tie* holds one long note for that many steps |
+| Count As | Repeat, Tie | Repeat | What a count above 1 does. *Repeat* plays the note that many times. *Tie* holds one long note for that many steps |
 | Dir | Forward, Backward, Pendulum | Forward | The order of the stages. *Pendulum* goes there and back |
 | Note | 0–127 | 48 | What it starts from with no key held |
 | Velocity | 1–127 | 100 | ... and how hard (a held key keeps its own) |
@@ -1352,12 +1353,12 @@ Four LFOs at once, each sending its own MIDI controller in time with the song. [
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
+| Amount | 0–100% | 100% | Scales all four Depths at once. It's the one control to ride: at 0 every lane rests at its Center |
 | CC 1–4 | 1–119 | 1, 74, 71, 10 | Each lane's controller number. Turning one doesn't sweep: that lane goes quiet while the knob moves and starts on the new number a third of a second after it stops |
 | Shape 1–4 | Sine, Triangle, Ramp, Saw, Square, S&H, Drift, Note, Velocity | Sine, Triangle, Drift, S&H | Each lane's shape. *S&H* jumps to a new random value each cycle; *Drift* glides between them. *Note* and *Velocity* follow the last note's pitch or how hard it was played, as in CC Motion |
 | Rate 1–4 | 8 bars to 1/16 | 1 bar, 2 bars, 4 bars, 1/4 | Each lane's cycle length |
 | Depth 1–4 | 0–100% | 0% | How far each lane swings either side of its Center. A lane at 0 sends nothing, so nothing happens until you turn one up |
 | Center 1–4 | 0–100% | 50% | The middle of each lane's swing |
-| Amount | 0–100% | 100% | Scales all four Depths at once. It's the one control to ride: at 0 every lane rests at its Center |
 | Retrig | Button (latches) | Off | Off, the lanes follow the song's position. On, every note starts all four cycles over |
 | One Shot | Button (latches) | Off | Each cycle runs once from each note and stays where it ended |
 
@@ -1371,11 +1372,11 @@ Every note slides into its pitch. It sends pitch bend to the track: each note st
 
 | Control | Range | Default | What it does |
 |---|---|---|---|
+| Range | 2, 12, 24, 48 st | 2 st | The instrument's pitch bend range. It has to match, or the slides come out the wrong size. A slide can't start further away than this |
 | Start | −24–24 st | −2 | Where a note starts, in semitones from its pitch (From: Start). Negative scoops up into the note |
 | Time | 5 ms–2 s | 80 ms | How long the slide takes |
 | Curve | −100–100% | 0% | Left gets most of the way quickly. Right hangs back and arrives late |
 | From | Start, Last Note | Start | *Last Note:* each note starts at the pitch of the one before, so lines glide from note to note like a portamento, whatever the instrument |
-| Range | 2, 12, 24, 48 st | 2 st | The instrument's pitch bend range. It has to match, or the slides come out the wrong size. A slide can't start further away than this |
 | Mono | Button (latches) | Off | One note at a time. A new note ends the one before, just after it starts, so an instrument set to glide or legato hears them overlap. Let go of it and it goes back to the newest key you're still holding, with a slide |
 
 Pitch bend moves the whole channel, so it's for one note at a time: in a chord every note takes the newest one's slide (Mono makes sure of it). The notes are held back one block (under 3 ms), so the bend is in place when each note starts.
@@ -1492,7 +1493,7 @@ I measure each plugin by building it with the SDK's exact compiler settings, run
 | Thump | new | new | 22.9% |
 | Pump | new | new | 9.1% |
 
-**Crumble was the one over the line, so I rewrote it.** The old loop ran the grid, stutter, recording, ring mod and drop-outs every frame whether they were doing anything or not, about 90 instructions a frame before it even reached the crusher. Now I split each block into stretches at every grid point and wherever a stutter or drop-out starts or ends. Inside a stretch nothing changes, so each stage gets its own small loop, and only runs if it's active. mu-law is all integers now: `1 + 255|x|` as a float is already the G.711 log curve in its bit pattern, so I round that pattern to the step with a reciprocal multiply and turn it straight back, with no float conversions in between. The dither takes one random number a frame for both channels. Even so, mu-law costs about twice what Linear does, so it holds each value for at least two frames (SRR 2). Worst case is now 27.4% with mu-law and 24.8% with Linear at SRR 1, everything on, LFO included (it was 34.1% and 32.7%). The defaults, and any setting without Dither, Freeze or Drop, sound the same as before. Those three still behave the same way, but their random numbers come out in a different order.
+**Crumble was the one over the line, so I rewrote it.** The old loop ran the grid, stutter, recording, ring mod and drop-outs every frame whether they were doing anything or not, about 90 instructions a frame before it even reached the crusher. Now I split each block into stretches at every grid point and wherever a stutter or drop-out starts or ends. Inside a stretch nothing changes, so each stage gets its own small loop, and only runs if it's active. mu-law is all integers now: `1 + 255|x|` as a float is already the G.711 log curve in its bit pattern, so I round that pattern to the step with a reciprocal multiply and turn it straight back, with no float conversions in between. The dither takes one random number a frame for both channels. Even so, mu-law costs about twice what Linear does, so it holds each value for at least two frames (SRR 2). Worst case is now 27.4% with mu-law and 24.8% with Linear at Rate Div 1, everything on, LFO included (it was 34.1% and 32.7%). The defaults, and any setting without Dither, Freeze or Drop, sound the same as before. Those three still behave the same way, but their random numbers come out in a different order.
 
 Instructions are a floor, not the real cycle count. Cache misses on delay-line memory add cycles when the rest of the bento is busy, and a division takes many cycles but counts as one instruction. The bento's own meter (Project → Plugins → Developer) shows the real numbers; calibrating my figures against it is the next step.
 
@@ -1544,7 +1545,7 @@ python <sdk>/tools/mpsdk.py test src/kitglitch
 python <sdk>/tools/mpsdk.py render src/dusklp drums.wav out.wav 0.5 0.8
 ```
 
-Every effect includes [`src/tg_dsp.h`](src/tg_dsp.h), the shared building blocks: fast `pow2`/`log2`/`floor` approximations, smoothing ramps, one-pole filters, RBJ biquads (including a two-bands-at-a-time stereo runner), a zero-delay-feedback state-variable filter with precomputed coefficients, 16-bit and half-rate delay lines, allpass diffusers, LFO and tempo helpers, and the safety limiter. New in 1.2: note-to-pitch for Keytrk, an envelope follower, anti-aliased (ADAA) saturator and folder, LFO shapes and tempo sync, round-to-nearest 16-bit storage, and `tg_idle()`, the sleep check. Everything in it is `static inline`, so each plugin only carries what it uses.
+Every effect includes [`src/tg_dsp.h`](src/tg_dsp.h), the shared building blocks: fast `pow2`/`log2`/`floor` approximations, smoothing ramps, one-pole filters, RBJ biquads (including a two-bands-at-a-time stereo runner), a zero-delay-feedback state-variable filter with precomputed coefficients, 16-bit and half-rate delay lines, allpass diffusers, LFO and tempo helpers, and the safety limiter. New in 1.2: note-to-pitch for Key Trk, an envelope follower, anti-aliased (ADAA) saturator and folder, LFO shapes and tempo sync, round-to-nearest 16-bit storage, and `tg_idle()`, the sleep check. Everything in it is `static inline`, so each plugin only carries what it uses.
 
 [`src/kitglitch/demo.c`](src/kitglitch/demo.c) is the desktop harness that rendered its demo: it synthesizes a 120 BPM drum loop, automates Glitch and Chaos over time, and writes a WAV:
 
@@ -1685,6 +1686,8 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **Recall 1.2: Capture does Clear's job too,** so the Clear button is gone and Recall's four buttons all fit on the track screen. Press Capture with a loop playing: if you've played something new over it, that becomes the loop; if not, the loop is dropped and it starts listening again. If a loop already holds all 64 notes it can remember, there's no room to keep what you play over it, and Capture leaves silence; press it again to reset.
+- **A tidy-up of names and order across the collection.** Nothing sounds different and saved projects are unaffected (controls are saved by a hidden key, which didn't change). The same idea now has the same name everywhere: for example Spread became **Width** on six effects, Low Cut and HP became **HPF**, Sense became **Sens**, Key became **In Key** on Harmony and Thump, and the knobs called Freeze on Bloom Field and Crumble are now **Pad** and **Stutter**, so Freeze only ever means the hold button. Cryptic labels were spelled out (SRR is **Rate Div**, Pkt Amt is **Drop Amt**, Gens is **Copies**, Crescend is **Swell**). Sixteen plugins had controls moved: Warm Strip's pad controls are now first, toggles that sat among knobs moved after them, Recall leads with Mode, and Life and Multi Motion lead with the control you ride. The full list of renames is in the pull request.
 - **Four new effects**, for forty-six. **Vowel** is a formant filter that slides through A, E, I, O and U. **Harmony** adds one or two voices a third, fifth or octave away, in the project's key; as an insert it reads the track's notes to pick the right interval and to shift cleanly. **Pump** ducks the level in time with the song (or on each note, or each touch), on everything or just the lows. **Thump** puts a tuned sine drop under every hit, in the project's key.
 - **Kit Glitch 1.3** has a **Rewind** button: hold it and the last third of a second plays backwards. Nothing else about it changes.
 - Two ideas turned out to be here already, so I didn't build them again: the gated reverb is Iron Verb's **Gate** control, and the telephone and radio sounds are Band Stack's **Phone**, **Radio** and **Megaphone** presets.

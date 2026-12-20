@@ -39,13 +39,13 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "poles",   "Poles",   0.0f,   1.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },	// 2 (12 dB/octave) or 4 (24)
 	{ "env",     "Env",     -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },	// Up to +-5 octaves
 	{ "src",     "Source",  0.0f,   1.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
-	{ "key",     "Keytrk",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
+	{ "key",     "Key Trk",  0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
 	{ "attack",  "Attack",  0.5f,   5000.0f,  5.0f,    mp_unit_ms,      mp_curve_exp },
 	{ "decay",   "Decay",   5.0f,   10000.0f, 300.0f,  mp_unit_ms,      mp_curve_exp },
 	{ "sustain", "Sustain", 0.0f,   1.0f,     0.3f,    mp_unit_percent, mp_curve_linear },
 	{ "release", "Release", 5.0f,   10000.0f, 300.0f,  mp_unit_ms,      mp_curve_exp },
 	TG_MOD_PARAMS(9),
-	TG_BUTTON("trig", "Trig"),		// Held: plays the envelope like a held note (Source: Notes)
+	TG_BUTTON("trig", "Fire"),		// Held: plays the envelope like a held note (Source: Notes)
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Freq, Reso, Type, Env, Drive, Attack, Decay, Sustain, Release

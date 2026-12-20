@@ -39,7 +39,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "stages", "Stages",   1.0f, 8.0f,   8.0f,   mp_unit_int,     mp_curve_linear },
 	{ "rate",   "Rate",     0.0f, 12.0f,  3.0f,   mp_unit_choice,  mp_curve_linear },	// 1/16
 	{ "gate",   "Gate",     0.1f, 1.0f,   0.6f,   mp_unit_percent, mp_curve_linear },
-	{ "mode",   "Mode",     0.0f, 1.0f,   0.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "mode",   "Count As",     0.0f, 1.0f,   0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "dir",    "Dir",      0.0f, 2.0f,   0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "note",   "Note",     0.0f, 127.0f, 48.0f,  mp_unit_int,     mp_curve_linear },
 	{ "vel",    "Velocity", 1.0f, 127.0f, 100.0f, mp_unit_int,     mp_curve_linear },

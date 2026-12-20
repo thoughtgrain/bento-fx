@@ -83,7 +83,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "chaos",   "Chaos",   0.0f, 1.0f, 0.4f,   mp_unit_percent, mp_curve_linear },
 	{ "grid",    "Grid",    0.0f, 2.0f, 1.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "pattern", "Pattern", 0.0f, 8.0f, 1.0f,   mp_unit_choice,  mp_curve_linear },
-	{ "trig",    "Trigger", 0.0f, 2.0f, 0.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "trig",    "Trig", 0.0f, 2.0f, 0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "mix",     "Mix",     0.0f, 1.0f, 1.0f,   mp_unit_percent, mp_curve_linear },
 	TG_MOD_PARAMS(3),
 	TG_BUTTON("repeat", "Repeat"),	// Held: the last step loops (a beat repeat)

@@ -49,11 +49,11 @@
 #define kCatch		600u		// Wait after a note starts before the pad records (25 ms)
 #define kEdge		48.0f		// Fades at a repeat's ends (2 ms)
 
-enum { kFreeze, kGlitch, kSize, kSens, kOctave, kSwell, kSustain, kError, kTexture, kTone, kDetune, kHold, kMix, kSpread, kParamCount };
+enum {kFreeze, kGlitch, kSize, kSens, kOctave, kSwell, kSustain, kError, kTexture, kTone, kDetune, kMix, kSpread, kHold, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "frz",    "Freeze",  0.0f,   1.0f,    0.7f,   mp_unit_percent, mp_curve_linear },
+	{ "frz",    "Pad",  0.0f,   1.0f,    0.7f,   mp_unit_percent, mp_curve_linear },
 	{ "glt",    "Glitch",  0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "size",   "Size",    20.0f,  235.0f,  120.0f, mp_unit_ms,      mp_curve_exp },
 	{ "sens",   "Sens",    0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
@@ -64,9 +64,9 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "tex",    "Texture", -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "tone",   "Tone",    0.0f,   1.0f,    1.0f,   mp_unit_percent, mp_curve_linear },	// 100% = open
 	{ "detune", "Detune",  0.0f,   1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },
-	TG_TOGGLE("hold", "Hold", 0.0f),
 	{ "mix",    "Mix",     0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
-	{ "spread", "Spread",  0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
+	{ "spread", "Width",  0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
+	TG_TOGGLE("hold", "Hold", 0.0f),
 };
 
 static const char* const k_octave_names[] = { "Down", "Off", "Up" };

@@ -38,13 +38,13 @@
 
 #include "../tg_dsp.h"
 
-enum { kDrive, kTone, kCutoff, kReso, kComp, kMix, kOut, kTube, kAsym, kHP, kFast, kParamCount };
+enum {kDrive, kCutoff, kTone, kReso, kComp, kMix, kOut, kTube, kAsym, kHP, kFast, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "drive", "Drive",    0.0f,   1.0f,     0.35f,    mp_unit_percent, mp_curve_linear },
+	{ "freq",  "Freq",   20.0f,  20000.0f, 12000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "tone",  "Tone",     -1.0f,  1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
-	{ "freq",  "Cutoff",   20.0f,  20000.0f, 12000.0f, mp_unit_hz,      mp_curve_exp },
 	{ "reso",  "Reso",     0.0f,   1.0f,     0.0f,     mp_unit_percent, mp_curve_linear },
 	{ "comp",  "Compress", 0.0f,   1.0f,     0.3f,     mp_unit_percent, mp_curve_linear },
 	{ "mix",   "Mix",      0.0f,   1.0f,     1.0f,     mp_unit_percent, mp_curve_linear },

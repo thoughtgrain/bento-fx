@@ -49,7 +49,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "random", "Random",  0.0f, 1.0f,   0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "atk",    "Attack",  0.5f, 100.0f, 2.0f,  mp_unit_ms,      mp_curve_exp },
 	{ "rel",    "Release", 1.0f, 500.0f, 25.0f, mp_unit_ms,      mp_curve_exp },
-	{ "stereo", "Stereo",  0.0f, 8.0f,   0.0f,  mp_unit_int,     mp_curve_linear },	// Steps the right side runs behind
+	{ "stereo", "R Offset",  0.0f, 8.0f,   0.0f,  mp_unit_int,     mp_curve_linear },	// Steps the right side runs behind
 	{ "mode",   "Mode",    0.0f, 1.0f,   0.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "s1",   "Step 1",  0.0f, 1.0f, 1.0f, mp_unit_percent, mp_curve_linear },
 	{ "s2",   "Step 2",  0.0f, 1.0f, 0.0f, mp_unit_percent, mp_curve_linear },

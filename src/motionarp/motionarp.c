@@ -37,22 +37,22 @@
 
 #include "../tg_midi.h"
 
-enum { kMode, kRate, kOctaves, kGate, kSwing, kLatch, kDest, kCC, kShape, kCCRate, kDepth, kCenter, kParamCount };
+enum {kMode, kRate, kOctaves, kGate, kSwing, kDest, kCC, kShape, kCCRate, kDepth, kCenter, kLatch, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "mode",    "Mode",    0.0f, 5.0f,   0.0f, mp_unit_choice,  mp_curve_linear },
+	{ "mode",    "Order",    0.0f, 5.0f,   0.0f, mp_unit_choice,  mp_curve_linear },
 	{ "rate",    "Rate",    0.0f, 12.0f,  3.0f, mp_unit_choice,  mp_curve_linear },	// 1/16
 	{ "octaves", "Octaves", 1.0f, 4.0f,   1.0f, mp_unit_int,     mp_curve_linear },
 	{ "gate",    "Gate",    0.1f, 1.0f,   0.5f, mp_unit_percent, mp_curve_linear },
 	{ "swing",   "Swing",   0.5f, 0.75f,  0.5f, mp_unit_percent, mp_curve_linear },
-	{ "latch",   "Latch",   0.0f, 1.0f,   0.0f, mp_unit_toggle,  mp_curve_linear },
 	{ "dest",    "Dest",    0.0f, 2.0f,   0.0f, mp_unit_choice,  mp_curve_linear },
 	{ "cc",      "CC",      1.0f, 119.0f, 1.0f, mp_unit_int,     mp_curve_linear },	// Mod wheel
 	{ "shape",   "Shape",   0.0f, 4.0f,   0.0f, mp_unit_choice,  mp_curve_linear },
 	{ "ccrate",  "CC Rate", 0.0f, 6.0f,   0.0f, mp_unit_choice,  mp_curve_linear },	// Note
 	{ "depth",   "Depth",   0.0f, 1.0f,   0.0f, mp_unit_percent, mp_curve_linear },	// Sends nothing until it's raised
 	{ "center",  "Center",  0.0f, 1.0f,   0.5f, mp_unit_percent, mp_curve_linear },
+	{ "latch",   "Latch",   0.0f, 1.0f,   0.0f, mp_unit_toggle,  mp_curve_linear },
 };
 
 static const char* const k_mode_names[] = { "Up", "Down", "Up/Down", "Random", "As Played", "Chord" };
@@ -61,7 +61,7 @@ static const char* const k_shape_names[] = { "Fall", "Rise", "Sine", "Triangle",
 static const char* const k_ccrate_names[] = { "Note", "1/4", "1/2", "1 bar", "2 bars", "4 bars", "8 bars" };
 static const float k_ccrate_beats[] = { 0.0f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f, 32.0f };
 static const char* const* const k_choices[kParamCount] =
-	{ k_mode_names, k_tgm_div_names, 0, 0, 0, 0, k_dest_names, 0, k_shape_names, k_ccrate_names, 0, 0 };
+	{ k_mode_names, k_tgm_div_names, 0, 0, 0, k_dest_names, 0, k_shape_names, k_ccrate_names, 0, 0, 0 };
 enum { mode_up, mode_down, mode_updown, mode_random, mode_played, mode_chord };
 enum { dest_cc, dest_bend, dest_pressure };
 enum { shape_fall, shape_rise, shape_sine, shape_tri, shape_sh };

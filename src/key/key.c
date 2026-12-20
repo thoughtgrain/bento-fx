@@ -31,24 +31,24 @@
 
 #include "../tg_midi.h"
 
-enum { kLock, kShift, kFollow, kHold, kBase, kHarmony, kHChance, kHLevel, kInvert, kParamCount };
+enum {kLock, kShift, kBase, kHarmony, kHChance, kHLevel, kInvert, kFollow, kHold, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
 	{ "lock",    "Lock",     0.0f,   2.0f,   1.0f,  mp_unit_choice,  mp_curve_linear },	// Snap
 	{ "shift",   "Shift",    -14.0f, 14.0f,  0.0f,  mp_unit_int,     mp_curve_linear },	// Scale steps
-	{ "follow",  "Follow",   0.0f,   1.0f,   0.0f,  mp_unit_toggle,  mp_curve_linear },
-	{ "hold",    "Hold",     0.0f,   1.0f,   1.0f,  mp_unit_toggle,  mp_curve_linear },
 	{ "base",    "Base",     0.0f,   127.0f, 60.0f, mp_unit_int,     mp_curve_linear },
 	{ "harmony", "Harmony",  0.0f,   9.0f,   1.0f,  mp_unit_choice,  mp_curve_linear },	// 3rd
 	{ "hchance", "H Chance", 0.0f,   1.0f,   1.0f,  mp_unit_percent, mp_curve_linear },
 	{ "hlevel",  "H Level",  0.0f,   1.0f,   0.7f,  mp_unit_percent, mp_curve_linear },
 	{ "invert",  "Invert",   0.0f,   3.0f,   0.0f,  mp_unit_int,     mp_curve_linear },
+	{ "follow",  "Follow",   0.0f,   1.0f,   0.0f,  mp_unit_toggle,  mp_curve_linear },
+	{ "hold",    "Hold",     0.0f,   1.0f,   1.0f,  mp_unit_toggle,  mp_curve_linear },
 };
 
 static const char* const k_lock_names[] = { "Off", "Snap", "Filter" };
 static const char* const k_harmony_names[] = { "Off", "3rd", "5th", "Octave", "Triad", "3rd Below", "Oct Below", "7th", "9th", "Open" };
-static const char* const* const k_choices[kParamCount] = { k_lock_names, 0, 0, 0, 0, k_harmony_names, 0, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { k_lock_names, 0, 0, k_harmony_names, 0, 0, 0, 0, 0 };
 enum { lock_off, lock_snap, lock_filter };
 enum { harm_off, harm_third, harm_fifth, harm_octave, harm_triad, harm_third_below, harm_octave_below, harm_seventh, harm_ninth, harm_open };
 

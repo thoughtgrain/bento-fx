@@ -35,7 +35,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "shift",  "Shift",  -1.0f, 1.0f,  0.1f,  mp_unit_percent, mp_curve_linear },	// Cubed, to +-2.5 kHz
 	{ "alt",    "Alt",    0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "fdbk",   "Fdbk",   0.0f,  0.95f, 0.0f,  mp_unit_percent, mp_curve_linear },
-	{ "spread", "Spread", -1.0f, 1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },	// Up to 50 Hz apart
+	{ "spread", "Width", -1.0f, 1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },	// Up to 50 Hz apart
 	{ "env",    "Env",    -1.0f,  1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },	// The input's level moves it
 	{ "speed",  "Speed",  0.02f, 20.0f, 0.3f,  mp_unit_hz,      mp_curve_exp },
 	{ "depth",  "Depth",  0.0f,  1.0f,  0.0f,  mp_unit_percent, mp_curve_linear },	// Up to +-200 Hz

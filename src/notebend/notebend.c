@@ -31,22 +31,22 @@
 
 #include "../tg_midi.h"
 
-enum { kStart, kTime, kCurve, kFrom, kRange, kMono, kParamCount };
+enum {kRange, kStart, kTime, kCurve, kFrom, kMono, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
+	{ "range", "Range", 0.0f,   3.0f,    0.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "start", "Start", -24.0f, 24.0f,   -2.0f, mp_unit_int,     mp_curve_linear },	// Semitones
 	{ "time",  "Time",  5.0f,   2000.0f, 80.0f, mp_unit_ms,      mp_curve_exp },
 	{ "curve", "Curve", -1.0f,  1.0f,    0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "from",  "From",  0.0f,   1.0f,    0.0f,  mp_unit_choice,  mp_curve_linear },
-	{ "range", "Range", 0.0f,   3.0f,    0.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "mono",  "Mono",  0.0f,   1.0f,    0.0f,  mp_unit_toggle,  mp_curve_linear },
 };
 
 static const char* const k_from_names[] = { "Start", "Last Note" };
 static const char* const k_range_names[] = { "2 st", "12 st", "24 st", "48 st" };
 static const float k_ranges[] = { 2.0f, 12.0f, 24.0f, 48.0f };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, k_from_names, k_range_names, 0 };
+static const char* const* const k_choices[kParamCount] = { k_range_names, 0, 0, 0, k_from_names, 0 };
 
 #define kCenter	8192
 

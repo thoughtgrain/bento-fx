@@ -11,9 +11,15 @@
 //  song. The loop plays while the song plays (or with Free on, all the
 //  time), and you can play over it.
 //
-//  Overdub, a latching button, adds what you play to the loop. Without it,
-//  playing over the loop isn't remembered, so the loop is safe. Clear, a
-//  button, drops the loop and forgets everything; then it listens again.
+//  Capture is also how you move on. With a loop playing, press it again:
+//  if you've played something new over the loop, the last Bars bars of that
+//  become the loop instead; if you haven't, the loop is dropped, everything
+//  is forgotten, and it listens again. So one button starts a loop, swaps
+//  it for a better one, and clears it.
+//
+//  Overdub, a latching button, adds what you play to the loop (and those
+//  notes are part of the loop, not something new to capture). Without it,
+//  playing over the loop leaves the loop as it is.
 //
 //  Slices cuts the loop into 2, 4, 8 or 16 equal pieces, and Shuffle, a
 //  button, deals them into a new order (one in four of them backwards: its
@@ -26,7 +32,8 @@
 //  swapped for others from the phrase, or moved a step or two in the
 //  project's key, and a different touch). Then it listens again. Start
 //  playing while it's answering and it stops to listen. At Vary 0 it's an
-//  echo of the whole phrase. Capture, Overdub and Bars are for Loop mode.
+//  echo of the whole phrase. Overdub, Bars, Slices and Shuffle are for Loop
+//  mode; Capture, in Answer mode, forgets the phrase and starts listening afresh.
 //
 //  What it can't do: a plugin has no way to write into the sequencer or to
 //  the card, so the loop lives here and is gone when the project closes.
@@ -36,20 +43,19 @@
 #define TGM_KEYS	8
 #include "../tg_midi.h"
 
-enum { kBars, kCapture, kOverdub, kFree, kClear, kMode, kVary, kWait, kSlices, kShuffle, kParamCount };
+enum { kMode, kBars, kSlices, kVary, kWait, kCapture, kOverdub, kShuffle, kFree, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
-	{ "bars",    "Bars",    0.0f, 3.0f, 1.0f, mp_unit_choice, mp_curve_linear },	// 2 bars
-	{ "capture", "Capture", 0.0f, 1.0f, 0.0f, mp_unit_button, mp_curve_linear },
-	{ "overdub", "Overdub", 0.0f, 1.0f, 0.0f, mp_unit_toggle, mp_curve_linear },
-	{ "free",    "Free",    0.0f, 1.0f, 0.0f, mp_unit_toggle, mp_curve_linear },
-	{ "clear",   "Clear",   0.0f, 1.0f, 0.0f, mp_unit_button, mp_curve_linear },
 	{ "mode",    "Mode",    0.0f, 1.0f, 0.0f, mp_unit_choice, mp_curve_linear },
+	{ "bars",    "Bars",    0.0f, 3.0f, 1.0f, mp_unit_choice, mp_curve_linear },	// 2 bars
+	{ "slices",  "Slices",  0.0f, 4.0f, 0.0f, mp_unit_choice, mp_curve_linear },
 	{ "vary",    "Vary",    0.0f, 1.0f, 0.4f, mp_unit_percent, mp_curve_linear },
 	{ "wait",    "Wait",    0.0f, 3.0f, 1.0f, mp_unit_choice, mp_curve_linear },	// 1 beat
-	{ "slices",  "Slices",  0.0f, 4.0f, 0.0f, mp_unit_choice, mp_curve_linear },
+	{ "capture", "Capture", 0.0f, 1.0f, 0.0f, mp_unit_button, mp_curve_linear },
+	{ "overdub", "Overdub", 0.0f, 1.0f, 0.0f, mp_unit_toggle, mp_curve_linear },
 	{ "shuffle", "Shuffle", 0.0f, 1.0f, 0.0f, mp_unit_button, mp_curve_linear },
+	{ "free",    "Free",    0.0f, 1.0f, 0.0f, mp_unit_toggle, mp_curve_linear },
 };
 
 static const char* const k_bars_names[] = { "1 bar", "2 bars", "4 bars", "8 bars" };
@@ -58,7 +64,7 @@ static const char* const k_mode_names[] = { "Loop", "Answer" };
 static const char* const k_wait_names[] = { "1/2 beat", "1 beat", "2 beats", "1 bar" };
 static const char* const k_slices_names[] = { "Off", "2", "4", "8", "16" };
 static const unsigned char k_slices[] = { 0, 2, 4, 8, 16 };
-static const char* const* const k_choices[kParamCount] = { k_bars_names, 0, 0, 0, 0, k_mode_names, 0, k_wait_names, k_slices_names, 0 };
+static const char* const* const k_choices[kParamCount] = { k_mode_names, k_bars_names, k_slices_names, 0, k_wait_names, 0, 0, 0, 0 };
 
 #define kEvents		64u
 #define kPerBeat	960.0			// Remembered times are in 960ths of a beat
@@ -83,7 +89,8 @@ typedef struct
 	float			loop_len;		// Beats
 	unsigned short	head, count;
 	unsigned char	event_of[TGM_KEYS];	// Each held key's event (its index + 1)
-	unsigned char	looping, chan, capture_was, clear_was;
+	unsigned char	looping, chan, capture_was;
+	unsigned short	fresh;			// Notes played over the loop (not overdubbed) since it was captured
 
 	// Answer mode
 	double			phrase_from;	// The phrase's first note, on this plugin's clock
@@ -120,12 +127,6 @@ static void recall_process(void* state, mp_note_block* blk)
 	float bps = (float)dbps;
 
 	unsigned answer = tgm_choice(p[kMode], 1u);
-	if (tgm_pressed(&st->clear_was, p[kClear]))
-	{
-		st->looping = 0;
-		st->head = st->count = 0;
-		st->phrase_n = st->answering = 0;
-	}
 	if (answer != st->mode_was)
 	{
 		st->phrase_n = st->answering = 0;
@@ -134,7 +135,18 @@ static void recall_process(void* state, mp_note_block* blk)
 	if (tgm_pressed(&st->shuffle_was, p[kShuffle]))
 		st->deal = (st->deal * 1664525u + 1013904223u) | 1u;
 	unsigned capture = tgm_pressed(&st->capture_was, p[kCapture]);
-	if (capture  &&  !answer  &&  st->count)
+	if (capture  &&  (answer  ||  (st->looping  &&  st->fresh == 0u)))
+	{
+		// Nothing new to capture (or, in Answer mode, nothing to loop): it
+		// forgets everything and listens again
+		st->looping = 0;
+		st->head = st->count = 0;
+		st->phrase_n = st->answering = 0;
+		st->fresh = 0;
+		st->deal = 0;
+		memset(st->event_of, 0, sizeof(st->event_of));
+	}
+	else if (capture  &&  st->count)
 	{
 		// The loop ends at the nearest beat to now
 		double into = tr->beat_pos - (double)mp_floor_int(tr->beat_pos);
@@ -144,6 +156,25 @@ static void recall_process(void* state, mp_note_block* blk)
 		st->loop_from = st->now + shift - (double)st->loop_len;
 		st->song_end = tr->beat_pos + shift;
 		st->looping = 1;
+		st->fresh = 0;
+
+		// Only the loop's notes are kept, packed to the front: what's left
+		// of the memory is for whatever is played over it
+		unsigned char moved[kEvents];
+		unsigned kept = 0;
+		for (unsigned i = 0; i < st->count; i++)
+		{
+			double rel = (double)st->events[i].start / kPerBeat - st->loop_from;
+			moved[i] = 0;
+			if (rel < -kEarly  ||  (double)st->loop_len - kEarly <= rel)
+				continue;
+			st->events[kept] = st->events[i];
+			moved[i] = (unsigned char)++kept;
+		}
+		for (unsigned k = 0; k < TGM_KEYS; k++)
+			st->event_of[k] = st->event_of[k] ? moved[st->event_of[k] - 1u] : 0;
+		st->count = (unsigned short)kept;
+		st->head = (unsigned short)(kept % kEvents);
 	}
 
 	// Where this block sits in the song (joined to the last block's end, so
@@ -302,13 +333,38 @@ static void recall_process(void* state, mp_note_block* blk)
 			if (st->answering)
 				st->phrase_n = st->answering = 0;
 		}
-		else if (st->looping)
+		else if (st->looping  &&  tgm_on(p[kOverdub]))
 		{
-			if (!tgm_on(p[kOverdub]))
-				continue;
 			double place = pos + (double)offset * dbps - 2.0 / kPerBeat;
 			place -= length * (double)mp_floor_int(place / length);
 			when = st->loop_from + place;
+		}
+		else if (st->looping)
+		{
+			// Played over the loop: remembered as it was played, for the
+			// next Capture, without touching the loop. With the memory full
+			// it takes the place of the oldest note that isn't the loop's;
+			// if they all are, it can't be kept.
+			if (st->fresh < 0xFFFFu)
+				st->fresh++;
+			if (st->count == kEvents)
+			{
+				int oldest = -1;
+				for (unsigned i = 0; i < kEvents; i++)
+				{
+					double rel = (double)st->events[i].start / kPerBeat - st->loop_from;
+					if (length - kEarly <= rel  &&  (oldest < 0  ||  st->events[i].start < st->events[oldest].start))
+						oldest = (int)i;
+				}
+				if (oldest < 0)
+					continue;
+				for (unsigned k = 0; k < TGM_KEYS; k++)
+					if (st->event_of[k] == (unsigned)oldest + 1u)
+						st->event_of[k] = 0;
+				st->head = (unsigned short)oldest;
+			}
+			else
+				st->head = st->count;
 		}
 		if (when < 0.0)
 			when = 0.0;
@@ -338,7 +394,7 @@ static void recall_process(void* state, mp_note_block* blk)
 
 const mp_note_desc mp_recall_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.recall", "Recall", MP_VERSION(1, 1, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.recall", "Recall", MP_VERSION(1, 2, 0),
 	kParamCount, k_params,
 	sizeof(recall_state),
 	recall_init, recall_reset, recall_process,

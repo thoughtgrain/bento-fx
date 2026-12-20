@@ -38,7 +38,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "shape",  "Shape",  -1.0f,  1.0f,    0.0f,   mp_unit_percent, mp_curve_linear },	// -100% falling, 0 triangle, +100% rising
 	{ "sync",   "Sync",   0.0f,   7.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "lag",    "Lag",    0.0f,   1.0f,    0.25f,  mp_unit_percent, mp_curve_linear },
-	{ "fbtap",  "FB From", 0.0f,  1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
+	{ "fbtap",  "Fdbk Tap", 0.0f,  1.0f,    0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "mix",    "Mix",    0.0f,   1.0f,    0.5f,   mp_unit_percent, mp_curve_linear },
 };
 

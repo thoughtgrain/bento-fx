@@ -36,12 +36,12 @@ static const mp_param_desc k_params[kParamCount] =
 {
 	{ "atk",   "Attack",  -24.0f, 24.0f, 6.0f,   mp_unit_db,      mp_curve_linear },
 	{ "sus",   "Sustain", -24.0f, 24.0f, 0.0f,   mp_unit_db,      mp_curve_linear },
-	{ "atime", "A.Time",  0.25f,  4.0f,  1.0f,   mp_unit_none,    mp_curve_exp },	// Times what Sense sets
-	{ "stime", "S.Time",  0.25f,  4.0f,  1.0f,   mp_unit_none,    mp_curve_exp },
-	{ "sens",  "Sense",   0.0f,   1.0f,  0.5f,   mp_unit_percent, mp_curve_linear },
+	{ "atime", "A Time",  0.25f,  4.0f,  1.0f,   mp_unit_none,    mp_curve_exp },	// Times what Sense sets
+	{ "stime", "S Time",  0.25f,  4.0f,  1.0f,   mp_unit_none,    mp_curve_exp },
+	{ "sens",  "Sens",   0.0f,   1.0f,  0.5f,   mp_unit_percent, mp_curve_linear },
 	{ "gate",  "Gate",    -80.0f, 0.0f,  -60.0f, mp_unit_db,      mp_curve_linear },
 	{ "band",  "Band",    0.0f,   3.0f,  0.0f,   mp_unit_choice,  mp_curve_linear },
-	{ "bfreq", "B.Freq",  -2.0f,  2.0f,  0.0f,   mp_unit_none,    mp_curve_linear },	// Octaves
+	{ "bfreq", "B Freq",  -2.0f,  2.0f,  0.0f,   mp_unit_none,    mp_curve_linear },	// Octaves
 	{ "clip",  "Clip",    0.0f,   1.0f,  0.0f,   mp_unit_percent, mp_curve_linear },
 	{ "out",   "Output",  -24.0f, 12.0f, 0.0f,   mp_unit_db,      mp_curve_linear },
 	{ "mix",   "Mix",     0.0f,   1.0f,  1.0f,   mp_unit_percent, mp_curve_linear },

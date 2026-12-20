@@ -36,7 +36,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "rate",    "Rate",     0.0f, 12.0f, 3.0f, mp_unit_choice,  mp_curve_linear },	// 1/16
 	{ "style",   "Style",    0.0f, 4.0f,  1.0f, mp_unit_choice,  mp_curve_linear },	// Climb
 	{ "density", "Density",  0.0f, 1.0f,  1.0f, mp_unit_percent, mp_curve_linear },
-	{ "cresc",   "Crescend", 0.0f, 1.0f,  0.5f, mp_unit_percent, mp_curve_linear },
+	{ "cresc",   "Swell", 0.0f, 1.0f,  0.5f, mp_unit_percent, mp_curve_linear },
 	{ "replace", "Replace",  0.0f, 1.0f,  1.0f, mp_unit_toggle,  mp_curve_linear },
 	{ "fill",    "Fill",     0.0f, 1.0f,  0.0f, mp_unit_button,  mp_curve_linear },
 };

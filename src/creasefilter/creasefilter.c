@@ -37,15 +37,15 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "reso",   "Reso",    0.0f,   1.0f,     0.2f,    mp_unit_percent, mp_curve_linear },
 	{ "type",   "Type",    0.0f,   7.0f,     0.0f,    mp_unit_choice,  mp_curve_linear },
 	{ "dist",   "Dist",    0.0f,   1.0f,     0.0f,    mp_unit_percent, mp_curve_linear },
-	{ "inlev",  "In Lvl",  -12.0f, 18.0f,    0.0f,    mp_unit_db,      mp_curve_linear },
-	{ "outlev", "Out Lvl", -24.0f, 6.0f,     -7.0f,   mp_unit_db,      mp_curve_linear },
-	{ "hp",     "HP",      20.0f,  2000.0f,  20.0f,   mp_unit_hz,      mp_curve_exp },
+	{ "inlev",  "Input",  -12.0f, 18.0f,    0.0f,    mp_unit_db,      mp_curve_linear },
+	{ "outlev", "Output", -24.0f, 6.0f,     -7.0f,   mp_unit_db,      mp_curve_linear },
+	{ "hp",     "HPF",      20.0f,  2000.0f,  20.0f,   mp_unit_hz,      mp_curve_exp },
 	TG_MOD_PARAMS(7),
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Freq, Reso, Fold, Dist, HP, In Lvl, Out Lvl
 static const unsigned char k_mod_to[] = { kFreq, kReso, kFold, kDist, kHPF, kInLevel, kOutLevel };
-static const char* const k_mod_names[] = { "Off", "Freq", "Reso", "Fold", "Dist", "HP", "In Lvl", "Out Lvl" };
+static const char* const k_mod_names[] = { "Off", "Freq", "Reso", "Fold", "Dist", "HPF", "Input", "Output" };
 
 static const char* const k_type_names[] = { "LP 4", "LP 2", "BP 2", "HP 2", "LP Notch", "Notch", "Two Notch", "Off" };
 static const char* const* const k_choices[kParamCount] = { 0, 0, 0, k_type_names, 0, 0, 0, 0, TG_MOD_CHOICES(k_mod_names) };
