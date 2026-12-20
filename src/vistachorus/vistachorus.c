@@ -306,7 +306,7 @@ const mp_fx_desc mp_vistachorus_desc =
 	sizeof(vistachorus_state), kLineTicks * sizeof(short),
 	vistachorus_init, vistachorus_reset, vistachorus_process, 0,
 	MP_FX_CONTEXT_LIVE | MP_FX_CONTEXT_INSERT,
-	k_choices, "Thoughtgrain", MP_CATEGORY_MULTI,
+	k_choices, "Thoughtgrain", MP_CATEGORY_MODULATION,
 };
 
 MP_FX_ENTRY(mp_vistachorus_desc);

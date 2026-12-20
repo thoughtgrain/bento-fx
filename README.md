@@ -92,7 +92,7 @@ You don't have to copy them all. Each effect is its own folder inside `Thoughtgr
 | [Data Rot](#data-rot) | Multi | Loss / Drop Amt | A codec squeezed too hard: sparkly, watery dropouts, lost and stuck packets |
 | [Dusk LP](#dusk-lp) | Filter | Freq / Reso | 24 dB resonant low-pass with a tempo-synced LFO |
 | [Echo Memory](#echo-memory) | Delay & Loop | Scan / Collect | A delay with a 2.7 s memory: echoes pulled from anywhere in it, scattered, reversed or shifted |
-| [Freq Drift](#freq-drift) | Multi | Shift / Alt | Frequency shifter: from gentle phasing to metallic clang |
+| [Freq Drift](#freq-drift) | Modulation | Shift / Alt | Frequency shifter: from gentle phasing to metallic clang |
 | [Grain Shift](#grain-shift) | Multi | Tune / Fdbk | Granular pitch shifter, ±2 octaves, with feedback cascades |
 | [Grit Forge](#grit-forge) | Amp/Cabinet | Drive / Rectify | Distortion, rectifier, and noise that rides the signal |
 | [Halo Rise](#halo-rise) | Reverb | Shimmer / Decay | Shimmer reverb: the tail climbs an octave (or a fifth) on every pass |
@@ -103,13 +103,13 @@ You don't have to copy them all. Each effect is its own folder inside `Thoughtgr
 | [Needle Drop](#needle-drop) | Multi | Wear / Crackle | A record player: crackle, hiss, rumble, wow and a worn, narrowing tone |
 | [Over Top](#over-top) | Compressor | Depth / Shape | Pad only. "Over the top" three-band upward and downward squash: X is how hard, Y is which kind |
 | [Petal Echo](#petal-echo) | Delay & Loop | Fdbk / Time | Stereo tempo delay with drive, ping-pong, wow, skew and tilt |
-| [Phase Blend](#phase-blend) | Multi | Speed / Fdbk | Phaser that blends four and six stages |
+| [Phase Blend](#phase-blend) | Modulation | Speed / Fdbk | Phaser that blends four and six stages |
 | [Precision EQ](#precision-eq) | EQ | 2 Freq / 2 Gain | Four-band parametric EQ |
 | [Pump](#pump) | Compressor | Depth / Curve | The level ducks in time with the song and swells back: sidechain pumping without the sidechain |
 | [Punch Shaper](#punch-shaper) | Compressor | Attack / Sustain | Transient shaper: more or less snap, more or less body |
 | [Ring Bank](#ring-bank) | Filter | Reso / Sweep | Resonant filterbank: seven ringing bands that sing at the top, with a sweepable multimode contour |
 | [Six String](#six-string) | Filter | Style / Pitch | Pad only. Six plucked strings the sound plays: smooth hum, strummed on every hit, or snapped plucks |
-| [Spiral Flange](#spiral-flange) | Multi | Speed / Fdbk | Barber-pole flanger that sweeps forever in one direction |
+| [Spiral Flange](#spiral-flange) | Modulation | Speed / Fdbk | Barber-pole flanger that sweeps forever in one direction |
 | [Squeeze](#squeeze) | Compressor | Thresh / Ratio | Stereo compressor with a sidechain high-pass |
 | [Step Echo](#step-echo) | Delay & Loop | Fdbk / Int B | Delay whose clock steps through intervals, so the repeats come back as a melody |
 | [Step Gate](#step-gate) | Other | Depth / Length | 16-step rhythmic gate locked to the song |
@@ -117,7 +117,7 @@ You don't have to copy them all. Each effect is its own folder inside `Thoughtgr
 | [Thump](#thump) | Other | Amount / Pitch | Puts a low, tuned drop under every hit: weight for a thin kick, in the project's key |
 | [Tone Ring](#tone-ring) | Filter | Note / Ring | Pad only. A string resonator you slide through a scale on the project's root: each new note pings, then rings (five plugins: Minor, Major, Penta, Dorian, Key) |
 | [Twin Drive](#twin-drive) | Amp/Cabinet | A Drive / B Fuzz | An overdrive and a fuzz: chained either way, side by side, or ring-multiplied |
-| [Vista Chorus](#vista-chorus) | Multi | Depth / Speed | Wide three-voice chorus that keeps the lows centered |
+| [Vista Chorus](#vista-chorus) | Modulation | Depth / Speed | Wide three-voice chorus that keeps the lows centered |
 | [Vowel](#vowel) | Filter | Vowel / Size | A formant filter: slides through A, E, I, O and U so drums and synths talk |
 | [Warm Strip](#warm-strip) | Amp/Cabinet | Drive / Freq | A channel strip for colour: tape or tube drive, a low- or high-pass filter, and a one-knob compressor |
 | [Worn Copy](#worn-copy) | Multi | Wow / Failure | Tape copied until it falls apart: wow, flutter, saturation, failures, four machines, and a tape stop |
@@ -999,7 +999,7 @@ A MIDI FX sits between a track's notes and its instrument. It gets everything th
 |---|---|---|
 | [Ratchet](#ratchet) | Arpeggiator | Turns each note into a roll: even, a burst, a Euclidean figure, or a flam. Rise is a build you hold |
 | [Motion Arp](#motion-arp) | Arpeggiator | An arpeggiator that also sends a controller in time with itself: a filter that plucks on every note, or opens over four bars |
-| [Note Echo](#note-echo) | Delay & Loop | A delay for notes, with pitch steps in key and a bounce that speeds up |
+| [Note Echo](#note-echo) | Other | A delay for notes, with pitch steps in key and a bounce that speeds up |
 | [Feel](#feel) | Other | Snaps your playing to the grid as you play, or loosens a stiff part; swing, accents, velocity, length, and a slow wave over the bar |
 | [Fill](#fill) | Generator | Plays a drum fill at the end of every few bars, made from the drums the pattern already uses, or whenever you hold its button |
 | [Life](#life) | Generator | A grid of cells lives by the Game of Life, and each pass across it plays as notes in key: patterns that grow, drift and settle |
@@ -1013,9 +1013,9 @@ A MIDI FX sits between a track's notes and its instrument. It gets everything th
 | [Strum](#strum) | Chord | Spreads a chord's notes out in time, up, down or taking turns |
 | [Note Gate](#note-gate) | Other | Decides which notes get through: by a rhythm, by bar, or while you hold a button |
 | [Latch](#latch) | Other | Notes keep sounding after you let go, until the next ones take their place |
-| [CC Motion](#cc-motion) | Modulation | A synced LFO sent as a MIDI controller, pitch bend or aftertouch |
-| [Multi Motion](#multi-motion) | Modulation | Four synced LFOs at once, each sending its own MIDI controller, with one Amount to ride |
-| [Note Bend](#note-bend) | Modulation | Every note slides into its pitch, from a fixed distance or from the last note |
+| [CC Motion](#cc-motion) | Other | A synced LFO sent as a MIDI controller, pitch bend or aftertouch |
+| [Multi Motion](#multi-motion) | Other | Four synced LFOs at once, each sending its own MIDI controller, with one Amount to ride |
+| [Note Bend](#note-bend) | Other | Every note slides into its pitch, from a fixed distance or from the last note |
 
 A few things hold for all of them:
 
@@ -1686,6 +1686,7 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **Eight plugins moved in the browser.** Vista Chorus, Spiral Flange, Phase Blend and Freq Drift are now under **Modulation**, the category SDK 1.3 added for chorus, flanger and phaser. CC Motion, Multi Motion, Note Bend and Note Echo moved to **Other**: the SDK's Modulation and Delay & Loop categories are for audio effects, and its MIDI FX categories are Arpeggiator, Chord and Generator. Nothing else about them changed.
 - **Recall 1.2: Capture does Clear's job too,** so the Clear button is gone and Recall's four buttons all fit on the track screen. Press Capture with a loop playing: if you've played something new over it, that becomes the loop; if not, the loop is dropped and it starts listening again. If a loop already holds all 64 notes it can remember, there's no room to keep what you play over it, and Capture leaves silence; press it again to reset.
 - **A tidy-up of names and order across the collection.** Nothing sounds different and saved projects are unaffected (controls are saved by a hidden key, which didn't change). The same idea now has the same name everywhere: for example Spread became **Width** on six effects, Low Cut and HP became **HPF**, Sense became **Sens**, Key became **In Key** on Harmony and Thump, and the knobs called Freeze on Bloom Field and Crumble are now **Pad** and **Stutter**, so Freeze only ever means the hold button. Cryptic labels were spelled out (SRR is **Rate Div**, Pkt Amt is **Drop Amt**, Gens is **Copies**, Crescend is **Swell**). Sixteen plugins had controls moved: Warm Strip's pad controls are now first, toggles that sat among knobs moved after them, Recall leads with Mode, and Life and Multi Motion lead with the control you ride. The full list of renames is in the pull request.
 - **Four new effects**, for forty-six. **Vowel** is a formant filter that slides through A, E, I, O and U. **Harmony** adds one or two voices a third, fifth or octave away, in the project's key; as an insert it reads the track's notes to pick the right interval and to shift cleanly. **Pump** ducks the level in time with the song (or on each note, or each touch), on everything or just the lows. **Thump** puts a tuned sine drop under every hit, in the project's key.
