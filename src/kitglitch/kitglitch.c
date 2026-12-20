@@ -246,6 +246,7 @@ static void kitglitch_reset(void* state)
 
 static void kitglitch_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Kit Glitch 1.2.0");
 	kitglitch_state* st = (kitglitch_state*)state;
 	st->ring = (short*)info->buffer;
 	st->host = info->host;

@@ -6,6 +6,7 @@
     python tools/fx.py bench --lfo [names]    the same, with the mod LFO on each destination in turn
     python tools/fx.py compare REF [names]      how the sound changed since git ref REF (SNR, level)
     python tools/fx.py fuzz    [names]          random audio, controls, tempo and notes under sanitizers
+    python tools/fx.py where   name address     which function and source line a crash address is in
 
 Names default to every plugin in src/. Set BENTO_SDK to the SDK folder (the
 one holding tools/mpsdk.py and include/).
@@ -27,6 +28,14 @@ sanitizers and runs tools/fuzz.c: 100,000 blocks (about 4.5 minutes of audio)
 with every control, button, the tempo, the key, the transport and the notes
 changing at random (--blocks to change, --seed for another run). It catches a
 bad read or write, a hang, or a NaN.
+
+where turns the address in a "Turned off: it crashed" line on the bento's
+Developer tab into a function and a source line. The address is where the
+plugin's code sat in memory plus an offset, so it needs to know where that
+was: give --base ADDRESS (the plugin's load address) or --loaded FILE (the
+card's /Plugins/loaded.xml, which records it), or give the offset itself if
+you already have it. It rebuilds the plugin with debug information and checks
+that the code matches the built plugin in Plugins/, so the lines are right.
 
 compare renders a synthesized drum-and-pad loop through this tree's source and
 REF's, at defaults and busy settings, and prints the SNR between them (99 =
@@ -173,6 +182,75 @@ def cmd_fuzz(names, blocks, seed):
     return bad
 
 
+ARM_FLAGS = ["-mcpu=cortex-m7", "-mthumb", "-mfpu=fpv5-d16", "-mfloat-abi=hard", "-O2", "-std=gnu99", "-ffunction-sections",
+             "-fdata-sections", "-fno-common", "-fno-exceptions", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-DMP_LOADABLE"]
+
+
+def built_elf(n):
+    """The built plugin for a source folder (the probes live in Probe/)."""
+    for folder in (os.path.join(ROOT, "Plugins", "Thoughtgrain"), os.path.join(ROOT, "Probe")):
+        path = os.path.join(folder, n, "plugin.elf")
+        if os.path.exists(path):
+            return path
+    sys.exit(f"no built plugin for {n}")
+
+
+def section_bytes(elf, name):
+    out = tempfile.mktemp()
+    subprocess.run(["arm-none-eabi-objcopy", "-O", "binary", "-j", name, elf, out], check=True)
+    data = open(out, "rb").read()
+    os.remove(out)
+    return data
+
+
+def cmd_where(n, address, base, loaded):
+    need_sdk()
+    shipped = built_elf(n)
+    tmp = tempfile.mkdtemp()
+    obj, dbg = os.path.join(tmp, "p.o"), os.path.join(tmp, "p.elf")
+    # The same build as the SDK's, plus -g (which doesn't change the code)
+    subprocess.run(["arm-none-eabi-gcc"] + ARM_FLAGS + ["-g", "-w", "-I", os.path.join(SDK, "include"), "-c",
+                    os.path.join(ROOT, "src", n, n + ".c"), "-o", obj], check=True)
+    subprocess.run(["arm-none-eabi-ld", "-r", "-T", os.path.join(SDK, "tools", "plugin.ld"), "-o", dbg, obj], check=True)
+    text, rodata = section_bytes(shipped, ".text"), section_bytes(shipped, ".rodata")
+    if section_bytes(dbg, ".text") != text:
+        print("WARNING: the source doesn't build to the code in the built plugin (was it built from another commit?), so the lines may be off.")
+    size = len(text) + len(rodata)
+
+    # Where the plugin sat: given, or found in loaded.xml as a number that puts the address inside it
+    if base is None and loaded:
+        xml = open(loaded, errors="replace").read()
+        near = [l for l in xml.splitlines() if n in l] or xml.splitlines()
+        found = set()
+        for line in near:
+            for h in re.findall(r"(?:0x)?([0-9A-Fa-f]{6,8})\b", line):
+                if 0 <= address - int(h, 16) < size:
+                    found.add(int(h, 16))
+        if len(found) != 1:
+            sys.exit(f"couldn't find where {n} was loaded in {loaded} (found {len(found)} candidates); give --base")
+        base = found.pop()
+        print(f"{n} was loaded at 0x{base:08x} (from {os.path.basename(loaded)})")
+    offset = (address - (base or 0)) & ~1            # (An odd address is just the Thumb bit)
+    if not 0 <= offset < size:
+        sys.exit(f"0x{offset:x} isn't inside {n} (its code and tables are 0x{size:x} bytes). Without --base or --loaded, give the offset into the plugin.")
+    if len(text) <= offset:
+        print(f"offset 0x{offset:x} is in {n}'s tables (.rodata + 0x{offset - len(text):x}), not its code")
+        return 0
+    funcs = []
+    for line in subprocess.run(["arm-none-eabi-nm", "-S", "--defined-only", dbg], capture_output=True, text=True).stdout.splitlines():
+        f = line.split()
+        if len(f) == 4 and f[2] in "tT":
+            funcs.append((int(f[0], 16) & ~1, int(f[1], 16), f[3]))
+    inside = [f for f in funcs if f[0] <= offset < f[0] + f[1]]
+    if inside:
+        print(f"offset 0x{offset:x}: {inside[0][2]} + 0x{offset - inside[0][0]:x}  (the function is 0x{inside[0][1]:x} bytes)")
+    lines = subprocess.run(["arm-none-eabi-addr2line", "-e", dbg, "-j", ".text", "-f", "-i", "-p", hex(offset)], capture_output=True, text=True).stdout
+    for line in lines.strip().splitlines():
+        print("  " + line.replace(ROOT + os.sep, "").replace(os.path.realpath(ROOT) + os.sep, ""))
+    shutil.rmtree(tmp)
+    return 0
+
+
 def mod_dests(n):
     n = n.split("/")[0]
     m = re.search(r"k_mod_names\[\] = \{([^}]*)\}", open(os.path.join(ROOT, "src", n, n + ".c")).read())
@@ -281,8 +359,21 @@ if __name__ == "__main__":
             else:
                 seed = int(a[i + 1])
             del a[i:i + 2]
-    if not a or a[0] not in ("test", "bench", "compare", "fuzz"):
+    base = loaded = None
+    for flag in ("--base", "--loaded"):
+        if flag in a:
+            i = a.index(flag)
+            if flag == "--base":
+                base = int(a[i + 1], 16)
+            else:
+                loaded = a[i + 1]
+            del a[i:i + 2]
+    if not a or a[0] not in ("test", "bench", "compare", "fuzz", "where"):
         sys.exit(__doc__)
+    if a[0] == "where":
+        if len(a) != 3:
+            sys.exit(__doc__)
+        sys.exit(cmd_where(a[1], int(a[2], 16), base, loaded))
     if a[0] == "fuzz":
         sys.exit(cmd_fuzz(names_from(a[1:]), blocks, seed))
     if a[0] == "test":

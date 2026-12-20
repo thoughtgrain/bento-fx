@@ -156,6 +156,7 @@ static void stepgate_reset(void* state)
 
 static void stepgate_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Step Gate 1.2.0");
 	((stepgate_state*)state)->sample_rate = info->sample_rate;
 	stepgate_reset(state);
 }

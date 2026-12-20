@@ -1181,7 +1181,43 @@ Most effects sound the same as 1.1 at their defaults (Band Stack, Crease Filter,
 - **Freeze doesn't hold after I let go of the pad:** that's by design. Freeze holds only while the effect is engaged; on release the tail rings out like any other.
 - **Phase on an LFO doesn't restart it:** same reason, inserts only. As a Live FX the LFO always runs free.
 
+- **A plugin shows up twice, or one copy says "duplicate plugin id":** the old folders are still on the card next to `Thoughtgrain`. See [Updating from an earlier download](#updating-from-an-earlier-download).
+
 For anything else, the bento plugins channel on the 1010music Discord is the place to ask.
+
+### Reporting a problem
+
+The bento tells you a lot about a plugin that misbehaves, but only on its screen, so a photo is the best bug report. If something crashes, glitches or gets turned off, send me:
+
+1. **A photo of the Developer tab** (Project menu → **Plugins** → **Developer**), taken before you restart anything. It shows:
+   - which build you have: every plugin of mine writes a line like `Kit Glitch 1.2.0, build 2026.12.20` when it starts (the tab keeps the newest eight messages, so reload the plugin if its line has scrolled away)
+   - each plugin's average and peak CPU, and where it's running (A, B, T1 to T8)
+   - if the bento turned one off, why: for a crash, the address of the code that crashed
+2. **The popup's words**, if there was one ("Turned off: it crashed", "Turned off: too much CPU", "crashed; replace the file" ...).
+3. **Two files from the card**, if the bento restarted by itself: `/Plugins/crashed.txt` and `/Plugins/loaded.xml`. Together they say which plugin it blamed and where it sat in memory.
+4. **The firmware version**, and what was loaded: which effects, on which tracks or pads, and any MIDI FX.
+5. **What you were doing:** playing or stopped, the tempo, and roughly how long it had been running.
+
+With a crash address and `loaded.xml` I can find the line of code that crashed (`tools/fx.py where`, under [Building from source](#building-from-source)).
+
+### The probes
+
+[`Probe/`](Probe) holds two plugins that aren't effects: **TG Probe** (a Live FX or insert) and **TG Probe MIDI** (a MIDI FX). They pass everything through untouched and write what the bento hands a plugin to the Developer tab, a line whenever something changes: the block size, the transport and key, the notes they get, when they're reset, and their own controls. They're for questions I can't answer without a bento. They aren't part of the normal download: copy `probe` and `probemidi` into the card's `Plugins/Thoughtgrain` folder only if you want to help test.
+
+| The line | What it tells me |
+|---|---|
+| `PROBE fx start sr48000 buf1024 build 2026.12.20` | It loaded, the sample rate, and how much buffer it was given |
+| `PROBE fx reset #2 at block 5120` | The bento reset it (does stopping the song do that?) |
+| `PROBE fx block128 min32 max256 engaged1` | The block sizes in use, and whether the pad is held |
+| `PROBE fx play1 state1 bpm120 key2 mask0AB5 jumps3` | The transport (state 0 stopped, 1 playing, 2 count-in, 3 recording), tempo, the project's key and scale, and how often the clock has jumped |
+| `PROBE fx notes on3 off3 last60 vel100 ch0 flags01` | The notes it got in the last quarter second. flags 01 is a note you played; 00 came from the sequencer |
+| `PROBE fx x50 y50 switch0 mark1` | Its own knobs and buttons, as the bento reports them |
+
+Three things I'd like to know, if you have five minutes:
+
+1. **Does a track insert hear a MIDI FX's notes?** Put Ratchet in a track's MIDI FX slot and TG Probe in its insert. Play one note. `notes on3` means yes; `notes on1` means it hears what you played.
+2. **Does stopping the song reset a plugin?** Load TG Probe MIDI, start and stop the song, and look for a `reset` line. (If it does, a stop clears Recall's and Mutate's loops.)
+3. **What block sizes does the bento use?** Load TG Probe and read the `block` line.
 
 ## Building from source
 
@@ -1218,6 +1254,7 @@ python tools/fx.py bench kitglitch      # instructions per block on an emulated 
 python tools/fx.py bench --lfo          # the same, with the mod LFO on each destination in turn
 python tools/fx.py compare main         # how each effect's sound changed since a git ref (SNR and level)
 python tools/fx.py fuzz                 # random audio, controls, buttons, tempo, key and notes, under sanitizers
+python tools/fx.py where kitglitch 0x2001c9a3 --loaded loaded.xml   # a crash address -> function and source line
 ```
 
 [`tools/render.c`](tools/render.c) runs a plugin over raw audio on the desktop, with controls set by key, changed partway through (`freeze@2=1`), and notes at given times, so features like Freeze and Hits can be checked offline.
@@ -1293,10 +1330,15 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
 Plugins/
   Thoughtgrain/       Built plugins: copy this folder into the card's Plugins folder
     <name>/plugin.elf
+Probe/                Two test plugins that report what the bento does (see Troubleshooting)
+  probe/plugin.elf
+  probemidi/plugin.elf
 src/
   tg_dsp.h            Shared DSP building blocks
   tg_ks.h             Plucked strings at half rate (Tone Ring, Six String)
   tg_midi.h           Shared parts for the MIDI FX: scheduled notes, held keys, the key
+  tg_log.h            Messages for the Developer tab: the build line, text and numbers
+  tg_probe.h          The probes' shared part
   <name>/<name>.c     One plugin per folder
   kitglitch/demo.c    Kit Glitch's desktop demo renderer
 tools/
@@ -1315,6 +1357,7 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **Easier bug reports.** Every plugin now writes its name, version and build to the Plugins screen's Developer tab when it starts (`Kit Glitch 1.2.0, build 2026.12.20`), so a photo shows exactly which copy is on the card. Two test plugins, **TG Probe** and **TG Probe MIDI** (in `Probe/`, not in the normal download), report what the bento hands a plugin. `tools/fx.py where` turns a crash address from the Developer tab into a function and a source line. And [Reporting a problem](#reporting-a-problem) says what to send. The sound is unchanged; each plugin grew by 50 to 350 bytes.
 - **The plugins moved into one folder: `Plugins/Thoughtgrain`.** The bento now reads plugins two folders deep, so they're grouped under the creator's name: they can't collide with another developer's folder, and an update is one folder to replace. **If you're updating, delete the old folders from the card's `Plugins` folder first** (the list is in [Installing](#updating-from-an-earlier-download)), or the bento finds every plugin twice and refuses one copy. Saved projects aren't affected.
 - **Eight MIDI FX**, the first here (see [MIDI FX](#midi-fx)): **Ratchet** (rolls, bursts, Euclidean figures and flams from each note), **Note Echo** (a note delay with pitch steps and a bounce), **Feel** (live quantize with forgiveness, swing, loosen, velocity and length), **Mutate** (loops your last notes and slowly changes them), **Euclid** (Euclidean rhythms from held keys, or alone on a drum track), **Recall** (always listening: Capture loops the last bars you played), **CC Motion** (a synced LFO as a controller, pitch bend or aftertouch) and **Note Bend** (every note slides into pitch). They follow the tempo and the project's key, and none can leave a note hanging.
 - **New effect: Key Warp**, for synths. It follows the notes on the track and gives every key its own tuning (random sweet and sour keys, or just intonation, Pythagorean, meantone, quarter tones or a stretched piano on the project's root) and its own glitch habits: stutters, gates, reversed attacks, octave jumps and dives that land on the notes. Detune and Glitch are on the pad, with Smash and Reroll buttons. With no notes, hits in the audio stand in for them.

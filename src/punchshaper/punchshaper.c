@@ -93,6 +93,7 @@ static void punchshaper_reset(void* state)
 
 static void punchshaper_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Punch Shaper 1.2.0");
 	((punchshaper_state*)state)->sample_rate = info->sample_rate;
 	punchshaper_reset(state);
 }

@@ -70,6 +70,7 @@ static void euclid_reset(void* state)
 
 static void euclid_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Euclid 1.0.0");
 	euclid_reset(state);
 }
 

@@ -94,6 +94,7 @@ static void morphfilter_reset(void* state)
 
 static void morphfilter_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Morph Filter 1.2.0");
 	((morphfilter_state*)state)->sample_rate = info->sample_rate;
 	((morphfilter_state*)state)->hold = tg_hold_blocks(0.25f, info->sample_rate);
 	morphfilter_reset(state);

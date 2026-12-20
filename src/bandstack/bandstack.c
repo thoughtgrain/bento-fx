@@ -160,6 +160,7 @@ static void bandstack_reset(void* state)
 
 static void bandstack_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Band Stack 1.2.0");
 	((bandstack_state*)state)->sample_rate = info->sample_rate;
 	((bandstack_state*)state)->hold = tg_hold_blocks(0.1f, info->sample_rate);
 	bandstack_reset(state);

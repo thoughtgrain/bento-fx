@@ -148,6 +148,7 @@ static void ringbank_reset(void* state)
 
 static void ringbank_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Ring Bank 1.2.0");
 	((ringbank_state*)state)->sample_rate = info->sample_rate;
 	ringbank_reset(state);
 }

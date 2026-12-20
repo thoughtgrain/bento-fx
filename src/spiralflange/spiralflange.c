@@ -75,6 +75,7 @@ static void spiralflange_reset(void* state)
 
 static void spiralflange_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Spiral Flange 1.2.0");
 	spiralflange_state* st = (spiralflange_state*)state;
 	st->ring = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;

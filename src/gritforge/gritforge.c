@@ -68,6 +68,7 @@ static void gritforge_reset(void* state)
 
 static void gritforge_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Grit Forge 1.2.0");
 	((gritforge_state*)state)->sample_rate = info->sample_rate;
 	gritforge_reset(state);
 }

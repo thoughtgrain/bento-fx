@@ -78,6 +78,7 @@ static void creasefilter_reset(void* state)
 
 static void creasefilter_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Crease Filter 1.2.0");
 	((creasefilter_state*)state)->sample_rate = info->sample_rate;
 	((creasefilter_state*)state)->hold = tg_hold_blocks(0.25f, info->sample_rate);
 	creasefilter_reset(state);

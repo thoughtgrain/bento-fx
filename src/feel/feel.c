@@ -61,6 +61,7 @@ static void feel_reset(void* state)
 
 static void feel_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Feel 1.0.0");
 	feel_reset(state);
 }
 

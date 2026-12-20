@@ -72,6 +72,7 @@ static void dusklp_reset(void* state)
 
 static void dusklp_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Dusk LP 1.2.0");
 	((dusklp_state*)state)->sample_rate = info->sample_rate;
 	((dusklp_state*)state)->hold = tg_hold_blocks(0.25f, info->sample_rate);	// Resonance ringing out
 	dusklp_reset(state);

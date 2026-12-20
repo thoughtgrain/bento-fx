@@ -85,6 +85,7 @@ static void petalecho_reset(void* state)
 
 static void petalecho_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Petal Echo 1.2.0");
 	petalecho_state* st = (petalecho_state*)state;
 	st->ring.data = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;

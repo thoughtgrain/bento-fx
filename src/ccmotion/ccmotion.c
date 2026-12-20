@@ -65,6 +65,7 @@ static void ccmotion_reset(void* state)
 
 static void ccmotion_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "CC Motion 1.0.0");
 	ccmotion_reset(state);
 }
 

@@ -72,6 +72,7 @@ static void squeeze_reset(void* state)
 
 static void squeeze_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Squeeze 1.2.0");
 	((squeeze_state*)state)->sample_rate = info->sample_rate;
 	squeeze_reset(state);
 }

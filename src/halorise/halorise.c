@@ -126,6 +126,7 @@ static void halorise_reset(void* state)
 
 static void halorise_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Halo Rise 1.2.0");
 	halorise_state* st = (halorise_state*)state;
 	st->buf = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;

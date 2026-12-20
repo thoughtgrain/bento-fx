@@ -21,6 +21,7 @@
 
 #include <string.h>
 #include "1010music_plugin.h"
+#include "tg_log.h"
 #include "1010music_notes.h"
 
 #ifndef TGM_VOICES

@@ -126,6 +126,7 @@ static void precisioneq_reset(void* state)
 
 static void precisioneq_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Precision EQ 1.2.0");
 	((precisioneq_state*)state)->sample_rate = info->sample_rate;
 	precisioneq_reset(state);
 }

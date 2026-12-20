@@ -219,8 +219,8 @@ static void cloud_init_cfg(void* state, const mp_init_info* info, const cloud_cf
 	cloud_reset(state);
 }
 
-static void cloud_init_live(void* state, const mp_init_info* info) { cloud_init_cfg(state, info, &k_cfg_live); }
-static void cloud_init_lite(void* state, const mp_init_info* info) { cloud_init_cfg(state, info, &k_cfg_lite); }
+static void cloud_init_live(void* state, const mp_init_info* info) { TG_HELLO(info, "Cloud Verb 1.2.0"); cloud_init_cfg(state, info, &k_cfg_live); }
+static void cloud_init_lite(void* state, const mp_init_info* info) { TG_HELLO(info, "Cloud Lite 1.2.0"); cloud_init_cfg(state, info, &k_cfg_lite); }
 
 // Read ring (off, mask) d ticks back (silence where nothing's written yet,
 // while checked), or write now. Runs in short units (x 32767).

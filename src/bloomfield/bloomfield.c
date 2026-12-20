@@ -148,6 +148,7 @@ static void bloomfield_reset(void* state)
 
 static void bloomfield_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Bloom Field 1.2.0");
 	bloomfield_state* st = (bloomfield_state*)state;
 	st->buf = (unsigned*)info->buffer;
 	st->sample_rate = info->sample_rate;

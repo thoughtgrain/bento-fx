@@ -71,6 +71,7 @@ static void recall_reset(void* state)
 
 static void recall_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Recall 1.0.0");
 	recall_reset(state);
 }
 

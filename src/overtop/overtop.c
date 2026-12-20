@@ -123,6 +123,7 @@ static void overtop_reset(void* state)
 
 static void overtop_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Over Top 1.2.0");
 	((overtop_state*)state)->sample_rate = info->sample_rate;
 	overtop_reset(state);
 }

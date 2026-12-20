@@ -71,6 +71,7 @@ static void mutate_reset(void* state)
 
 static void mutate_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Mutate 1.0.0");
 	mutate_reset(state);
 }
 

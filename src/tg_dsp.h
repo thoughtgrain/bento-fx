@@ -20,6 +20,7 @@
 #define TG_DSP_H
 
 #include "1010music_plugin.h"
+#include "tg_log.h"
 #include <string.h>
 
 #define TG_PI		3.14159265f

@@ -162,6 +162,7 @@ static void freqdrift_reset(void* state)
 
 static void freqdrift_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Freq Drift 1.2.0");
 	((freqdrift_state*)state)->sample_rate = info->sample_rate;
 	((freqdrift_state*)state)->hold = tg_hold_blocks(0.05f, info->sample_rate);
 	freqdrift_reset(state);

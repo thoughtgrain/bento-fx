@@ -210,6 +210,7 @@ static void keywarp_reset(void* state)
 
 static void keywarp_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Key Warp 1.2.0");
 	keywarp_state* st = (keywarp_state*)state;
 	st->ring = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;

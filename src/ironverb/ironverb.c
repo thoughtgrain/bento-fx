@@ -136,6 +136,7 @@ static void ironverb_reset(void* state)
 
 static void ironverb_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Iron Verb 1.2.0");
 	ironverb_state* st = (ironverb_state*)state;
 	st->buf = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;

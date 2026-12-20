@@ -95,6 +95,7 @@ static void grainshift_reset(void* state)
 
 static void grainshift_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Grain Shift 1.2.0");
 	grainshift_state* st = (grainshift_state*)state;
 	st->ring = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;

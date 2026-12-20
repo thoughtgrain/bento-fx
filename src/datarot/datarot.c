@@ -113,6 +113,7 @@ static void datarot_reset(void* state)
 
 static void datarot_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Data Rot 1.2.0");
 	datarot_state* st = (datarot_state*)state;
 	st->buf = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;

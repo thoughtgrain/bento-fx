@@ -109,6 +109,7 @@ static void needledrop_reset(void* state)
 
 static void needledrop_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Needle Drop 1.2.0");
 	needledrop_state* st = (needledrop_state*)state;
 	st->ring = (short*)info->buffer;
 	st->skip = st->ring + 2u * kLineFrames;

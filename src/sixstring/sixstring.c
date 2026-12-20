@@ -141,6 +141,7 @@ static void six_reset(void* state)
 
 static void six_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Six String 1.2.0");
 	six_state* st = (six_state*)state;
 	st->sample_rate = info->sample_rate;
 	st->buf = (float*)info->buffer;

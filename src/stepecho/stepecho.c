@@ -95,6 +95,7 @@ static void stepecho_reset(void* state)
 
 static void stepecho_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Step Echo 1.2.0");
 	stepecho_state* st = (stepecho_state*)state;
 	st->cells = (unsigned*)info->buffer;
 	st->sample_rate = info->sample_rate;

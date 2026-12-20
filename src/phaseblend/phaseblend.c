@@ -72,6 +72,7 @@ static void phaseblend_reset(void* state)
 
 static void phaseblend_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Phase Blend 1.2.0");
 	((phaseblend_state*)state)->sample_rate = info->sample_rate;
 	((phaseblend_state*)state)->hold = tg_hold_blocks(0.1f, info->sample_rate);
 	phaseblend_reset(state);

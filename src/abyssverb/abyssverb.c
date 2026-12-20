@@ -147,6 +147,7 @@ static void abyssverb_reset(void* state)
 
 static void abyssverb_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Abyss Verb 1.2.0");
 	abyssverb_state* st = (abyssverb_state*)state;
 	st->buf = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;

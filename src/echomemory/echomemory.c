@@ -138,6 +138,7 @@ static void echomemory_reset(void* state)
 
 static void echomemory_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Echo Memory 1.2.0");
 	echomemory_state* st = (echomemory_state*)state;
 	st->mem = (unsigned char*)info->buffer;
 	st->sample_rate = info->sample_rate;

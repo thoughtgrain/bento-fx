@@ -96,6 +96,7 @@ static void crumble_reset(void* state)
 
 static void crumble_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Crumble 1.2.0");
 	crumble_state* st = (crumble_state*)state;
 	short* at = tg_line_init(&st->ring[0], (short*)info->buffer, kRingFrames);
 	tg_line_init(&st->ring[1], at, kRingFrames);

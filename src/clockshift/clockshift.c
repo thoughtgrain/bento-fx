@@ -99,6 +99,7 @@ static void clockshift_reset(void* state)
 
 static void clockshift_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Clock Shift 1.2.0");
 	clockshift_state* st = (clockshift_state*)state;
 	st->cells = (unsigned*)info->buffer;
 	st->sample_rate = info->sample_rate;

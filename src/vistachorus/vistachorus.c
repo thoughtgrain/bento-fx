@@ -91,6 +91,7 @@ static void vistachorus_reset(void* state)
 
 static void vistachorus_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Vista Chorus 1.2.0");
 	vistachorus_state* st = (vistachorus_state*)state;
 	st->line = (short*)info->buffer;
 	st->sample_rate = info->sample_rate;

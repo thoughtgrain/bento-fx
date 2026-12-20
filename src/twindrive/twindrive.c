@@ -86,6 +86,7 @@ static void twindrive_reset(void* state)
 
 static void twindrive_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Twin Drive 1.2.0");
 	twindrive_state* st = (twindrive_state*)state;
 	st->sample_rate = info->sample_rate;
 	st->hold = tg_hold_blocks(0.05f, info->sample_rate);

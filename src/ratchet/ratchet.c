@@ -79,6 +79,7 @@ static void ratchet_reset(void* state)
 
 static void ratchet_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Ratchet 1.0.0");
 	ratchet_reset(state);
 }
 

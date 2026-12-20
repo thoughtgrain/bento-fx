@@ -156,12 +156,13 @@ static void ring_init(void* state, const mp_init_info* info, const unsigned char
 	ring_reset(state);
 }
 
-static void init_minor(void* s, const mp_init_info* i)	{ ring_init(s, i, k_minor, sizeof(k_minor)); }
-static void init_major(void* s, const mp_init_info* i)	{ ring_init(s, i, k_major, sizeof(k_major)); }
-static void init_penta(void* s, const mp_init_info* i)	{ ring_init(s, i, k_penta, sizeof(k_penta)); }
-static void init_dorian(void* s, const mp_init_info* i)	{ ring_init(s, i, k_dorian, sizeof(k_dorian)); }
+static void init_minor(void* s, const mp_init_info* i)	{ TG_HELLO(i, "Tone Ring Minor 1.2.0"); ring_init(s, i, k_minor, sizeof(k_minor)); }
+static void init_major(void* s, const mp_init_info* i)	{ TG_HELLO(i, "Tone Ring Major 1.2.0"); ring_init(s, i, k_major, sizeof(k_major)); }
+static void init_penta(void* s, const mp_init_info* i)	{ TG_HELLO(i, "Tone Ring Penta 1.2.0"); ring_init(s, i, k_penta, sizeof(k_penta)); }
+static void init_dorian(void* s, const mp_init_info* i)	{ TG_HELLO(i, "Tone Ring Dorian 1.2.0"); ring_init(s, i, k_dorian, sizeof(k_dorian)); }
 static void init_key(void* s, const mp_init_info* i)
 {
+	TG_HELLO(i, "Tone Ring Key 1.2.0");
 	ring_init(s, i, k_major, sizeof(k_major));		// Until the first block says what the key is
 	((ring_state*)s)->follow = 1;
 }

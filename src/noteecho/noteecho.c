@@ -56,6 +56,7 @@ static void noteecho_reset(void* state)
 
 static void noteecho_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Note Echo 1.0.0");
 	noteecho_reset(state);
 }
 

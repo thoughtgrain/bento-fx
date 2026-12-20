@@ -89,6 +89,7 @@ static void swellpress_reset(void* state)
 
 static void swellpress_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Swell Press 1.2.0");
 	((swellpress_state*)state)->sample_rate = info->sample_rate;
 	swellpress_reset(state);
 }

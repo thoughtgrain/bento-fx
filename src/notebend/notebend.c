@@ -70,6 +70,7 @@ static void notebend_reset(void* state)
 
 static void notebend_init(void* state, const mp_init_info* info)
 {
+	TG_HELLO(info, "Note Bend 1.0.0");
 	((notebend_state*)state)->sample_rate = info->sample_rate;
 	notebend_reset(state);
 }
