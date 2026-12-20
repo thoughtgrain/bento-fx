@@ -1,10 +1,10 @@
 # bento-fx
 
-Forty-two audio effect plugins and fourteen MIDI FX for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
+Forty-two audio effect plugins and fifteen MIDI FX for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
 
 The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Almost every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**; Over Top, Cloud Verb, Tone Ring and Six String are pad-only, and Cloud Lite is insert-only. Every one that can be an insert fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only "over the top" three-band squash (**Over Top**), a resonant filterbank (**Ring Bank**), a lush modulated reverb in two sizes (**Cloud Verb** and **Cloud Lite**), two pad-only string effects (**Tone Ring**, a resonator you slide through a scale, and **Six String**, plucked strings the sound plays), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
 
-New with SDK 1.3 are fourteen **MIDI FX**, which sit between a track's notes and its instrument and change what it plays: **Ratchet** (rolls and flams from each note), **Note Echo** (a delay for notes), **Feel** (tightens your playing onto the grid as you play, or loosens a stiff part), **Mutate** (loops your last notes and slowly changes them), **Euclid** (Euclidean rhythms), **Recall** (always listening: one button loops the last bars you played), **CC Motion** (a synced LFO sent as a MIDI controller), **Note Bend** (every note slides into pitch), **Key** (keeps notes in key, moves a pattern to the key you play, adds a harmony), **Note Gate** (lets notes through by rhythm, by bar or by hand), **Strum** (spreads a chord out in time), **Latch** (notes hold until the next ones), **Polyrhythm** (four Euclidean lanes of different lengths) and **Stages** (an eight-stage sequencer of pitches and counts). They follow the tempo and the project's key. See [MIDI FX](#midi-fx). Also new: **Warm Strip**, a plain channel strip (drive, filter, compressor) with a button for each one's character; **Key Warp**, an insert for synths that gives every key its own tuning and its own glitches, buttons on most inserts, and effects that follow the project's key.
+New with SDK 1.3 are fifteen **MIDI FX**, which sit between a track's notes and its instrument and change what it plays: **Ratchet** (rolls and flams from each note), **Note Echo** (a delay for notes), **Feel** (tightens your playing onto the grid as you play, or loosens a stiff part), **Mutate** (loops your last notes and slowly changes them), **Euclid** (Euclidean rhythms), **Recall** (always listening: one button loops the last bars you played), **CC Motion** (a synced LFO sent as a MIDI controller), **Note Bend** (every note slides into pitch), **Key** (keeps notes in key, moves a pattern to the key you play, adds a harmony), **Note Gate** (lets notes through by rhythm, by bar or by hand), **Strum** (spreads a chord out in time), **Latch** (notes hold until the next ones), **Polyrhythm** (four Euclidean lanes of different lengths), **Stages** (an eight-stage sequencer of pitches and counts) and **Motion Arp** (an arpeggiator that also sends a synced controller). They follow the tempo and the project's key. See [MIDI FX](#midi-fx). Also new: **Warm Strip**, a plain channel strip (drive, filter, compressor) with a button for each one's character; **Key Warp**, an insert for synths that gives every key its own tuning and its own glitches, buttons on most inserts, and effects that follow the project's key.
 
 🎧 **Listen first:** [`audio/kit-glitch-demo.mp3`](audio/kit-glitch-demo.mp3) (Kit Glitch going from dry to wild) and [`audio/audition.mp3`](audio/audition.mp3) (the 1.1 effects, five seconds each, including a few since merged away; the order is in [`audio/audition-timeline.txt`](audio/audition-timeline.txt)).
 
@@ -16,7 +16,7 @@ New with SDK 1.3 are fourteen **MIDI FX**, which sit between a track's notes and
 - [Live FX, track insert or MIDI FX](#live-fx-track-insert-or-midi-fx)
 - [The effects at a glance](#the-effects-at-a-glance)
 - [Effect reference](#effect-reference): every control, with its range and default
-- [MIDI FX](#midi-fx): fourteen plugins that change or make the notes a track plays
+- [MIDI FX](#midi-fx): fifteen plugins that change or make the notes a track plays
 - [Usage guide](GUIDE.md): how I use every control, where the sweet spots are, and why
 - [Memory, CPU and limits](#memory-cpu-and-limits)
 - [Performance](#performance)
@@ -40,7 +40,7 @@ You need bento firmware 1.7.7 or later (plugin support for SDK 1.3). Older firmw
 
 To update later, replace the card's `Plugins/Thoughtgrain` folder with the new one. Nothing else on the card is touched.
 
-The fourteen MIDI FX (Ratchet, Note Echo, Feel, Mutate, Euclid, Recall, CC Motion, Note Bend, Key, Note Gate, Strum, Latch, Polyrhythm and Stages) are in the same `Thoughtgrain` folder and show up in a track's MIDI FX list instead.
+The fifteen MIDI FX (Ratchet, Note Echo, Feel, Mutate, Euclid, Recall, CC Motion, Note Bend, Key, Note Gate, Strum, Latch, Polyrhythm, Stages and Motion Arp) are in the same `Thoughtgrain` folder and show up in a track's MIDI FX list instead.
 
 ### Updating from an earlier download
 
@@ -71,7 +71,7 @@ You don't have to copy them all. Each effect is its own folder inside `Thoughtgr
 - One insert per track, on up to eight tracks at once, and each track can use a different effect.
 
 **As a MIDI FX** (a track's MIDI FX slot):
-- The fourteen [MIDI FX](#midi-fx) work on notes, not sound: they take what the track plays (your playing and the sequencer's) and decide what its instrument hears.
+- The fifteen [MIDI FX](#midi-fx) work on notes, not sound: they take what the track plays (your playing and the sequencer's) and decide what its instrument hears.
 - One MIDI FX per track, alongside its insert. Every control gets a knob or a button, and settings are saved with the project.
 - What a MIDI FX plays isn't recorded. The bento records what you played, so you can change or remove the effect afterwards.
 
@@ -914,6 +914,7 @@ A MIDI FX sits between a track's notes and its instrument. It gets everything th
 | MIDI FX | Category | What it does |
 |---|---|---|
 | [Ratchet](#ratchet) | Arpeggiator | Turns each note into a roll: even, a burst, a Euclidean figure, or a flam. Rise is a build you hold |
+| [Motion Arp](#motion-arp) | Arpeggiator | An arpeggiator that also sends a controller in time with itself: a filter that plucks on every note, or opens over four bars |
 | [Note Echo](#note-echo) | Delay & Loop | A delay for notes, with pitch steps in key and a bounce that speeds up |
 | [Feel](#feel) | Other | Snaps your playing to the grid as you play, or loosens a stiff part; swing, accents, velocity, length, and a slow wave over the bar |
 | [Mutate](#mutate) | Generator | Loops the last notes you played and slowly changes them |
@@ -957,6 +958,27 @@ Turns each note into a roll. Every note that comes in becomes Count hits, laid o
 | Roll | Button (hold) | Off | While it's down, every note rolls and repeats, whatever Chance says |
 | Rise | Button (hold) | Off | A build. While it's down, the newest note rolls: quarter notes at first, then 1/8, 1/16 and 1/32, getting louder (from half its velocity to all of it) over Rise Len. Let go and it stops at once. A new note takes the roll over |
 | Rise Len | 1, 2, 4 bars | 2 bars | How long Rise takes to reach 1/32 and full level. Hold on past it and it stays there |
+
+### Motion Arp
+
+An arpeggiator that also sends a controller in time with itself, so one plugin plays the notes and moves the sound. A track has one MIDI FX slot, so an arp and CC Motion can't run together; this is both. Map the controller to a filter or an envelope amount on the track's instrument.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Mode | Up, Down, Up/Down, Random, As Played, Chord | Up | The order of the held keys. *Up/Down* doesn't repeat the top and bottom notes. *Chord* plays them all on every step |
+| Rate | note values | 1/16 | A note every Rate |
+| Octaves | 1–4 | 1 | How many octaves it climbs through (in Chord, each step moves up one) |
+| Gate | 10–100% | 50% | Each note's length, as a share of a step |
+| Swing | 50–75% | 50% | How late every other step is |
+| Latch | Button (latches) | Off | It keeps going after you let go, until the first key of the next chord |
+| Dest | CC, Pitch Bend, Pressure | CC | What the motion sends |
+| CC | 1–119 | 1 (mod wheel) | Which controller, when Dest is CC |
+| Shape | Fall, Rise, Sine, Triangle, S&H | Fall | How it moves. *Fall* starts at the top and comes down; *S&H* is a new random value each time |
+| CC Rate | Note, 1/4, 1/2, 1 bar, 2, 4, 8 bars | Note | *Note:* the shape runs once for every note the arp plays, so Fall is an envelope on each note and S&H a new value per note. *A length:* the shape runs over that span of the song, so Rise at 4 bars is a slow opening |
+| Depth | 0–100% | 0% | How far it swings either side of Center. At 0 it sends nothing, so it's a plain arp until you turn this up |
+| Center | 0–100% | 50% | The middle of the swing |
+
+It's locked to the song's clock and runs whenever keys are held, playing or stopped. The notes you hold aren't played themselves. The controller follows the same safety rules as [CC Motion](#cc-motion): it doesn't sweep through numbers while you turn CC, can't send 120–127, and skips bank select, data entry and the RPN controllers. The arp's notes are held back one block (under 3 ms), so each note's controller value is in place when it starts.
 
 ### Note Echo
 
@@ -1399,7 +1421,7 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
   - A synth's level stays within about 1.7 dB of the dry while it's bent, and glitches don't change the level (within 0.3 dB at Glitch 100%).
   - In Mode: Keys, playing a scale twice gives the same glitch on the same keys both times; in Free, 7 of 8 keys differ.
   - With no notes, drum hits trigger it instead.
-- **MIDI FX:** each one passes the SDK's MIDI test, except that Latch fails its check that nothing sounds half a second after the keys come up, which is the point of Latch. My own test (`tools/note.c`, `fx.py fuzz`) plays 200,000 blocks of random notes into each, with every control and button changing, the tempo moving, and the transport starting, stopping and jumping, built with the sanitizers. It checks every note out, that no note is ended that wasn't on, that none is started twice, and that nothing is left on 40 seconds after everything is let go (Latch is switched off at that point: it's the one that holds notes on purpose). About half the notes are marked as played and half as sequenced. All fourteen pass three seeds. Measured on test notes:
+- **MIDI FX:** each one passes the SDK's MIDI test, except that Latch fails its check that nothing sounds half a second after the keys come up, which is the point of Latch. My own test (`tools/note.c`, `fx.py fuzz`) plays 200,000 blocks of random notes into each, with every control and button changing, the tempo moving, and the transport starting, stopping and jumping, built with the sanitizers. It checks every note out, that no note is ended that wasn't on, that none is started twice, and that nothing is left on 40 seconds after everything is let go (Latch is switched off at that point: it's the one that holds notes on purpose). About half the notes are marked as played and half as sequenced. All fifteen pass three seeds. Measured on test notes:
   - Ratchet's hits land on their Rate (three at 1/32 are 0.125 beats apart), its Euclid figure with 3 hits is the tresillo, and a flam's hits are 25 ms apart.
   - Note Echo's echoes land on Time and last as long as the note was held. Frozen, the echo is still exactly on the beat after 40 beats.
   - Feel holds a note that's 40% of a step late until the next line, and lets one that's 20% late through. Swing at 66% puts the off-16ths at 0.33 and 0.83 of a beat. Loosen's lateness tops out at 29.7 ms.
@@ -1415,6 +1437,7 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
   - Strum plays a sequenced four-note chord lowest first, 35 ms apart, each softer than the last, and ends each note as late as it started. Up/Down plays the second chord highest first. Pressing Strum ends and restarts the held notes.
   - Latch in Chord mode holds C and E after they're let go until the next key (G) is pressed, and ends both exactly there. Toggle turns a note on, off and on with three presses.
   - Polyrhythm's four lanes play their Euclidean patterns against one clock (lane 3, 3 over 10, on steps 1, 5 and 8), and it's silent while stopped unless a key is held or Free is on.
+  - Motion Arp plays C–E–G up as C E G C E G a 16th apart, down over two octaves from the top G, and Up/Down without repeating the ends. Swing at 66% puts the off-steps at 0.33 of a beat. It stops on the step after the keys come up, and with Latch on it carries on until the next chord's first key. With Shape at Fall and CC Rate at Note, the controller is at 127 in the block before each note starts and falls to 0 by the next. Rise over 1 bar reads 31, 63, 95 and 127 at the four beats. At Depth 0 it sends nothing, and sweeping the CC knob from 1 to 74 sends to those two numbers only.
   - Stages at its defaults in C major plays C C C G D (rest) A F F C over ten steps, and comes round again on step 11.
   - CC Motion's sine swings 32 to 95 at Depth 50% (64 ± 32), in about 127 messages a bar, and sends nothing at its default Depth of 0.
   - Note Bend sends the bend one block before the note, and is back at center 82 ms later at the default 80 ms.
@@ -1479,6 +1502,7 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **New MIDI FX: Motion Arp**, asked for by a user: an arpeggiator (Up, Down, Up/Down, Random, As Played, Chord; octaves, swing, latch) that also sends a controller, pitch bend or pressure in time with itself. Per note it's an envelope or a new random value on every step; over bars it's a slow sweep. For synced filter or envelope moves on an instrument, from the one MIDI FX slot a track has.
 - **New effect: Warm Strip**, a channel strip for colour, asked for by a user: drive, then a low- or high-pass filter, then a one-knob compressor, with four buttons for their character (Tape or Tube, symmetric or asymmetric, low- or high-pass, slow or fast). It's the plain, not-too-wild saturation and compression the other drives here aren't.
 - **Six new MIDI FX**, for fourteen: **Key** (keeps notes in the project's key, moves a pattern to the key you play, and adds a harmony), **Note Gate** (lets notes through by a rhythm, by bar, or while you hold a button), **Strum** (spreads chords out in time), **Latch** (notes hold until the next ones), **Polyrhythm** (four Euclidean lanes of different lengths) and **Stages** (eight stages of pitch and count).
 - **More in five of the first eight.** Ratchet 1.1 has **Rise**, a build you hold: the roll doubles in speed and swells. Feel 1.1 has **Accent** (lean on the downbeat, backbeats, offbeats or every beat) and a **Wave** that pushes timing, velocity and pitch over the bar. Note Bend 1.1 has **Mono**. CC Motion 1.1 has **One Shot**, a swell or fade per note. Recall 1.1 has **Slices** and **Shuffle**, which deal the loop's pieces into a new order, and an **Answer** mode that plays your phrases back to you, changed. Recall now remembers 64 notes instead of 72, to make room. Nothing that was saved changes: every new control starts where the old behaviour was.

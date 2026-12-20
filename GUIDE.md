@@ -26,7 +26,7 @@ A few things hold for all of them, so I'll say them once:
 - Tape and vinyl: [Worn Copy](#worn-copy) · [Needle Drop](#needle-drop)
 - Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Twin Drive](#twin-drive) · [Warm Strip](#warm-strip) · [Over Top](#over-top) · [Step Gate](#step-gate)
 - EQ: [Precision EQ](#precision-eq)
-- [MIDI FX](#midi-fx): [Ratchet](#ratchet) · [Note Echo](#note-echo) · [Feel](#feel) · [Mutate](#mutate) · [Euclid](#euclid) · [Polyrhythm](#polyrhythm) · [Stages](#stages) · [Recall](#recall) · [Key](#key) · [Strum](#strum) · [Note Gate](#note-gate) · [Latch](#latch) · [CC Motion](#cc-motion) · [Note Bend](#note-bend)
+- [MIDI FX](#midi-fx): [Ratchet](#ratchet) · [Motion Arp](#motion-arp) · [Note Echo](#note-echo) · [Feel](#feel) · [Mutate](#mutate) · [Euclid](#euclid) · [Polyrhythm](#polyrhythm) · [Stages](#stages) · [Recall](#recall) · [Key](#key) · [Strum](#strum) · [Note Gate](#note-gate) · [Latch](#latch) · [CC Motion](#cc-motion) · [Note Bend](#note-bend)
 
 ---
 
@@ -810,6 +810,21 @@ Two things I lean on with all of them. They stay in the project's key wherever t
 - **Repeat** (button) — Hold a pad and it keeps hitting at Rate: a note repeat.
 - **Roll** (button) — Hold it and everything rolls. Leave Chance at 0 and Roll becomes the fill button.
 - **Rise** (button) / **Rise Len** — The build before a drop. Hold Rise and play (or let the sequencer play) a snare: it rolls in quarters, then 8ths, 16ths and 32nds, getting louder, and reaches the top after Rise Len. Let go on the downbeat. I set Rise Len to the length of the build (2 bars usually) and press Rise exactly that far before the drop. It rolls whatever note came last, so on a busy drum track it follows the pattern around; on a track with just the snare it's clean.
+
+## Motion Arp
+
+**What I reach for it for:** an arp that sounds alive: the filter snaps open on every note, or the whole pattern slowly brightens. It's the arp and the modulation in the one MIDI FX slot.
+
+**Start here:** hold a chord: it's a plain 16th-note arp going up. Now map CC 1 to the instrument's filter cutoff (or use something that already answers the mod wheel) and turn Depth up to 60%: every note plucks.
+
+- **Mode / Octaves** — Up over 2 octaves is the classic. Up/Down is smoother. As Played lets you choose the order with your fingers. Chord turns it into a rhythmic stab that climbs with Octaves.
+- **Rate / Gate / Swing** — 1/16 with Gate at 40–50% is tight. Long Gate (90%+) runs the notes together on a pad. Swing at 58–62% gives it a shuffle.
+- **Latch** (button) — Hands free. Play a chord, let go, and it keeps going until you play the next one.
+- **Dest / CC** — What it moves. A CC mapped to cutoff is the main use. Pitch Bend with a small Depth and Fall gives each note a little scoop down.
+- **Shape / CC Rate** — The two together decide what the motion is. Fall at Note is a pluck envelope on every note. Rise at Note is a swell into each note. S&H at Note is a different brightness per note, the classic random filter arp. Rise at 4 or 8 bars opens the filter across a section; Sine at 1 bar breathes.
+- **Depth / Center** — Start with Center at 50% and bring Depth up. For a pluck that closes fully, Center 50% and Depth 100%; for a subtle one, Center where the filter normally sits and Depth 20–30%.
+
+Depth starts at 0, where it sends nothing at all, so it never touches a controller until you ask.
 
 ## Note Echo
 
