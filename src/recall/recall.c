@@ -5,7 +5,7 @@
 //
 //  Copyright (c) 2026 Thoughtgrain
 //
-//  Everything you play goes straight through, and is remembered: the last 64
+//  Everything you play goes straight through, and is remembered: the last 72
 //  notes, with their timing, length and velocity. Capture, a button, takes
 //  the last Bars bars, up to the nearest beat, and loops them, locked to the
 //  song. The loop plays while the song plays (or with Free on, all the
@@ -32,7 +32,7 @@
 //  the card, so the loop lives here and is gone when the project closes.
 //
 
-#define TGM_VOICES	20
+#define TGM_VOICES	14
 #define TGM_KEYS	8
 #include "../tg_midi.h"
 
@@ -60,7 +60,7 @@ static const char* const k_slices_names[] = { "Off", "2", "4", "8", "16" };
 static const unsigned char k_slices[] = { 0, 2, 4, 8, 16 };
 static const char* const* const k_choices[kParamCount] = { k_bars_names, 0, 0, 0, 0, k_mode_names, 0, k_wait_names, k_slices_names, 0 };
 
-#define kEvents		64u
+#define kEvents		72u
 #define kPerBeat	960.0			// Remembered times are in 960ths of a beat
 #define kEarly		0.125			// A note up to a 32nd before the loop's first beat belongs to it
 
