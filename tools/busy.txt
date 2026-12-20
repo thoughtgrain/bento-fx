@@ -36,3 +36,4 @@ cloudverb size=1 mod=1 speed=3 bloom=1 dec=60 tone=1 width=0.5 space=1
 tonering ring=1 xsweep=24
 sixstring style=0 pitch=1
 keywarp detune=1 glitch=1 chaos=1 drift=1 spread=1 glide=100 smash=1
+warmstrip drive=1 tube=1 asym=1 reso=0.9 comp=1 fast=1 tone=0.5
