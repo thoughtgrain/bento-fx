@@ -1,16 +1,18 @@
 //
 //  probe.c
 //  TG Probe: a test tool, not an effect. The sound passes through untouched,
-//  and it writes what the bento hands a plugin to the Plugins screen's
-//  Developer tab: the block size, the transport and key, the notes it gets,
-//  when it's reset, and its own controls. See tg_probe.h for the lines.
+//  and it keeps count of what the bento hands a plugin: the block size, the
+//  transport and key, the notes it gets, and its own controls. Press its
+//  Mark button and it writes them to the Plugins screen's Developer tab, in
+//  four lines. By itself it only writes when it's loaded and when it's
+//  reset. See tg_probe.h for the lines.
 //
 //  Copyright (c) 2026 Thoughtgrain
 //
 //  It's for answering questions I can't answer on the desktop, such as
 //  whether a track insert gets the notes a MIDI FX makes: put Ratchet in a
-//  track's MIDI FX slot and this in its insert, play one note, and read
-//  "notes on3" (it does) or "notes on1" (it gets what you played).
+//  track's MIDI FX slot and this in its insert, play one note, press Mark,
+//  and read "notes on3" (it does) or "notes on1" (it gets what you played).
 //
 //  It asks for a 1 KB buffer only to report what it's given.
 //

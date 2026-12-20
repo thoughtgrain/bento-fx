@@ -1,10 +1,12 @@
 //
 //  probemidi.c
 //  TG Probe MIDI: TG Probe's twin for a track's MIDI FX slot. Notes pass
-//  through untouched, and it writes what the bento hands a MIDI FX to the
-//  Plugins screen's Developer tab: the block size, the transport and key,
-//  the notes it gets (flags 01: played live; 00: from the sequencer), when
-//  it's reset, and its own controls. See tg_probe.h for the lines.
+//  through untouched, and it keeps count of what the bento hands a MIDI FX:
+//  the block size, the transport and key, the notes it gets (flags 01:
+//  played live; 00: from the sequencer), and its own controls. Press its
+//  Mark button and it writes them to the Plugins screen's Developer tab. By
+//  itself it only writes when it's loaded and when it's reset. See
+//  tg_probe.h for the lines.
 //
 //  Copyright (c) 2026 Thoughtgrain
 //

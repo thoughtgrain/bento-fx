@@ -1,26 +1,31 @@
 //
 //  tg_probe.h
 //  The two probe plugins' shared part: it watches what the bento hands a
-//  plugin and writes it to the Plugins screen's Developer tab, a line at a
-//  time and only when something changes.
+//  plugin, and writes it to the Plugins screen's Developer tab when you
+//  press its Mark button.
 //
 //  Copyright (c) 2026 Thoughtgrain
 //
 //  The lines (`who` is "PROBE fx" or "PROBE midi"):
 //
+//  By itself it writes two things, both rare:
+//
 //    who start sr48000 buf1024 build 2026.12.20     when it's loaded
-//    who reset #2 at block 5120                     reset() was called
-//    who block128 min32 max256 engaged1             block size, or the pad
+//    who reset #2 at block 5120                     each time reset() is called
+//
+//  On a press of Mark, four lines:
+//
+//    who block128 min32 max256 engaged1             block sizes seen, and the pad
 //    who play1 state1 bpm120 key2 mask0AB5 jumps3   the transport and key
-//    who notes on3 off3 last60 vel100 ch0 flags01   notes in the last 1/4 s
+//    who notes on3 off3 last60 vel100 ch0 flags01   notes since the last Mark
 //    who x50 y50 switch0 mark1                      its own controls
 //
 //  state is MP_TRANSPORT_* (0 stopped, 1 playing, 2 count-in, 3 recording).
 //  jumps counts the times the clock jumped (a start, a locate, a loop).
 //  flags 01 is a note played live; 00 came from the sequencer.
 //
-//  It sends one line a block at most, a tenth of a second apart, so it
-//  can't crowd out other plugins' messages for long.
+//  Otherwise it's silent, however long it runs. The four lines go out a
+//  tenth of a second apart (the host drops messages past two a block).
 //
 
 #ifndef TG_PROBE_H
@@ -30,7 +35,6 @@
 
 enum { probe_start = 1, probe_reset = 2, probe_block = 4, probe_transport = 8, probe_notes = 16, probe_params = 32 };
 
-#define kProbeSettle	12000u		// Frames of quiet before notes or controls are reported (1/4 s)
 #define kProbeGap		4800u		// Frames between lines
 
 typedef struct
@@ -44,9 +48,8 @@ typedef struct
 	unsigned	frames, min_frames, max_frames, engaged;
 	unsigned	playing, state, key, mask, jumps;
 	int			bpm;
-	unsigned	ons, offs, last_note, last_vel, last_chan, last_flags, note_wait;
-	float		seen[4];
-	unsigned	have_seen, param_wait;
+	unsigned	ons, offs, last_note, last_vel, last_chan, last_flags;
+	unsigned	mark_was;
 } tg_probe;
 
 static inline void tg_probe_init(tg_probe* pr, const mp_init_info* info)
@@ -72,31 +75,19 @@ static inline void tg_probe_run(tg_probe* pr, const char* who, const mp_transpor
 {
 	pr->blocks++;
 
-	// The block size and the pad
-	// (reported when the smallest or largest size seen changes, not on
-	// every block of a different size)
-	if (frames < pr->min_frames  ||  pr->max_frames < frames  ||  engaged != pr->engaged)
-		pr->pending |= probe_block;
+	// It only keeps count. What it has seen is written when Mark is pressed.
 	pr->frames = frames;
 	pr->engaged = engaged;
 	if (frames < pr->min_frames)
 		pr->min_frames = frames;
 	if (pr->max_frames < frames)
 		pr->max_frames = frames;
-
-	// The transport and the key
-	int bpm = (int)(tr->tempo_bpm + 0.5f);
-	if (tr->playing != pr->playing  ||  tr->state != pr->state  ||  tr->key_root != pr->key  ||  tr->scale_mask != pr->mask
-		||  bpm != pr->bpm  ||  tr->clock_jumped)
-		pr->pending |= probe_transport;
 	pr->playing = tr->playing;
 	pr->state = tr->state;
 	pr->key = tr->key_root;
 	pr->mask = tr->scale_mask;
-	pr->bpm = bpm;
+	pr->bpm = (int)(tr->tempo_bpm + 0.5f);
 	pr->jumps += (tr->clock_jumped != 0);
-
-	// Notes: counted until a quarter second has passed since the first
 	for (unsigned n = 0; n < note_count; n++)
 	{
 		if (notes[n].type == MP_NOTE_ON)
@@ -110,29 +101,13 @@ static inline void tg_probe_run(tg_probe* pr, const char* who, const mp_transpor
 		else
 			pr->offs++;
 	}
-	if (pr->ons  ||  pr->offs)
-	{
-		pr->note_wait += frames;
-		if (kProbeSettle <= pr->note_wait)
-			pr->pending |= probe_notes;
-	}
 
-	// Its own controls: reported a quarter second after they stop moving
-	unsigned moved = 0;
-	for (unsigned k = 0; k < 4u; k++)
-	{
-		moved |= (params[k] != pr->seen[k]);
-		pr->seen[k] = params[k];
-	}
-	if (moved  &&  pr->have_seen)
-		pr->param_wait = kProbeSettle;
-	else if (pr->param_wait)
-	{
-		pr->param_wait = (frames < pr->param_wait) ? pr->param_wait - frames : 0u;
-		if (pr->param_wait == 0u)
-			pr->pending |= probe_params;
-	}
-	pr->have_seen = 1;
+	// Mark, pressed: the four lines, over the next few blocks
+	unsigned mark = (0.5f < params[3]);
+	if (mark  &&  !pr->mark_was)
+		pr->pending |= probe_block | probe_transport | probe_notes | probe_params;
+	pr->mark_was = mark;
+	int bpm = pr->bpm;
 
 	// One line, if one's due
 	pr->since += frames;
@@ -183,7 +158,7 @@ static inline void tg_probe_run(tg_probe* pr, const char* who, const mp_transpor
 		tg_msg_item(&line, " ch", (int)pr->last_chan);
 		tg_msg_text(&line, " flags");
 		tg_msg_hex(&line, pr->last_flags, 2);
-		pr->ons = pr->offs = pr->note_wait = 0;
+		pr->ons = pr->offs = 0;				// (Counted from here until the next Mark)
 	}
 	else
 	{
@@ -196,8 +171,8 @@ static inline void tg_probe_run(tg_probe* pr, const char* who, const mp_transpor
 	tg_log(pr->host, line.text);
 }
 
-// The probes' controls: two knobs (X and Y on the pad), a latching button
-// and a hold button. They do nothing but get reported.
+// The probes' controls: two knobs (X and Y on the pad) and a latching
+// button, which do nothing but get reported, and Mark, which reports.
 #define TG_PROBE_PARAMS \
 	{ "x",      "X",      0.0f, 1.0f, 0.5f, mp_unit_percent, mp_curve_linear }, \
 	{ "y",      "Y",      0.0f, 1.0f, 0.5f, mp_unit_percent, mp_curve_linear }, \
