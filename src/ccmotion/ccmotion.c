@@ -14,7 +14,10 @@
 //
 //  It follows the song's position, so the motion sits at the same place in
 //  the bar every time. Retrig, a latching button, starts the cycle over on
-//  every note instead, for a shape per note.
+//  every note instead, for a shape per note. One Shot, also latching, runs
+//  the cycle once from each note and then holds where it ended: a Ramp
+//  rises and stays up, a Saw falls and stays down (a swell, or a fade, per
+//  note, at Rate).
 //
 //  It sends a value only when it changes, once a block at most (about 375
 //  times a second), on the channel of the last note played.
@@ -34,7 +37,7 @@
 
 #include "../tg_midi.h"
 
-enum { kDest, kCC, kShape, kRate, kDepth, kCenter, kRetrig, kParamCount };
+enum { kDest, kCC, kShape, kRate, kDepth, kCenter, kRetrig, kOnce, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -45,13 +48,14 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "depth",  "Depth",  0.0f, 1.0f,   0.0f, mp_unit_percent, mp_curve_linear },	// Sends nothing until it's raised
 	{ "center", "Center", 0.0f, 1.0f,   0.5f, mp_unit_percent, mp_curve_linear },
 	{ "retrig", "Retrig", 0.0f, 1.0f,   0.0f, mp_unit_toggle,  mp_curve_linear },
+	{ "once",   "One Shot", 0.0f, 1.0f, 0.0f, mp_unit_toggle,  mp_curve_linear },
 };
 
 static const char* const k_dest_names[] = { "CC", "Pitch Bend", "Pressure" };
 static const char* const k_shape_names[] = { "Sine", "Triangle", "Ramp", "Saw", "Square", "S&H", "Drift" };
 static const char* const k_rate_names[] = { "8 bars", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/16" };
 static const float k_rate_beats[] = { 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f };
-static const char* const* const k_choices[kParamCount] = { k_dest_names, 0, k_shape_names, k_rate_names, 0, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { k_dest_names, 0, k_shape_names, k_rate_names, 0, 0, 0, 0 };
 enum { dest_cc, dest_bend, dest_pressure };
 enum { shape_sine, shape_tri, shape_ramp, shape_saw, shape_square, shape_sh, shape_drift };
 
@@ -70,6 +74,8 @@ typedef struct
 	unsigned	wait;			// Frames until the knobs count as settled
 	unsigned	settle;			// A third of a second, in frames
 	unsigned	moving;			// It has sent something since Depth was last 0
+	unsigned	shots;			// Notes so far (One Shot: a new random value for each)
+	unsigned	started;		// A note has come
 } ccmotion_state;
 
 // Controllers that aren't for modulating: bank select, data entry, RPN and NRPN
@@ -116,15 +122,25 @@ static void ccmotion_process(void* state, mp_note_block* blk)
 		if (evt->type == MP_NOTE_ON)
 		{
 			st->chan = evt->channel;
-			if (tgm_on(p[kRetrig]))
+			if (tgm_on(p[kRetrig])  ||  tgm_on(p[kOnce]))
 				st->origin = tr->beat_pos + (double)tgm_offset(blk, evt) * tr->beats_per_sample;
+			st->shots++;
+			st->started = 1;
 		}
 	}
 
 	// Where in its cycle, at the start of this block
-	double turns = (tr->beat_pos - (tgm_on(p[kRetrig]) ? st->origin : 0.0)) / (double)k_rate_beats[tgm_choice(p[kRate], 7u)];
+	unsigned once = tgm_on(p[kOnce]);
+	double turns = (tr->beat_pos - ((once  ||  tgm_on(p[kRetrig])) ? st->origin : 0.0)) / (double)k_rate_beats[tgm_choice(p[kRate], 7u)];
 	int cycle = mp_floor_int(turns);
 	float x = (float)(turns - (double)cycle);
+	if (once)
+	{
+		// One cycle from the note, then it stays at the end (or, before
+		// any note, waits at the start)
+		cycle = (int)(st->shots & 0xFFFFu);
+		x = (!st->started  ||  turns < 0.0) ? 0.0f : (1.0 <= turns) ? 1.0f : (float)turns;
+	}
 	if (cycle != st->cycle)
 	{
 		// A new cycle: Drift moves on to the next value, S&H jumps to it
@@ -196,7 +212,7 @@ static void ccmotion_process(void* state, mp_note_block* blk)
 
 const mp_note_desc mp_ccmotion_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.ccmotion", "CC Motion", MP_VERSION(1, 0, 1),
+	MP_ABI_VERSION, "com.thoughtgrain.ccmotion", "CC Motion", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	sizeof(ccmotion_state),
 	ccmotion_init, ccmotion_reset, ccmotion_process,

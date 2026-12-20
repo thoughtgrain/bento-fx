@@ -75,6 +75,11 @@ def audio_only(names, what):
     return [n for n in names if not is_note(n)]
 
 
+# How a MIDI FX that holds notes on purpose lets them go: set when the fuzz
+# has let go of every key, before it checks that nothing is left on.
+LET_GO = {"latch": ["latch=0"]}
+
+
 def note_fuzz(n, seed, blocks):
     """Build tools/note.c with the sanitizers for a MIDI FX and run its fuzz. Returns (ok, output)."""
     tmp = tempfile.mkdtemp()
@@ -82,7 +87,7 @@ def note_fuzz(n, seed, blocks):
     subprocess.run(["cc", "-O1", "-g", "-w", "-fsanitize=address,undefined,float-cast-overflow", "-fno-sanitize-recover=all",
                     "-I", os.path.join(SDK, "include"), f'-DPLUGIN="{ROOT}/src/{n}/{n}.c"', f"-DDESC=mp_{n}_desc",
                     os.path.join(TOOLS, "note.c"), "-lm", "-o", exe], check=True)
-    r = subprocess.run([exe, "fuzz", str(seed), str(blocks)], capture_output=True, text=True, env=dict(os.environ, ASAN_OPTIONS="detect_leaks=0"))
+    r = subprocess.run([exe, "fuzz", str(seed), str(blocks)] + LET_GO.get(n, []), capture_output=True, text=True, env=dict(os.environ, ASAN_OPTIONS="detect_leaks=0"))
     shutil.rmtree(tmp)
     return r.returncode == 0 and r.stdout.strip().splitlines()[-1].startswith("ok"), r.stdout + r.stderr
 

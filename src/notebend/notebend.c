@@ -18,7 +18,10 @@
 //  start further away than Range.
 //
 //  Pitch bend moves the whole channel, so this is for one note at a time:
-//  in a chord, every note takes the newest one's slide.
+//  in a chord, every note takes the newest one's slide. Mono, a latching
+//  button, makes sure of it: a new note ends the one before (just after it
+//  starts, so a synth set to glide or legato hears them overlap), and
+//  letting go of it goes back to the newest key still held, with a slide.
 //
 //  The bento applies what a MIDI FX sends at the start of the next block,
 //  so the notes are held back one block (under 3 ms) for the bend to get
@@ -28,7 +31,7 @@
 
 #include "../tg_midi.h"
 
-enum { kStart, kTime, kCurve, kFrom, kRange, kParamCount };
+enum { kStart, kTime, kCurve, kFrom, kRange, kMono, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -37,12 +40,13 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "curve", "Curve", -1.0f,  1.0f,    0.0f,  mp_unit_percent, mp_curve_linear },
 	{ "from",  "From",  0.0f,   1.0f,    0.0f,  mp_unit_choice,  mp_curve_linear },
 	{ "range", "Range", 0.0f,   3.0f,    0.0f,  mp_unit_choice,  mp_curve_linear },
+	{ "mono",  "Mono",  0.0f,   1.0f,    0.0f,  mp_unit_toggle,  mp_curve_linear },
 };
 
 static const char* const k_from_names[] = { "Start", "Last Note" };
 static const char* const k_range_names[] = { "2 st", "12 st", "24 st", "48 st" };
 static const float k_ranges[] = { 2.0f, 12.0f, 24.0f, 48.0f };
-static const char* const* const k_choices[kParamCount] = { 0, 0, 0, k_from_names, k_range_names };
+static const char* const* const k_choices[kParamCount] = { 0, 0, 0, k_from_names, k_range_names, 0 };
 
 #define kCenter	8192
 
@@ -74,6 +78,17 @@ static void notebend_init(void* state, const mp_init_info* info)
 	notebend_reset(state);
 }
 
+// A slide starts: to `note`, from the note before or from Start
+static void begin_slide(notebend_state* st, const float* p, float range, unsigned note, unsigned chan)
+{
+	float begin = (tgm_choice(p[kFrom], 1u)  &&  0 <= st->last) ? (float)(st->last - (int)note) : (float)tgm_int(p[kStart]);
+	st->begin = tgm_clampf(begin, -range, range);
+	st->t = 0.0f;
+	st->sliding = 1;
+	st->chan = chan;
+	st->last = (int)note;
+}
+
 static void notebend_process(void* state, mp_note_block* blk)
 {
 	notebend_state* st = (notebend_state*)state;
@@ -81,7 +96,8 @@ static void notebend_process(void* state, mp_note_block* blk)
 	float bps = tgm_bps(blk->transport);
 	float range = k_ranges[tgm_choice(p[kRange], 3u)];
 	float one_block = (float)blk->frames * bps;
-	unsigned at = 0, started = 0;
+	float lap = one_block + 64.0f * bps;			// Mono: how long an old note outlasts the new one's start
+	unsigned at = 0, started = 0, mono = tgm_on(p[kMono]);
 
 	for (unsigned n = 0; n < blk->in_count; n++)
 	{
@@ -92,20 +108,49 @@ static void notebend_process(void* state, mp_note_block* blk)
 
 		float played = 0.0f;
 		unsigned up = tgm_key_up(&st->keys, evt->note, evt->channel, &played);
+
+		// Mono, and the sounding note's key came up: back to the newest key
+		// still down, if there is one that isn't sounding
+		int back = -1;
+		if (mono  &&  up  &&  evt->type != MP_NOTE_ON  &&  (int)evt->note == st->last)
+		{
+			for (unsigned i = 0; i < TGM_KEYS; i++)
+				if (st->keys.k[i].on  &&  (back < 0  ||  st->keys.k[i].age < st->keys.k[back].age))
+					back = (int)i;
+			for (unsigned i = 0; 0 <= back  &&  i < TGM_VOICES; i++)
+				if (st->pool.v[i].state != tgm_free  &&  st->pool.v[i].src == (unsigned)back + 1u  &&  st->pool.v[i].len < 0.0f)
+					back = -1;
+			if (0 <= back)
+				played += lap;
+		}
 		tgm_release(&st->pool, up, played);
+		if (0 <= back)
+		{
+			const tgm_key* k = &st->keys.k[back];
+			tgm_add(&st->pool, one_block, TGM_HELD, k->note, k->spare ? (float)k->spare : 100.0f, k->chan, evt->flags, (unsigned)back + 1u);
+			begin_slide(st, p, range, k->note, k->chan);
+			started = 1;
+		}
 		if (evt->type != MP_NOTE_ON)
 			continue;
 
+		// Mono: what's sounding ends just after this note starts, and
+		// anything still waiting to start doesn't
+		for (unsigned i = 0; mono  &&  i < TGM_VOICES; i++)
+		{
+			tgm_voice* v = &st->pool.v[i];
+			if (v->state == tgm_waiting)
+				v->state = tgm_free;
+			else if (v->state == tgm_sounding  &&  v->len < 0.0f)
+				v->len = v->t + lap;
+		}
+
 		// The note, one block late, so its bend is there before it
 		unsigned src = tgm_key_down(&st->keys, evt->note, evt->channel);
+		if (src)
+			st->keys.k[src - 1u].spare = evt->velocity;
 		tgm_add(&st->pool, one_block, src ? TGM_HELD : 0.25f, evt->note, evt->velocity, evt->channel, evt->flags, src);
-
-		float begin = (tgm_choice(p[kFrom], 1u)  &&  0 <= st->last) ? (float)(st->last - (int)evt->note) : (float)tgm_int(p[kStart]);
-		st->begin = tgm_clampf(begin, -range, range);
-		st->t = 0.0f;
-		st->sliding = 1;
-		st->chan = evt->channel;
-		st->last = evt->note;
+		begin_slide(st, p, range, evt->note, evt->channel);
 		started = 1;
 	}
 	tgm_step(&st->pool, &st->keys, blk, at, blk->frames, bps);
@@ -133,7 +178,7 @@ static void notebend_process(void* state, mp_note_block* blk)
 
 const mp_note_desc mp_notebend_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.notebend", "Note Bend", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.notebend", "Note Bend", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	sizeof(notebend_state),
 	notebend_init, notebend_reset, notebend_process,
