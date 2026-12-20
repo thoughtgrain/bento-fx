@@ -22,13 +22,18 @@
 //  repeat). Roll, a button, does that for every note while it's down,
 //  whatever Chance says.
 //
+//  Rise, a button, is a build: while it's down the newest note rolls for as
+//  long as you hold the button, starting at quarter notes and doubling in
+//  speed (1/8, 1/16, 1/32) as it gets louder, over Rise Len. Let go and it
+//  stops at once. A new note takes the roll over.
+//
 //  The hits play out even if you let go first (except with Repeat or Roll,
 //  which stop when the key comes up).
 //
 
 #include "../tg_midi.h"
 
-enum { kCount, kRate, kPattern, kRamp, kGate, kPitch, kChance, kRepeat, kRoll, kParamCount };
+enum { kCount, kRate, kPattern, kRamp, kGate, kPitch, kChance, kRepeat, kRoll, kRise, kRiseLen, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -41,10 +46,15 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "chance",  "Chance",  0.0f,   1.0f,  1.0f,  mp_unit_percent, mp_curve_linear },
 	{ "repeat",  "Repeat",  0.0f,   1.0f,  0.0f,  mp_unit_toggle,  mp_curve_linear },
 	{ "roll",    "Roll",    0.0f,   1.0f,  0.0f,  mp_unit_button,  mp_curve_linear },
+	{ "rise",    "Rise",    0.0f,   1.0f,  0.0f,  mp_unit_button,  mp_curve_linear },
+	{ "riselen", "Rise Len", 0.0f,  2.0f,  1.0f,  mp_unit_choice,  mp_curve_linear },	// 2 bars
 };
 
 static const char* const k_pattern_names[] = { "Even", "Burst", "Euclid", "Flam" };
-static const char* const* const k_choices[kParamCount] = { 0, k_tgm_div_names, k_pattern_names, 0, 0, 0, 0, 0, 0 };
+static const char* const k_riselen_names[] = { "1 bar", "2 bars", "4 bars" };
+static const float k_rise_bars[] = { 1.0f, 2.0f, 4.0f };
+static const float k_rise_rates[] = { 1.0f, 0.5f, 0.25f, 0.125f };		// Beats: 1/4 to 1/32
+static const char* const* const k_choices[kParamCount] = { 0, k_tgm_div_names, k_pattern_names, 0, 0, 0, 0, 0, 0, 0, k_riselen_names };
 enum { pat_even, pat_burst, pat_euclid, pat_flam };
 
 #define kTrains		8u
@@ -68,6 +78,8 @@ typedef struct
 	tgm_keys	keys;
 	train		trains[kTrains];
 	unsigned	seed;
+	float		rise_age;		// Beats since Rise went down
+	unsigned	rise_was;
 } ratchet_state;
 
 static void ratchet_reset(void* state)
@@ -96,6 +108,21 @@ static void run_trains(ratchet_state* st, const mp_note_block* blk, float span, 
 	float ramp = tgm_clampf(p[kRamp], -1.0f, 1.0f), gate = tgm_clampf(p[kGate], 0.1f, 1.0f);
 	int pitch = tgm_int(p[kPitch]);
 
+	// Rise: an even roll that doubles in speed and swells
+	unsigned rise = tgm_on(p[kRise]);
+	float swell = 0.0f;
+	if (rise)
+	{
+		unsigned per_bar = blk->transport->beats_per_bar ? blk->transport->beats_per_bar : 4u;
+		swell = tgm_clampf(st->rise_age / (k_rise_bars[tgm_choice(p[kRiseLen], 2u)] * (float)per_bar), 0.0f, 1.0f);
+		pattern = pat_even;
+		rate = k_rise_rates[tgm_choice(swell * 4.0f - 0.5f, 3u)];
+		again = 1;
+		st->rise_age += span;
+	}
+	else
+		st->rise_age = 0.0f;
+
 	// The gap between slots, and how many slots make a cycle
 	float gap = (pattern == pat_burst) ? rate / (float)count : (pattern == pat_flam) ? flam : rate;
 	unsigned cycle = (pattern == pat_euclid) ? kSlots : count;
@@ -105,10 +132,14 @@ static void run_trains(ratchet_state* st, const mp_note_block* blk, float span, 
 		train* t = &st->trains[i];
 		if (!t->on)
 			continue;
+		// (Rise: as the roll speeds up, the next hit comes in to the new,
+		// finer grid instead of waiting out the old gap)
+		while (rise  &&  gap + 1.0e-4f < t->next)
+			t->next -= gap;
 		while (t->on  &&  t->next < span)
 		{
 			// Repeating, and the key's up: that was the last hit
-			if (again  &&  !t->held  &&  t->hits)
+			if (again  &&  !t->held  &&  !rise  &&  t->hits)
 			{
 				t->on = 0;
 				break;
@@ -120,7 +151,8 @@ static void run_trains(ratchet_state* st, const mp_note_block* blk, float span, 
 				// Where this hit is in its cycle, 0 (first) to 1 (last)
 				unsigned k = t->hits % count;
 				float place = (1u < count) ? (float)k / (float)(count - 1u) : 0.0f;
-				float level = (pattern == pat_flam) ? 0.45f + 0.55f * place
+				float level = rise ? 0.5f + 0.5f * swell
+							: (pattern == pat_flam) ? 0.45f + 0.55f * place
 							: (ramp < 0.0f) ? 1.0f + ramp * place : 1.0f - ramp * (1.0f - place);
 				int note = (int)t->note + pitch * (int)k;
 				if (pitch != 0)
@@ -133,7 +165,7 @@ static void run_trains(ratchet_state* st, const mp_note_block* blk, float span, 
 			t->slot++;
 			t->next += gap;
 			// The cycle is done: around again while the key's held, if asked
-			if (t->slot % cycle == 0u  &&  !(again  &&  t->held))
+			if (t->slot % cycle == 0u  &&  !(again  &&  (t->held  ||  rise)))
 				t->on = 0;
 		}
 		t->next -= span;
@@ -146,6 +178,14 @@ static void ratchet_process(void* state, mp_note_block* blk)
 	const float* p = blk->params;
 	float bps = tgm_bps(blk->transport);
 	unsigned at = 0;
+
+	// Rise let go: its rolls stop here (but for keys still down)
+	unsigned rise = tgm_on(p[kRise]);
+	if (st->rise_was  &&  !rise)
+		for (unsigned i = 0; i < kTrains; i++)
+			if (!st->trains[i].held)
+				st->trains[i].on = 0;
+	st->rise_was = rise;
 
 	for (unsigned n = 0; n < blk->in_count; n++)
 	{
@@ -168,8 +208,11 @@ static void ratchet_process(void* state, mp_note_block* blk)
 		if (evt->type != MP_NOTE_ON)
 			continue;
 
-		unsigned rolls = tgm_on(p[kRoll])  ||  tgm_rnd(&st->seed) < p[kChance];
+		unsigned rolls = rise  ||  tgm_on(p[kRoll])  ||  tgm_rnd(&st->seed) < p[kChance];
 		train* t = 0;
+		if (rise)
+			for (unsigned i = 0; i < kTrains; i++)		// The newest note takes the roll over
+				st->trains[i].on = 0;
 		for (unsigned i = 0; rolls  &&  i < kTrains  &&  !t; i++)
 			if (!st->trains[i].on)
 				t = &st->trains[i];
@@ -195,7 +238,7 @@ static void ratchet_process(void* state, mp_note_block* blk)
 
 const mp_note_desc mp_ratchet_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.ratchet", "Ratchet", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.ratchet", "Ratchet", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	sizeof(ratchet_state),
 	ratchet_init, ratchet_reset, ratchet_process,

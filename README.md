@@ -1,10 +1,10 @@
 # bento-fx
 
-Forty-one audio effect plugins and eight MIDI FX for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
+Forty-one audio effect plugins and fourteen MIDI FX for the [1010music bento](https://1010music.com), by Thoughtgrain. **[Download →](https://github.com/thoughtgrain/bento-fx/archive/refs/heads/main.zip)**
 
 The headliner is **Kit Glitch**, a drum glitcher you morph from gentle to intense with one knob. Around it is a full studio set: filters, modulation, delays, reverbs, dynamics, distortion and EQ. Almost every plugin works both as a **Live FX** on the X/Y pad and as a **track insert**; Over Top, Cloud Verb, Tone Ring and Six String are pad-only, and Cloud Lite is insert-only. Every one that can be an insert fits in an insert's 64 KB memory limit. Version 1.2 (alpha) adds new controls to every effect, a mod LFO that can move any of an effect's controls, a vinyl simulator (**Needle Drop**), four performance effects (**Bloom Field**, **Halo Rise**, **Swell Press** and **Worn Copy**), five more that play with time, pitch and loss (**Twin Drive**, **Step Echo**, **Clock Shift**, **Data Rot** and **Echo Memory**), a pad-only "over the top" three-band squash (**Over Top**), a resonant filterbank (**Ring Bank**), a lush modulated reverb in two sizes (**Cloud Verb** and **Cloud Lite**), two pad-only string effects (**Tone Ring**, a resonator you slide through a scale, and **Six String**, plucked strings the sound plays), and keeps every effect under 30% of its CPU budget, so they keep running when the rest of the bento is busy.
 
-New with SDK 1.3 are eight **MIDI FX**, which sit between a track's notes and its instrument and change what it plays: **Ratchet** (rolls and flams from each note), **Note Echo** (a delay for notes), **Feel** (tightens your playing onto the grid as you play, or loosens a stiff part), **Mutate** (loops your last notes and slowly changes them), **Euclid** (Euclidean rhythms), **Recall** (always listening: one button loops the last bars you played), **CC Motion** (a synced LFO sent as a MIDI controller) and **Note Bend** (every note slides into pitch). They follow the tempo and the project's key. See [MIDI FX](#midi-fx). Also new: **Key Warp**, an insert for synths that gives every key its own tuning and its own glitches, buttons on most inserts, and effects that follow the project's key.
+New with SDK 1.3 are fourteen **MIDI FX**, which sit between a track's notes and its instrument and change what it plays: **Ratchet** (rolls and flams from each note), **Note Echo** (a delay for notes), **Feel** (tightens your playing onto the grid as you play, or loosens a stiff part), **Mutate** (loops your last notes and slowly changes them), **Euclid** (Euclidean rhythms), **Recall** (always listening: one button loops the last bars you played), **CC Motion** (a synced LFO sent as a MIDI controller), **Note Bend** (every note slides into pitch), **Key** (keeps notes in key, moves a pattern to the key you play, adds a harmony), **Note Gate** (lets notes through by rhythm, by bar or by hand), **Strum** (spreads a chord out in time), **Latch** (notes hold until the next ones), **Polyrhythm** (four Euclidean lanes of different lengths) and **Stages** (an eight-stage sequencer of pitches and counts). They follow the tempo and the project's key. See [MIDI FX](#midi-fx). Also new: **Key Warp**, an insert for synths that gives every key its own tuning and its own glitches, buttons on most inserts, and effects that follow the project's key.
 
 🎧 **Listen first:** [`audio/kit-glitch-demo.mp3`](audio/kit-glitch-demo.mp3) (Kit Glitch going from dry to wild) and [`audio/audition.mp3`](audio/audition.mp3) (the 1.1 effects, five seconds each, including a few since merged away; the order is in [`audio/audition-timeline.txt`](audio/audition-timeline.txt)).
 
@@ -16,7 +16,7 @@ New with SDK 1.3 are eight **MIDI FX**, which sit between a track's notes and it
 - [Live FX, track insert or MIDI FX](#live-fx-track-insert-or-midi-fx)
 - [The effects at a glance](#the-effects-at-a-glance)
 - [Effect reference](#effect-reference): every control, with its range and default
-- [MIDI FX](#midi-fx): eight plugins that change or make the notes a track plays
+- [MIDI FX](#midi-fx): fourteen plugins that change or make the notes a track plays
 - [Usage guide](GUIDE.md): how I use every control, where the sweet spots are, and why
 - [Memory, CPU and limits](#memory-cpu-and-limits)
 - [Performance](#performance)
@@ -40,7 +40,7 @@ You need bento firmware 1.7.7 or later (plugin support for SDK 1.3). Older firmw
 
 To update later, replace the card's `Plugins/Thoughtgrain` folder with the new one. Nothing else on the card is touched.
 
-The eight MIDI FX (Ratchet, Note Echo, Feel, Mutate, Euclid, Recall, CC Motion and Note Bend) are in the same `Thoughtgrain` folder and show up in a track's MIDI FX list instead.
+The fourteen MIDI FX (Ratchet, Note Echo, Feel, Mutate, Euclid, Recall, CC Motion, Note Bend, Key, Note Gate, Strum, Latch, Polyrhythm and Stages) are in the same `Thoughtgrain` folder and show up in a track's MIDI FX list instead.
 
 ### Updating from an earlier download
 
@@ -71,7 +71,7 @@ You don't have to copy them all. Each effect is its own folder inside `Thoughtgr
 - One insert per track, on up to eight tracks at once, and each track can use a different effect.
 
 **As a MIDI FX** (a track's MIDI FX slot):
-- The eight [MIDI FX](#midi-fx) work on notes, not sound: they take what the track plays (your playing and the sequencer's) and decide what its instrument hears.
+- The fourteen [MIDI FX](#midi-fx) work on notes, not sound: they take what the track plays (your playing and the sequencer's) and decide what its instrument hears.
 - One MIDI FX per track, alongside its insert. Every control gets a knob or a button, and settings are saved with the project.
 - What a MIDI FX plays isn't recorded. The bento records what you played, so you can change or remove the effect afterwards.
 
@@ -892,12 +892,18 @@ A MIDI FX sits between a track's notes and its instrument. It gets everything th
 
 | MIDI FX | Category | What it does |
 |---|---|---|
-| [Ratchet](#ratchet) | Arpeggiator | Turns each note into a roll: even, a burst, a Euclidean figure, or a flam |
+| [Ratchet](#ratchet) | Arpeggiator | Turns each note into a roll: even, a burst, a Euclidean figure, or a flam. Rise is a build you hold |
 | [Note Echo](#note-echo) | Delay & Loop | A delay for notes, with pitch steps in key and a bounce that speeds up |
-| [Feel](#feel) | Other | Snaps your playing to the grid as you play, or loosens a stiff part; swing, velocity and length |
+| [Feel](#feel) | Other | Snaps your playing to the grid as you play, or loosens a stiff part; swing, accents, velocity, length, and a slow wave over the bar |
 | [Mutate](#mutate) | Generator | Loops the last notes you played and slowly changes them |
 | [Euclid](#euclid) | Generator | Euclidean rhythms from the keys you hold, or by itself on a drum track |
-| [Recall](#recall) | Generator | Always listening: Capture loops the last bars you played |
+| [Polyrhythm](#polyrhythm) | Generator | Four Euclidean lanes of different lengths at once: patterns that take minutes to repeat |
+| [Stages](#stages) | Generator | Eight stages, each a pitch and a count of repeats (or a rest): one note becomes a long line |
+| [Recall](#recall) | Generator | Always listening: Capture loops the last bars you played, Shuffle deals its slices, and Answer mode plays your phrases back changed |
+| [Key](#key) | Chord | Keeps notes in the project's key, moves a pattern to the key you play, and adds a harmony |
+| [Strum](#strum) | Chord | Spreads a chord's notes out in time, up, down or taking turns |
+| [Note Gate](#note-gate) | Other | Decides which notes get through: by a rhythm, by bar, or while you hold a button |
+| [Latch](#latch) | Other | Notes keep sounding after you let go, until the next ones take their place |
 | [CC Motion](#cc-motion) | Modulation | A synced LFO sent as a MIDI controller, pitch bend or aftertouch |
 | [Note Bend](#note-bend) | Modulation | Every note slides into its pitch, from a fixed distance or from the last note |
 
@@ -905,12 +911,13 @@ A few things hold for all of them:
 
 - **Time follows the song's tempo,** and keeps going while the transport is stopped, so they work when you're just playing.
 - **Pitch stays in the project's key.** Wherever one of them makes or moves a note (Ratchet's and Note Echo's Pitch, Mutate), the note lands on the project's scale. A chromatic project leaves them alone.
-- **The generators play while the song plays.** Mutate, Euclid and Recall are silent while the transport is stopped, unless you turn on **Free**. (Euclid also plays whenever a key is held.)
+- **The generators play while the song plays.** Mutate, Euclid, Polyrhythm, Stages and Recall's loop are silent while the transport is stopped, unless you turn on **Free**. (Euclid, Polyrhythm and Stages also play whenever a key is held.)
+- **Played or sequenced.** The bento tells a MIDI FX which notes you played and which the sequencer did. Key's Follow uses that, and Note Gate and Latch can be set to work on one kind only.
 - **No note is left hanging.** Every note one of these starts has its end worked out when it starts. If the same note is asked for twice at once, the first is ended before the second begins.
 - **Rolls and echoes play out** after you let go, as you'd expect, in Ratchet and Note Echo.
 - **Rate and Time values** are the same list everywhere: 1/64, 1/32, 1/16t, 1/16, 1/8t, 1/16d, 1/8, 1/4t, 1/8d, 1/4, 1/2t, 1/4d, 1/2.
 
-They're small: 2 to 4.5 KB of code each, and a MIDI FX has no audio buffer.
+They're small: 2 to 6 KB of code each, and a MIDI FX has no audio buffer.
 
 ### Ratchet
 
@@ -927,6 +934,8 @@ Turns each note into a roll. Every note that comes in becomes Count hits, laid o
 | Chance | 0–100% | 100% | How many notes roll at all. The rest play as they were |
 | Repeat | Button (latches) | Off | The pattern keeps going for as long as the key is held: a note repeat |
 | Roll | Button (hold) | Off | While it's down, every note rolls and repeats, whatever Chance says |
+| Rise | Button (hold) | Off | A build. While it's down, the newest note rolls: quarter notes at first, then 1/8, 1/16 and 1/32, getting louder (from half its velocity to all of it) over Rise Len. Let go and it stops at once. A new note takes the roll over |
+| Rise Len | 1, 2, 4 bars | 2 bars | How long Rise takes to reach 1/32 and full level. Hold on past it and it stays there |
 
 ### Note Echo
 
@@ -959,8 +968,14 @@ The timing and touch of what you play. With the default it tightens your playing
 | Vel Crv | −100–100% | 0% | Left squeezes velocities toward a medium touch (all the way left, every note is the same). Right spreads them apart |
 | Length | 0–2 steps | 0 (as played) | Above 0, every note gets the same length, in grid steps (16ths with Grid off) |
 | Chance | 0–100% | 100% | Lets only that share of the notes through |
+| Accent | Downbeat, Backbeat, Offbeat, Beats | Downbeat | Which places in the bar are leaned on: beat 1, beats 2 and 4, the "and"s, or every beat |
+| Acc Amt | 0–100% | 0% | How hard: notes on those places get up to 35% louder and the rest up to 55% quieter. Where Vel Rand scatters, this is on purpose |
+| Wave | 1 beat, 2 beats, 1 bar, 2 bars | 1 bar | The span of a slow shape laid over the music: nothing at its start, most in the middle, nothing at the end. The next three controls follow it |
+| Wv Time | 0–100% | 0% | Notes get later by the wave, up to a 16th in the middle, so the playing drags into the middle of the bar and catches up |
+| Wv Vel | −100–100% | 0% | Notes get louder in the middle (right) or quieter (left), by up to 60% |
+| Wv Pitch | −12–12 st | 0 | Notes move up or down by up to this much in the middle, kept in the project's key |
 
-A note keeps its length: its end is as late as its start was.
+A note keeps its length: its end is as late as its start was. The wave can only push a note later (a live effect can't play a note before it arrives).
 
 ### Mutate
 
@@ -1011,10 +1026,121 @@ It's always listening. Play something you like, press Capture, and the last few 
 | Overdub | Button (latches) | Off | What you play over the loop is added to it. Off, the loop is safe: playing over it isn't remembered |
 | Free | Button (latches) | Off | The loop plays while the transport is stopped too |
 | Clear | Button | Off | Drops the loop and forgets everything; then it listens again |
+| Slices | Off, 2, 4, 8, 16 | Off | Cuts the loop into that many equal pieces, for Shuffle |
+| Shuffle | Button | Off | Deals the slices into a new order, with about one in four played backwards (its notes in reverse order). Every press is a new deal. Slices at Off is the loop as you played it; the loop itself is never changed |
+| Mode | Loop, Answer | Loop | *Answer* makes it a partner instead of a looper: see below |
+| Vary | 0–100% | 40% | Answer mode: how much the answer differs. At 0 it's your phrase again. Higher, more notes are swapped for others from the phrase or moved a step or two in the project's key, with a different touch |
+| Wait | 1/2 beat, 1 beat, 2 beats, 1 bar | 1 beat | Answer mode: how long you have to be quiet before it answers |
 
-It remembers the last 72 notes, with their timing, length and velocity, to within a millisecond or so. A note you played a hair before the loop's first beat (up to a 32nd early) counts as part of it. What you play always goes through.
+**Answer mode.** Play a phrase and stop. After Wait of quiet, it plays the phrase back in your rhythm, starting on the next beat, changed by Vary. Then it listens for the next phrase. Start playing while it's answering and it stops to listen. It needs no button and no running song. Capture, Overdub, Bars, Slices and Shuffle are for Loop mode.
+
+It remembers the last 64 notes, with their timing, length and velocity, to within a millisecond or so. A note you played a hair before the loop's first beat (up to a 32nd early) counts as part of it. What you play always goes through.
 
 **What it can't do:** a plugin can't write into the bento's sequencer or to the card, so the loop lives in the plugin. It's gone when the project closes, and it isn't saved.
+
+### Key
+
+Everything to do with the project's key, in one place: it keeps notes in key, moves a pattern to the key you play, and adds a harmony. A project with no scale counts as major for the steps (and Lock has nothing to do).
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Lock | Off, Snap, Filter | Snap | For wrong notes. *Snap* moves a note that's out of key to the nearest one in it. *Filter* leaves it out |
+| Shift | −14–14 steps | 0 | Moves every note by that many steps of the scale, so a pattern keeps its shape and stays in key: 2 is a third up, −4 a fifth down |
+| Follow | Button (latches) | Off | You play the shift. The keys you play stop sounding and transpose what the sequencer plays instead: play the key a step above Base and the pattern moves up a step. One pattern becomes a chord progression you play with a finger |
+| Hold | Button (latches) | On | Follow: the shift stays when you let go. Off, the pattern goes home when you do |
+| Base | 0–127 | 60 | Follow: the key that means "no change" |
+| Harmony | Off, 3rd, 5th, Octave, Triad, 3rd Below, Oct Below | 3rd | Adds a second voice in key (two for Triad) |
+| H Chance | 0–100% | 100% | How many notes get the harmony |
+| H Level | 0–100% | 70% | The harmony's velocity, as a share of the note's |
+
+A note that's already sounding keeps its pitch when the shift changes; the next note takes the new one. With Follow on, only what you play steers and only what the sequencer plays sounds.
+
+### Note Gate
+
+Decides which notes get through. It thins a busy part along a rhythm, lets a part play only on some bars, and opens or shuts by hand. Where Euclid makes notes, this chooses among the ones already there.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Hits | 0–16 | 5 | Open steps in the cycle, spread as evenly as they'll go. Equal to Steps lets everything through; 0, nothing |
+| Steps | 1–16 | 8 | Steps in the cycle |
+| Rotate | 0–15 | 0 | Turns the pattern round |
+| Rate | note values | 1/16 | The step length. A note gets through if it lands on an open step (up to a quarter of a step early counts) |
+| Play | 1–8 bars | 1 | A note also has to fall in the first Play bars ... |
+| Of Bars | 1–8 | 1 | ... of every Of Bars. 1 of 1 is every bar |
+| From Bar | 1–8 | 1 | Which bar the count starts on. Play 1, Of Bars 4, From Bar 4 is "only on the fourth bar": with a one-bar pattern, every fourth time round |
+| Notes | All, Played, Sequenced | All | What it applies to. The rest goes straight through |
+| Invert | Button (latches) | Off | Swaps it: what was let through is held back, and what was held back plays |
+| Open | Button (hold) | Off | Everything gets through while it's down. With Hits at 0 it's a fill button: the part plays only while you hold it |
+| Mute | Button (hold) | Off | Nothing gets through while it's down |
+
+A note that gets through keeps its length. Open and Mute apply to the kind of notes chosen in Notes.
+
+### Strum
+
+Spreads a chord's notes out in time, like a hand across strings. Notes that arrive together are a chord.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Speed | 0–200 ms | 35 ms | The time from each note to the next |
+| Dir | Up, Down, Up/Down, Random, As Played | Up | The order. *Up* is lowest first. *Up/Down* takes turns, chord by chord, like strumming |
+| Curve | −100–100% | 0% | Right, the strum speeds up as it goes (each gap 60% of the last at the top). Left, it slows down |
+| Vel Tilt | −100–100% | −30% | Left makes the later notes softer; right, the earlier ones |
+| Loose | 0–100% | 0% | Makes the timing and touch a little uneven |
+| Strum | Button | Off | Strums the keys you're holding again, so you can hold a chord and play its rhythm with the button |
+
+To know a chord's notes before it plays the first one, it waits a moment for the rest: 10 ms for what you play (a single note is 10 ms late too). What the sequencer plays arrives all at once and isn't held up. A note keeps its length.
+
+### Latch
+
+Notes keep sounding after you let go, until the next ones take their place. For drones, for holding a chord while your hands do something else, and for a pad under a solo.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Latch | Button (latches) | On | The whole thing on or off. Off, the held notes are let go and it plays as normal |
+| Mode | Chord, Toggle, Add | Chord | *Chord:* the first key of a new chord (pressed with no other key down) lets the old notes go; keys added while one is down join in. *Toggle:* each key turns its own note on, and off the next time. *Add:* everything stays until Clear |
+| Notes | All, Played, Sequenced | Played | What it applies to. The rest plays as normal |
+| Clear | Button | Off | Lets everything go at once |
+
+It holds notes on purpose, so if a note is stuck, Clear (or Latch off) is how to end it.
+
+### Polyrhythm
+
+Four rhythm generators at once, each a Euclidean pattern with its own length, all stepping together. A lane with 16 steps and one with 7 only line up again after 112 steps, so the pattern they make together takes a long time to come round: the four as they come (16, 12, 10 and 7 steps) repeat after 105 bars.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Hits 1–4 | 0–16 | 4, 3, 3, 2 | Each lane's pulses. 0 turns the lane off |
+| Steps 1–4 | 1–16 | 16, 12, 10, 7 | Each lane's length |
+| Rotate 1–4 | 0–15 | 0 | Turns each lane's pattern round |
+| Note 1–4 | 0–127 | 60, 64, 67, 72 | What each lane plays with no key held. On a drum track, set these to the pads you want |
+| Rate | note values | 1/16 | The step length, for all four |
+| Gate | 10–100% | 50% | Each note's length, as a share of a step |
+| Velocity | 1–127 | 100 | How hard, with no key held (held keys keep their own) |
+| Accent | 0–100% | 30% | How much quieter a lane's other pulses are than the first of its cycle |
+| Chance | 0–100% | 100% | Drops pulses at random |
+| Mute 1–4 | Buttons (latch) | Off | Silence a lane. These are the four buttons on the track screen, so you can bring lanes in and out as you play |
+| Free | Button (latches) | Off | Plays while the transport is stopped too |
+
+Hold keys and the lanes play those instead, the lowest key on lane 1 and so on round, for as long as they're held: a chord becomes a polyrhythm. The notes you hold aren't played themselves. Two lanes asking for the same note at the same moment play it once.
+
+### Stages
+
+A sequencer of eight stages, where each stage is a pitch and a count. A few sliders turn one note into a long line.
+
+| Control | Range | Default | What it does |
+|---|---|---|---|
+| Pitch 1–8 | −12–12 st | 0, 0, 7, 3, 0, 10, 5, 12 | Each stage's note, in semitones from the note it starts from, kept in the project's key |
+| Count 1–8 | 0–4 | 1, 2, 1, 1, 0, 1, 2, 1 | How many steps the stage lasts. 1 plays once, 2 to 4 repeat, and 0 is a rest one step long. Changing one moves everything after it, which is where the surprises come from |
+| Stages | 1–8 | 8 | How many of the eight are used |
+| Rate | note values | 1/16 | The step length |
+| Gate | 10–100% | 60% | Each note's length, as a share of a step |
+| Mode | Repeat, Tie | Repeat | What a count above 1 does. *Repeat* plays the note that many times. *Tie* holds one long note for that many steps |
+| Dir | Forward, Backward, Pendulum | Forward | The order of the stages. *Pendulum* goes there and back |
+| Note | 0–127 | 48 | What it starts from with no key held |
+| Velocity | 1–127 | 100 | ... and how hard (a held key keeps its own) |
+| Free | Button (latches) | Off | Plays while the transport is stopped too |
+
+It starts from the lowest key you hold, like an arpeggiator, and with no key held from Note, while the song plays. It's locked to the song's position, so it's in the same place every time the song comes round. Eight stages are anything from 8 to 32 steps long. The notes you hold aren't played themselves.
 
 ### CC Motion
 
@@ -1029,6 +1155,7 @@ An LFO that sends a MIDI controller, pitch bend or aftertouch to the track, in t
 | Depth | 0–100% | 0% | How far it swings either side of Center. At 0 it sends nothing, so it does nothing until you turn this up |
 | Center | 0–100% | 50% | The middle of the swing |
 | Retrig | Button (latches) | Off | Off, it follows the song's position, so it's at the same place in the bar every time. On, every note starts the cycle over |
+| One Shot | Button (latches) | Off | The cycle runs once from each note and then stays where it ended: with Ramp it rises over Rate and stays up, with Saw it falls and stays down. A swell or a fade per note. Set Dest to Pressure for aftertouch that grows as a note is held |
 
 It sends a value only when it changes, once a block at most (about 375 a second), on the channel of the last note played.
 
@@ -1045,8 +1172,9 @@ Every note slides into its pitch. It sends pitch bend to the track: each note st
 | Curve | −100–100% | 0% | Left gets most of the way quickly. Right hangs back and arrives late |
 | From | Start, Last Note | Start | *Last Note:* each note starts at the pitch of the one before, so lines glide from note to note like a portamento, whatever the instrument |
 | Range | 2, 12, 24, 48 st | 2 st | The instrument's pitch bend range. It has to match, or the slides come out the wrong size. A slide can't start further away than this |
+| Mono | Button (latches) | Off | One note at a time. A new note ends the one before, just after it starts, so an instrument set to glide or legato hears them overlap. Let go of it and it goes back to the newest key you're still holding, with a slide |
 
-Pitch bend moves the whole channel, so it's for one note at a time: in a chord every note takes the newest one's slide. The notes are held back one block (under 3 ms), so the bend is in place when each note starts.
+Pitch bend moves the whole channel, so it's for one note at a time: in a chord every note takes the newest one's slide (Mono makes sure of it). The notes are held back one block (under 3 ms), so the bend is in place when each note starts.
 
 ---
 
@@ -1247,13 +1375,23 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
   - A synth's level stays within about 1.7 dB of the dry while it's bent, and glitches don't change the level (within 0.3 dB at Glitch 100%).
   - In Mode: Keys, playing a scale twice gives the same glitch on the same keys both times; in Free, 7 of 8 keys differ.
   - With no notes, drum hits trigger it instead.
-- **MIDI FX:** each one passes the SDK's MIDI test, except that Ratchet's rolls can outlast the half second it allows after the keys come up, which they're meant to. My own test (`tools/note.c`, `fx.py fuzz`) plays 200,000 blocks of random notes into each, with every control and button changing, the tempo moving, and the transport starting, stopping and jumping, built with the sanitizers. It checks every note out, that no note is ended that wasn't on, that none is started twice, and that nothing is left on 40 seconds after everything is let go. All eight pass three seeds. Measured on test notes:
+- **MIDI FX:** each one passes the SDK's MIDI test, except that Latch fails its check that nothing sounds half a second after the keys come up, which is the point of Latch. My own test (`tools/note.c`, `fx.py fuzz`) plays 200,000 blocks of random notes into each, with every control and button changing, the tempo moving, and the transport starting, stopping and jumping, built with the sanitizers. It checks every note out, that no note is ended that wasn't on, that none is started twice, and that nothing is left on 40 seconds after everything is let go (Latch is switched off at that point: it's the one that holds notes on purpose). About half the notes are marked as played and half as sequenced. All fourteen pass three seeds. Measured on test notes:
   - Ratchet's hits land on their Rate (three at 1/32 are 0.125 beats apart), its Euclid figure with 3 hits is the tresillo, and a flam's hits are 25 ms apart.
   - Note Echo's echoes land on Time and last as long as the note was held. Frozen, the echo is still exactly on the beat after 40 beats.
   - Feel holds a note that's 40% of a step late until the next line, and lets one that's 20% late through. Swing at 66% puts the off-16ths at 0.33 and 0.83 of a beat. Loosen's lateness tops out at 29.7 ms.
   - Mutate with Change at 0 repeats what was played, in order. In Order mode the loop only ever holds the notes you played. Locked, every pass is identical.
   - Euclid's 5 over 16 plays steps 1, 5, 8, 11 and 14.
-  - Recall plays a captured bar back with every note on its original time (to 1/960 of a beat) and at its original length, and an overdubbed note comes back a lap later.
+  - Recall plays a captured bar back with every note on its original time (to 1/960 of a beat) and at its original length, and an overdubbed note comes back a lap later. With four slices, a shuffled bar plays whole slices in a new order, and a backwards slice plays its two notes in reverse order. In Answer mode with Vary at 0, a phrase ending at beat 1.4 is answered from beat 3.0 (a beat of quiet, then the next beat) with the same gaps and lengths.
+  - Ratchet's Rise over one bar plays hits a beat apart, then 1/8, 1/16 and 1/32 from beat 3, with velocity climbing from 50 to 100, and stops when the button comes up.
+  - Feel's Backbeat accent at 100% gives 127 on beats 2 and 4 and 45 elsewhere from notes played at 100. Wv Time at 100% makes a note on beat 2 of the bar a 32nd late (the wave is at half there).
+  - Note Bend's Mono ends the old note about 1.3 ms after the new one starts, and goes back to a held key when the newer one comes up.
+  - CC Motion's One Shot with a Ramp at 1/4 climbs from 0 to 127 over one beat after each note and stays there.
+  - Key: in C major, C♯ snaps to C and gets E above it as its third. With Follow, playing D moves a sequenced C–E–G to D–F–A, and A below moves it to A–C–E. Shift 2 with Triad in D minor turns D into F–A–C.
+  - Note Gate's default (5 of 8 at 1/16) lets steps 1, 3, 5, 6 and 8 through, and Invert the other three. Play 1 of 4 from bar 4 lets through bars 4 and 8 only. With Hits at 0, notes get through only while Open is held.
+  - Strum plays a sequenced four-note chord lowest first, 35 ms apart, each softer than the last, and ends each note as late as it started. Up/Down plays the second chord highest first. Pressing Strum ends and restarts the held notes.
+  - Latch in Chord mode holds C and E after they're let go until the next key (G) is pressed, and ends both exactly there. Toggle turns a note on, off and on with three presses.
+  - Polyrhythm's four lanes play their Euclidean patterns against one clock (lane 3, 3 over 10, on steps 1, 5 and 8), and it's silent while stopped unless a key is held or Free is on.
+  - Stages at its defaults in C major plays C C C G D (rest) A F F C over ten steps, and comes round again on step 11.
   - CC Motion's sine swings 32 to 95 at Depth 50% (64 ± 32), in about 127 messages a bar, and sends nothing at its default Depth of 0.
   - Note Bend sends the bend one block before the note, and is back at center 82 ms later at the default 80 ms.
 - **Buttons and key, measured:**
@@ -1317,6 +1455,8 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **Six new MIDI FX**, for fourteen: **Key** (keeps notes in the project's key, moves a pattern to the key you play, and adds a harmony), **Note Gate** (lets notes through by a rhythm, by bar, or while you hold a button), **Strum** (spreads chords out in time), **Latch** (notes hold until the next ones), **Polyrhythm** (four Euclidean lanes of different lengths) and **Stages** (eight stages of pitch and count).
+- **More in five of the first eight.** Ratchet 1.1 has **Rise**, a build you hold: the roll doubles in speed and swells. Feel 1.1 has **Accent** (lean on the downbeat, backbeats, offbeats or every beat) and a **Wave** that pushes timing, velocity and pitch over the bar. Note Bend 1.1 has **Mono**. CC Motion 1.1 has **One Shot**, a swell or fade per note. Recall 1.1 has **Slices** and **Shuffle**, which deal the loop's pieces into a new order, and an **Answer** mode that plays your phrases back to you, changed. Recall now remembers 64 notes instead of 72, to make room. Nothing that was saved changes: every new control starts where the old behaviour was.
 - **CC Motion 1.0.1: it no longer touches controllers you didn't pick.** Turning its CC knob used to send the LFO to every number the knob passed, volume (7) and expression (11) included, and a controller keeps the last value it's sent, so a track could be left silent even with the effect removed. Now it goes quiet while CC or Dest is being turned and starts on the new number once the knob rests. Depth starts at 0 and sends nothing there, so loading it changes nothing. The CC range is 1–119 (no channel mode messages), and bank select, data entry and the RPN controllers are skipped.
 - **The plugins moved into one folder: `Plugins/Thoughtgrain`.** The bento now reads plugins two folders deep, so they're grouped under the creator's name: they can't collide with another developer's folder, and an update is one folder to replace. **If you're updating, delete the old folders from the card's `Plugins` folder first** (the list is in [Installing](#updating-from-an-earlier-download)), or the bento finds every plugin twice and refuses one copy. Saved projects aren't affected.
 - **Eight MIDI FX**, the first here (see [MIDI FX](#midi-fx)): **Ratchet** (rolls, bursts, Euclidean figures and flams from each note), **Note Echo** (a note delay with pitch steps and a bounce), **Feel** (live quantize with forgiveness, swing, loosen, velocity and length), **Mutate** (loops your last notes and slowly changes them), **Euclid** (Euclidean rhythms from held keys, or alone on a drum track), **Recall** (always listening: Capture loops the last bars you played), **CC Motion** (a synced LFO as a controller, pitch bend or aftertouch) and **Note Bend** (every note slides into pitch). They follow the tempo and the project's key, and none can leave a note hanging.

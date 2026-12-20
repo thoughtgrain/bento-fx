@@ -4,7 +4,8 @@
 //                             -DPLUGIN='"src/x/x.c"' -DDESC=mp_x_desc note.c -lm
 //
 // note run [key=value ...] [in=60@0:0.5,64@1:0.25] [set=key:value@beat,...] [beats=8] [stop=1] [root=2] [mask=0xAB5]
-//   Plays the notes in `in` (note@beat:length, in beats) at 120 BPM and
+//   Plays the notes in `in` (note@beat:length, in beats; s60@0:0.5 comes
+//   from the sequencer instead of being played, 60v40@0:0.5 has velocity 40) at 120 BPM and
 //   prints what comes out, a line an event, with its time in beats:
 //     1.5000 on 60 100 0      (note, velocity, channel)
 //     1.7500 off 60
@@ -12,12 +13,13 @@
 //   set changes a control at a beat (a button press, say). stop=1 leaves
 //   the transport stopped (the clock still runs).
 //
-// note fuzz seed blocks
-//   Random playing, controls, buttons, tempo, key and block sizes, with the
+// note fuzz seed blocks [key=value ...]
+//   Random playing (some notes played, some from the sequencer), controls, buttons, tempo, key and block sizes, with the
 //   transport starting, stopping and jumping. Every note out must be valid,
 //   every note-off must be for a note that's on, and no note may be turned on
-//   twice. Then everything is let go, the buttons go back to their defaults,
-//   the transport stops, and after 40 seconds nothing may be left on.
+//   twice. Then everything is let go, the buttons go back to their defaults
+//   (and any key=value given is set: a latch's way to let go, say), the
+//   transport stops, and after 40 seconds nothing may be left on.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -155,8 +157,8 @@ static void start(void)
 
 static int run(int argc, char** argv)
 {
-	struct { double at, len; int note; int sent_on, sent_off; } notes[128];
-	struct { double at; int param; float value; int done; } sets[32];
+	struct { double at, len; int note, vel, flags; int sent_on, sent_off; } notes[128];
+	struct { double at; int param; float value; int done; } sets[96];
 	int note_count = 0, set_count = 0;
 	double beats = 8.0;
 	start();
@@ -179,14 +181,17 @@ static int run(int argc, char** argv)
 			{
 				char* at = strchr(t, '@');
 				char* len = at ? strchr(at, ':') : NULL;
-				notes[note_count].note = atoi(t);
+				char* vel = strchr(t, 'v');
+				notes[note_count].flags = (*t == 's') ? 0 : MP_NOTE_PERFORMED;
+				notes[note_count].note = atoi(t + (*t == 's'));
+				notes[note_count].vel = (vel  &&  (!at  ||  vel < at)) ? atoi(vel + 1) : 100;
 				notes[note_count].at = at ? atof(at + 1) : 0.0;
 				notes[note_count].len = len ? atof(len + 1) : 0.25;
 				notes[note_count].sent_on = notes[note_count].sent_off = 0;
 				note_count++;
 			}
 		else if (!strcmp(argv[a], "set"))
-			for (char* t = strtok(eq + 1, ","); t  &&  set_count < 32; t = strtok(NULL, ","))
+			for (char* t = strtok(eq + 1, ","); t  &&  set_count < 96; t = strtok(NULL, ","))
 			{
 				char* colon = strchr(t, ':');
 				char* at = colon ? strchr(colon, '@') : NULL;
@@ -217,13 +222,13 @@ static int run(int argc, char** argv)
 			if (!notes[n].sent_on  &&  notes[n].at < end)
 			{
 				double off = (notes[n].at - g_tr.beat_pos) / sb;
-				in[in_count++] = (mp_note_evt){ (unsigned short)(off < 0 ? 0 : off), MP_NOTE_ON, 0, (unsigned char)notes[n].note, 100, MP_NOTE_PERFORMED, 0 };
+				in[in_count++] = (mp_note_evt){ (unsigned short)(off < 0 ? 0 : off), MP_NOTE_ON, 0, (unsigned char)notes[n].note, (unsigned char)notes[n].vel, (unsigned char)notes[n].flags, 0 };
 				notes[n].sent_on = 1;
 			}
 			if (notes[n].sent_on  &&  !notes[n].sent_off  &&  notes[n].at + notes[n].len < end)
 			{
 				double off = (notes[n].at + notes[n].len - g_tr.beat_pos) / sb;
-				in[in_count++] = (mp_note_evt){ (unsigned short)(off < 0 ? 0 : off), MP_NOTE_OFF, 0, (unsigned char)notes[n].note, 0, MP_NOTE_PERFORMED, 0 };
+				in[in_count++] = (mp_note_evt){ (unsigned short)(off < 0 ? 0 : off), MP_NOTE_OFF, 0, (unsigned char)notes[n].note, 0, (unsigned char)notes[n].flags, 0 };
 				notes[n].sent_off = 1;
 			}
 		}
@@ -243,7 +248,7 @@ static int fuzz(int argc, char** argv)
 	fz_seed = seed * 2654435761u + 1u;
 	start();
 	g_tr.scale_mask = 0xAB5;
-	int held[10] = { 0 };
+	int held[10] = { 0 }, played[10] = { 0 };
 
 	for (long b = 0; b < blocks  &&  g_bad < 5; b++)
 	{
@@ -302,11 +307,12 @@ static int fuzz(int argc, char** argv)
 				if (clash)
 					continue;
 				held[slot] = note;
-				in[in_count++] = (mp_note_evt){ (unsigned short)offset, MP_NOTE_ON, 0, (unsigned char)note, (unsigned char)(1 + fz_rnd() % 127), 0, 0 };
+				played[slot] = (int)(fz_rnd() & 1) * MP_NOTE_PERFORMED;
+				in[in_count++] = (mp_note_evt){ (unsigned short)offset, MP_NOTE_ON, 0, (unsigned char)note, (unsigned char)(1 + fz_rnd() % 127), (unsigned char)played[slot], 0 };
 			}
 			else
 			{
-				in[in_count++] = (mp_note_evt){ (unsigned short)offset, MP_NOTE_OFF, 0, (unsigned char)held[slot], 0, 0, 0 };
+				in[in_count++] = (mp_note_evt){ (unsigned short)offset, MP_NOTE_OFF, 0, (unsigned char)held[slot], 0, (unsigned char)played[slot], 0 };
 				held[slot] = 0;
 			}
 		}
@@ -317,11 +323,19 @@ static int fuzz(int argc, char** argv)
 	for (unsigned i = 0; i < d->param_count; i++)
 		if (d->params[i].unit == mp_unit_button  ||  d->params[i].unit == mp_unit_toggle)
 			g_params[i] = d->params[i].def;
+	for (int a = 4; a < argc; a++)
+	{
+		char* eq = strchr(argv[a], '=');
+		if (!eq)
+			return 2;
+		*eq = 0;
+		g_params[param_index(argv[a])] = (float)atof(eq + 1);
+	}
 	mp_note_evt in[16];
 	unsigned in_count = 0;
 	for (int s = 0; s < 10; s++)
 		if (held[s])
-			in[in_count++] = (mp_note_evt){ 0, MP_NOTE_OFF, 0, (unsigned char)held[s], 0, 0, 0 };
+			in[in_count++] = (mp_note_evt){ 0, MP_NOTE_OFF, 0, (unsigned char)held[s], 0, (unsigned char)played[s], 0 };
 	g_tr.playing = 0;
 	g_tr.state = MP_TRANSPORT_STOPPED;
 	g_tr.tempo_bpm = 120.0f;
