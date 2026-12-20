@@ -26,7 +26,7 @@ A few things hold for all of them, so I'll say them once:
 - Tape and vinyl: [Worn Copy](#worn-copy) · [Needle Drop](#needle-drop)
 - Dynamics and dirt: [Squeeze](#squeeze) · [Swell Press](#swell-press) · [Punch Shaper](#punch-shaper) · [Grit Forge](#grit-forge) · [Twin Drive](#twin-drive) · [Warm Strip](#warm-strip) · [Over Top](#over-top) · [Step Gate](#step-gate)
 - EQ: [Precision EQ](#precision-eq)
-- [MIDI FX](#midi-fx): [Ratchet](#ratchet) · [Motion Arp](#motion-arp) · [Note Echo](#note-echo) · [Feel](#feel) · [Mutate](#mutate) · [Euclid](#euclid) · [Polyrhythm](#polyrhythm) · [Stages](#stages) · [Recall](#recall) · [Key](#key) · [Strum](#strum) · [Note Gate](#note-gate) · [Latch](#latch) · [CC Motion](#cc-motion) · [Note Bend](#note-bend)
+- [MIDI FX](#midi-fx): [Ratchet](#ratchet) · [Motion Arp](#motion-arp) · [Note Echo](#note-echo) · [Feel](#feel) · [Mutate](#mutate) · [Euclid](#euclid) · [Polyrhythm](#polyrhythm) · [Stages](#stages) · [Recall](#recall) · [Key](#key) · [Strum](#strum) · [Note Gate](#note-gate) · [Latch](#latch) · [CC Motion](#cc-motion) · [Multi Motion](#multi-motion) · [Note Bend](#note-bend)
 
 ---
 
@@ -997,6 +997,19 @@ Playing live, it waits 10 ms to collect the chord, which you may feel on fast si
 - **Depth / Center** — How far it swings and around where. Set Center where the control normally sits.
 - **Retrig** (button) — Off, it's locked to the song. On, each note starts the shape again, so a Saw becomes an envelope on every note.
 - **One Shot** (button) — The shape runs once per note and stops where it ended. Ramp with Dest on Pressure is aftertouch that grows as you hold a pad, for instruments that answer it. Saw is a filter that closes after each note and stays closed until the next.
+
+## Multi Motion
+
+**What I reach for it for:** making a static sound move in several ways at once: the filter breathing over two bars while the resonance drifts and the pan jumps about. One CC Motion can't, and a track has one MIDI FX slot.
+
+**Start here:** map four things on the track's instrument to four controller numbers and set CC 1–4 to match. Then turn Depth 1 up, listen, and add the others one at a time. Nothing is sent until a Depth comes up.
+
+- **CC / Shape / Rate / Depth / Center (per lane)** — Each lane is a small CC Motion. Give them different Rates on purpose: 1 bar, 2 bars, 4 bars and 1/4 against each other don't line up for a long time, so the sound keeps changing without sounding random. Slow shapes (Sine, Triangle, Drift) on tone controls; S&H on something that can jump, like pan or a sample start.
+- **Amount** — All four Depths at once. Set the lanes up at full strength, then ride Amount: 0 is the plain sound, 100% is everything moving. It's the control I'd put under a finger.
+- **Retrig** (button) — Every note restarts all four, so each note gets the same combined shape: a patch that evolves the same way every time you play.
+- **One Shot** (button) — Each lane runs once per note and holds. Four envelopes of different lengths from one note: a Saw at 1/8 on the filter, a Ramp at 1 bar on something slow.
+
+If two lanes are on the same number, only the first sends. It's controllers only; pitch bend and pressure are CC Motion's.
 
 ## Note Bend
 
