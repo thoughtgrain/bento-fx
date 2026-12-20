@@ -37,3 +37,7 @@ tonering ring=1 xsweep=24
 sixstring style=0 pitch=1
 keywarp detune=1 glitch=1 chaos=1 drift=1 spread=1 glide=100 smash=1
 warmstrip drive=1 tube=1 asym=1 reso=0.9 comp=1 fast=1 tone=0.5
+vowel sharp=1 env=1 mdest=1 mdepth=1 mrate=10
+harmony v1=10 v2=1 detune=30 glide=0
+thump drive=1 sens=1 drop=4
+pump lows=1 depth=1

@@ -73,7 +73,7 @@ enum
 	kMDepth,
 	kMRate,
 	kMSync,
-	kMShape, kParamRepeat, kParamSmash, kParamCount
+	kMShape, kParamRepeat, kParamSmash, kParamRewind, kParamCount
 };
 
 static const mp_param_desc k_params[kParamCount] =
@@ -88,6 +88,7 @@ static const mp_param_desc k_params[kParamCount] =
 	TG_MOD_PARAMS(3),
 	TG_BUTTON("repeat", "Repeat"),	// Held: the last step loops (a beat repeat)
 	TG_BUTTON("smash", "Smash"),		// Held: Glitch all the way up
+	TG_BUTTON("rewind", "Rewind"),	// Held: the last third of a second plays backwards, round and round
 };
 
 // The mod LFO's destinations (Dest 1, 2, ...): Glitch, Chaos, Mix
@@ -97,7 +98,7 @@ static const char* const k_mod_names[] = { "Off", "Glitch", "Chaos", "Mix" };
 static const char* const k_grid_names[] = { "1/8", "1/16", "1/32" };
 static const char* const k_pattern_names[] = { "Free", "A", "B", "C", "D", "E", "F", "G", "H" };
 static const char* const k_trigger_names[] = { "Grid", "Hits", "Touch" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, k_grid_names, k_pattern_names, k_trigger_names, 0, TG_MOD_CHOICES(k_mod_names), 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, k_grid_names, k_pattern_names, k_trigger_names, 0, TG_MOD_CHOICES(k_mod_names), 0, 0, 0 };
 enum { trig_grid, trig_hits, trig_touch };
 
 static const unsigned k_grid_ticks[] = { MP_TICKS_PER_BEAT / 2, MP_TICKS_PER_BEAT / 4, MP_TICKS_PER_BEAT / 8 };
@@ -174,7 +175,7 @@ typedef struct
 	float		xpos;
 
 	unsigned	engaged;		// Last block's engaged, for Touch
-	unsigned	repeat;			// Repeat is held: the ring stops recording, and every step loops rep_src
+	unsigned	repeat;			// 1: Repeat is held: the ring stops recording, and every step loops rep_src. 2: Rewind is, and it plays backwards
 	unsigned	rep_src, rep_len;
 	unsigned	heard_note;		// A note has arrived, so Hits can run (it's an insert)
 	unsigned	quiet, hold;	// Sleeping through silence
@@ -444,11 +445,11 @@ static void start_step(kitglitch_state* st, const float* params, unsigned step_f
 // isn't recording, so the slice stays put)
 static void hold_repeat(kitglitch_state* st)
 {
-	st->ev = ev_stutter;
+	st->ev = (st->repeat == 2u) ? ev_reverse : ev_stutter;
 	st->src = st->rep_src;
 	st->len = st->rep_len;
 	st->forward = 0;
-	st->reverse = 0;
+	st->reverse = (st->repeat == 2u);
 	st->speed = 1.0f;
 	st->speed_mul = 1.0f;
 	st->accel = 1.0f;
@@ -727,15 +728,17 @@ static void kitglitch_process(void* state, const mp_fx_block* blk)
 	// Repeat: a press captures the last step's worth of audio and loops it
 	// from now; letting go goes back to the dice, and forgets what was
 	// recorded before (the ring has a gap where it stopped)
-	unsigned rep_btn = tg_on(params[kParamRepeat]);
-	if (rep_btn  &&  !st->repeat)
+	// Rewind is the same hold, but of as much as the ring has (a third of
+	// a second), played backwards and on across the steps.
+	unsigned rep_btn = tg_on(params[kParamRewind]) ? 2u : tg_on(params[kParamRepeat]) ? 1u : 0u;
+	if (rep_btn  &&  st->repeat != rep_btn)
 	{
-		unsigned len = (unsigned)step_frames;
+		unsigned len = (rep_btn == 2u) ? kRingFrames - 512u : (unsigned)step_frames;
 		if (st->valid < len)
 			len = st->valid;
 		if (kMinSlice <= len)
 		{
-			st->repeat = 1;
+			st->repeat = rep_btn;
 			st->rep_src = st->wpos - len;
 			st->rep_len = len;
 			hold_repeat(st);
@@ -812,7 +815,10 @@ static void kitglitch_process(void* state, const mp_fx_block* blk)
 		{
 			st->step = (st->step + 1u) % steps;
 			st->to_next += step_frames;
+			float pos = st->pos;
 			start_step(st, params, (unsigned)step_frames);
+			if (st->repeat == 2u)
+				st->pos = pos;			// Rewind carries on from where it was
 		}
 		if (st->repeat)
 			hold_repeat(st);
@@ -845,7 +851,7 @@ const mp_fx_desc mp_kitglitch_desc =
 	MP_ABI_VERSION,
 	"com.thoughtgrain.kitglitch",
 	"Kit Glitch",
-	MP_VERSION(1, 2, 0),
+	MP_VERSION(1, 3, 0),
 	kParamCount,
 	k_params,
 	kParamGlitch,			// X-Y pad X: gentle .. intense
