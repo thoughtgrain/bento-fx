@@ -1446,8 +1446,6 @@ What the device allows:
 
 ## Performance
 
-*Version 1.2 is an alpha: it hasn't been on a bento yet (see [How I tested them](#how-i-tested-them)).*
-
 The bento turns a plugin off if it uses more than its CPU budget (500 cycles a sample, 64,000 a block) for four blocks in a row. Version 1.0 was too close to that line: once the rest of the bento got busy, the heavier effects dropped out. Version 1.1 cut the work by 56% across the set. For 1.2 I set a ceiling of **30% of the budget** for every effect in its heaviest setting, with all of its new controls turned up, and worked each one down to it.
 
 I measure each plugin by building it with the SDK's exact compiler settings, running it on an emulated Cortex-M7 (QEMU's MPS2-AN500 board), and counting the instructions it runs per 128-frame block, at its defaults and at a busy setting (every band in use, high feedback, the new controls at their heaviest; they're listed in [`tools/busy.txt`](tools/busy.txt)). The table shows the heaviest, as a share of the 64,000-cycle budget. For 1.2 that includes the mod LFO at full depth and 10 Hz on every destination in turn (`fx.py bench --lfo`); its worst destination adds 0.2–0.8%. 1.2's busy settings ask more than 1.1's did, since they include the new features.
@@ -1575,7 +1573,7 @@ python tools/fx.py fuzz                 # random audio, controls, buttons, tempo
 
 ## How I tested them
 
-Version 1.0 of each plugin was tested on a bento, and version 1.1 passed preliminary tests on one. Version 1.2 is an **alpha that hasn't been on a bento yet**: everything below passes, but it still needs a device check before it's merged into main. If one misbehaves on your bento, please open an issue.
+I've run every plugin on a bento, version 1.2 included. It's still an alpha, so if one misbehaves on your bento, please open an issue.
 
 Every plugin passes the SDK's `test`, which checks finite output with every control swept at odd block sizes, processing in place, `reset()` matching a fresh instance, and Live FX tails that end. Every one also passes `build` with no warnings. Beyond that, I measured each one against what it's supposed to do:
 
@@ -1690,7 +1688,7 @@ audio/
 
 ## Changelog
 
-**1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+**1.2.0 (alpha):** new controls for every effect, a new effect, and a 30% CPU ceiling.
 - **Chance on four more MIDI FX,** asked for by a user: **Motion Arp**, **Mutate**, **Stages** and **Life** each have a Chance control. Under 100% some of their notes are left out at random, and everything else stays where it was (the arp keeps its place, Mutate's loop and Life's grid aren't touched). It starts at 100%, where each of the four plays exactly as before, so saved projects are unaffected. With Ratchet, Note Echo, Feel, Euclid, Polyrhythm and Runner, ten MIDI FX now have one.
 - **Four effects moved in the browser.** Vista Chorus, Spiral Flange, Phase Blend and Freq Drift are now under **Modulation**, the category SDK 1.3 added for chorus, flanger and phaser.
 - **Recall 1.2: Capture does Clear's job too,** so the Clear button is gone and Recall's four buttons all fit on the track screen. Press Capture with a loop playing: if you've played something new over it, that becomes the loop; if not, the loop is dropped and it starts listening again. If a loop already holds all 64 notes it can remember, there's no room to keep what you play over it, and Capture leaves silence; press it again to reset.
