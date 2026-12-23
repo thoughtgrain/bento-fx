@@ -9,7 +9,10 @@
 //  The arp: hold keys and it plays them one at a time, a note every Rate.
 //  Mode is the order (Up, Down, Up/Down, Random, As Played, or Chord for
 //  all of them on every step), Octaves how many octaves it climbs through,
-//  Gate each note's length and Swing how late the off-steps are. Latch, a
+//  Gate each note's length and Swing how late the off-steps are. Chance is
+//  how likely each step is to play: under 100% some steps rest, the arp
+//  carries on from where it would have been, and a motion that runs once
+//  a note waits for the next note that does play. Latch, a
 //  latching button, keeps it going after you let go, until you play the
 //  next chord. It's locked to the song's clock, and runs whenever keys are
 //  held, playing or stopped.
@@ -37,7 +40,7 @@
 
 #include "../tg_midi.h"
 
-enum {kMode, kRate, kOctaves, kGate, kSwing, kDest, kCC, kShape, kCCRate, kDepth, kCenter, kLatch, kParamCount };
+enum {kMode, kRate, kOctaves, kGate, kSwing, kChance, kDest, kCC, kShape, kCCRate, kDepth, kCenter, kLatch, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -46,6 +49,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "octaves", "Octaves", 1.0f, 4.0f,   1.0f, mp_unit_int,     mp_curve_linear },
 	{ "gate",    "Gate",    0.1f, 1.0f,   0.5f, mp_unit_percent, mp_curve_linear },
 	{ "swing",   "Swing",   0.5f, 0.75f,  0.5f, mp_unit_percent, mp_curve_linear },
+	{ "chance",  "Chance",  0.0f, 1.0f,   1.0f, mp_unit_percent, mp_curve_linear },
 	{ "dest",    "Dest",    0.0f, 2.0f,   0.0f, mp_unit_choice,  mp_curve_linear },
 	{ "cc",      "CC",      1.0f, 119.0f, 1.0f, mp_unit_int,     mp_curve_linear },	// Mod wheel
 	{ "shape",   "Shape",   0.0f, 4.0f,   0.0f, mp_unit_choice,  mp_curve_linear },
@@ -61,7 +65,7 @@ static const char* const k_shape_names[] = { "Fall", "Rise", "Sine", "Triangle",
 static const char* const k_ccrate_names[] = { "Note", "1/4", "1/2", "1 bar", "2 bars", "4 bars", "8 bars" };
 static const float k_ccrate_beats[] = { 0.0f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f, 32.0f };
 static const char* const* const k_choices[kParamCount] =
-	{ k_mode_names, k_tgm_div_names, 0, 0, 0, k_dest_names, 0, k_shape_names, k_ccrate_names, 0, 0, 0 };
+	{ k_mode_names, k_tgm_div_names, 0, 0, 0, 0, k_dest_names, 0, k_shape_names, k_ccrate_names, 0, 0, 0 };
 enum { mode_up, mode_down, mode_updown, mode_random, mode_played, mode_chord };
 enum { dest_cc, dest_bend, dest_pressure };
 enum { shape_fall, shape_rise, shape_sine, shape_tri, shape_sh };
@@ -238,6 +242,13 @@ static void motionarp_process(void* state, mp_note_block* blk)
 				pick = (unsigned)(tgm_rnd(&st->seed) * (float)span) % span;
 			first = last = pick;
 		}
+		// A rest: the step is skipped, and the arp moves on as if it had played.
+		// (At 100% no number is drawn, so Random plays just as it did before Chance.)
+		if (p[kChance] < 1.0f  &&  p[kChance] <= tgm_rnd(&st->seed))
+		{
+			st->turn++;
+			continue;
+		}
 		for (unsigned pick = first; pick <= last; pick++)
 		{
 			unsigned octave = (mode == mode_chord) ? st->turn % octaves : pick / st->count;
@@ -337,7 +348,7 @@ static void motionarp_process(void* state, mp_note_block* blk)
 
 const mp_note_desc mp_motionarp_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.motionarp", "Motion Arp", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.motionarp", "Motion Arp", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	sizeof(motionarp_state),
 	motionarp_init, motionarp_reset, motionarp_process,

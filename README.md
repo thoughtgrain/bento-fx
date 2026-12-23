@@ -1059,6 +1059,7 @@ An arpeggiator that also sends a controller in time with itself, so one plugin p
 | Octaves | 1–4 | 1 | How many octaves it climbs through (in Chord, each step moves up one) |
 | Gate | 10–100% | 50% | Each note's length, as a share of a step |
 | Swing | 50–75% | 50% | How late every other step is |
+| Chance | 0–100% | 100% | How likely each step is to play. Lower and some steps rest; the arp carries on from where it would have been, and a motion at *Note* waits for the next note that plays |
 | Dest | CC, Pitch Bend, Pressure | CC | What the motion sends |
 | CC | 1–119 | 1 (mod wheel) | Which controller, when Dest is CC |
 | Shape | Fall, Rise, Sine, Triangle, S&H | Fall | How it moves. *Fall* starts at the top and comes down; *S&H* is a new random value each time |
@@ -1142,6 +1143,7 @@ The grid is read a column at a time, one column every Rate: each live cell in th
 | Seed | 10–60% | 30% | How much of the grid starts alive when it's sown |
 | Gate | 10–100% | 60% | Each note's length, as a share of a step |
 | Velocity | 1–127 | 100 | How hard, with no key held |
+| Chance | 0–100% | 100% | How likely each note is to play. Lower leaves some out, so a pattern that has settled still varies. The grid isn't touched |
 | Reroll | Button | Off | Sows the grid again at random |
 | Free | Button (latches) | Off | Plays while the transport is stopped too |
 
@@ -1159,6 +1161,7 @@ Remembers the last notes you played, loops them, and slowly changes them. Play a
 | Mode | Notes, Order, Both | Notes | *Notes:* a step gets a new note from the project's key, within Range of the one you played there. *Order:* a step trades places with another, so the notes stay yours. *Both:* one or the other |
 | Range | 1–24 st | 7 | How far a mutated note may be from the one you played |
 | Gate | 10–100% | 60% | Each note's length, as a share of a step |
+| Chance | 0–100% | 100% | How likely each step is to play. Lower and some steps rest, different ones every pass. The loop isn't touched, and what you play still goes through |
 | Lock | Button (latches) | Off | Nothing changes: no mutations, and new notes don't go into the loop |
 | Free | Button (latches) | Off | The loop plays while the transport is stopped too |
 | Clear | Button | Off | Empties the loop |
@@ -1324,6 +1327,7 @@ A sequencer of eight stages, where each stage is a pitch and a count. A few slid
 | Dir | Forward, Backward, Pendulum | Forward | The order of the stages. *Pendulum* goes there and back |
 | Note | 0–127 | 48 | What it starts from with no key held |
 | Velocity | 1–127 | 100 | ... and how hard (a held key keeps its own) |
+| Chance | 0–100% | 100% | How likely each note is to play. Lower leaves some out, different ones every time round. A tied note plays or rests whole |
 | Free | Button (latches) | Off | Plays while the transport is stopped too |
 
 It starts from the lowest key you hold, like an arpeggiator, and with no key held from Note, while the song plays. It's locked to the song's position, so it's in the same place every time the song comes round. Eight stages are anything from 8 to 32 steps long. The notes you hold aren't played themselves.
@@ -1623,6 +1627,7 @@ Every plugin passes the SDK's `test`, which checks finite output with every cont
   - Multi Motion sends nothing at its defaults. With all four Depths at 50% the lanes run at once on their own numbers and rates (CC 1 changing about 500 times in four bars, CC 10 once a beat). Lane 1's sine peaks at 127 on beat 2 of the bar and reaches 0 on beat 4. Amount at 50% halves a lane's swing (32 to 95), and taking Amount to 0 ends on Center (64) and then sends nothing. Two lanes on one number send only the first lane's shape. Sweeping lane 2's CC knob from 74 to 14 while lane 1 runs sends on 1, 74 and 14 and nothing in between.
   - Motion Arp plays C–E–G up as C E G C E G a 16th apart, down over two octaves from the top G, and Up/Down without repeating the ends. Swing at 66% puts the off-steps at 0.33 of a beat. It stops on the step after the keys come up, and with Latch on it carries on until the next chord's first key. With Shape at Fall and CC Rate at Note, the controller is at 127 in the block before each note starts and falls to 0 by the next. Rise over 1 bar reads 31, 63, 95 and 127 at the four beats. At Depth 0 it sends nothing, and sweeping the CC knob from 1 to 74 sends to those two numbers only.
   - Stages at its defaults in C major plays C C C G D (rest) A F F C over ten steps, and comes round again on step 11.
+  - Chance on Motion Arp, Mutate, Stages and Life: at 100% each plays the same notes as the version before it, in 60 of 60 runs with random settings. At 75, 50 and 25% they play about that share of the notes (Motion Arp 175, 124 and 66 of 252), every one where it was at 100%, and at 0 none.
   - CC Motion's sine swings 32 to 95 at Depth 50% (64 ± 32), in about 127 messages a bar, and sends nothing at its default Depth of 0.
   - Note Bend sends the bend one block before the note, and is back at center 82 ms later at the default 80 ms.
 - **Buttons and key, measured:**
@@ -1686,6 +1691,7 @@ audio/
 ## Changelog
 
 **1.2.0 (alpha, not yet tested on a bento):** new controls for every effect, a new effect, and a 30% CPU ceiling.
+- **Chance on four more MIDI FX,** asked for by a user: **Motion Arp**, **Mutate**, **Stages** and **Life** each have a Chance control. Under 100% some of their notes are left out at random, and everything else stays where it was (the arp keeps its place, Mutate's loop and Life's grid aren't touched). It starts at 100%, where each of the four plays exactly as before, so saved projects are unaffected. With Ratchet, Note Echo, Feel, Euclid, Polyrhythm and Runner, ten MIDI FX now have one.
 - **Four effects moved in the browser.** Vista Chorus, Spiral Flange, Phase Blend and Freq Drift are now under **Modulation**, the category SDK 1.3 added for chorus, flanger and phaser.
 - **Recall 1.2: Capture does Clear's job too,** so the Clear button is gone and Recall's four buttons all fit on the track screen. Press Capture with a loop playing: if you've played something new over it, that becomes the loop; if not, the loop is dropped and it starts listening again. If a loop already holds all 64 notes it can remember, there's no room to keep what you play over it, and Capture leaves silence; press it again to reset.
 - **A tidy-up of names and order across the collection.** Nothing sounds different and saved projects are unaffected (controls are saved by a hidden key, which didn't change). The same idea now has the same name everywhere: for example Spread became **Width** on six effects, Low Cut and HP became **HPF**, Sense became **Sens**, Key became **In Key** on Harmony and Thump, and the knobs called Freeze on Bloom Field and Crumble are now **Pad** and **Stutter**, so Freeze only ever means the hold button. Cryptic labels were spelled out (SRR is **Rate Div**, Pkt Amt is **Drop Amt**, Gens is **Copies**, Crescend is **Swell**). Sixteen plugins had controls moved: Warm Strip's pad controls are now first, toggles that sat among knobs moved after them, Recall leads with Mode, and Life and Multi Motion lead with the control you ride. The full list of renames is in the pull request.
