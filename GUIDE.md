@@ -888,6 +888,7 @@ Two things I lean on with all of them. They stay in the project's key wherever t
 
 - **Order / Octaves** — Up over 2 octaves is the classic. Up/Down is smoother. As Played lets you choose the order with your fingers. Chord turns it into a rhythmic stab that climbs with Octaves.
 - **Rate / Gate / Swing** — 1/16 with Gate at 40–50% is tight. Long Gate (90%+) runs the notes together on a pad. Swing at 58–62% gives it a shuffle.
+- **Chance** — Under 100% some steps rest. The arp doesn't lose its place, so the notes that do play are the ones that would have been there. 70–85% makes a machine-straight arp breathe; 40% is sparse and broken. With the motion at Note, a rest doesn't fire it.
 - **Latch** (button) — Hands free. Play a chord, let go, and it keeps going until you play the next one.
 - **Dest / CC** — What it moves. A CC mapped to cutoff is the main use. Pitch Bend with a small Depth and Fall gives each note a little scoop down.
 - **Shape / CC Rate** — The two together decide what the motion is. Fall at Note is a pluck envelope on every note. Rise at Note is a swell into each note. S&H at Note is a different brightness per note, the classic random filter arp. Rise at 4 or 8 bars opens the filter across a section; Sine at 1 bar breathes.
@@ -948,6 +949,7 @@ Depth starts at 0, where it sends nothing at all, so it never touches a controll
 - **Step / Voices** — Step 2 with Voices 2–3 gives stacked thirds, so it sounds harmonic. Step 1 with Voices 1 is a wandering melody.
 - **Evolve** — The control to ride. At 100% it changes every pass. At 30–50% you get a pattern for a bar or two before it moves on. Turn it to 0 when you hear one you like and it loops until you turn it back up.
 - **Seed** — Low (15–20%) starts sparse and often dies quickly; high (40–50%) starts crowded.
+- **Chance** — Leaves notes out at random without touching the grid. With Evolve at 0 the loop is frozen, and Chance at 60–80% keeps it from sounding like a loop.
 - **Reroll** (button) — A new start.
 - **Note / Velocity / Gate / Free** — Where it sits, how hard, how long, and whether it plays with the song stopped.
 
@@ -962,6 +964,7 @@ Depth starts at 0, where it sends nothing at all, so it never touches a controll
 - **Mode** — Notes brings in new pitches, in key and near what you played. Order only shuffles your own notes around, which keeps the harmony exactly yours. Both does either.
 - **Range** — How far a new note may stray. 3–5 keeps the shape of the melody; 12+ leaps around.
 - **Gate** — Short for a pluck line, long for legato.
+- **Chance** — Change alters what a step plays; Chance decides whether it plays at all. 70–80% opens holes in the line, in different places every pass, and it works with Lock on, so a locked loop can still vary in rhythm.
 - **Lock** (button) — Stops all change. Also stops your playing getting into the loop, so you can play over it.
 - **Free** (button) — Lets it play with the song stopped.
 - **Clear** (button) — Start over.
@@ -1040,6 +1043,7 @@ It's better on leads and arps than on anything that has to be dead on the beat.
 - **Count As** — Repeat for a driving, repeated-note line; Tie for long and short notes, which sounds more like a melody.
 - **Dir** — Pendulum doubles the length of the line for free.
 - **Rate / Gate** — The step and how much of it each note fills.
+- **Chance** — Under 100% some notes are left out, different ones each time round, so a short line stops repeating exactly. 80% is a light touch.
 - **Note / Velocity / Free** — What it plays from with no key held, and whether it plays with the song stopped.
 
 Hold a key and the whole line moves to start from that note, so you can play the line's root through a chord progression with one finger.

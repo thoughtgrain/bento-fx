@@ -20,6 +20,9 @@
 //    Order   the step trades places with another
 //    Both    one or the other
 //
+//  Chance is how likely each step is to play at all: under 100% some steps
+//  rest, different ones every pass. The loop itself isn't touched.
+//
 //  Lock, a latching button, stops everything changing: no mutations, and
 //  new notes don't go into the loop. Find a pass you like and lock it.
 //  Clear, a button, empties the loop.
@@ -27,7 +30,7 @@
 
 #include "../tg_midi.h"
 
-enum { kChange, kLength, kRate, kMode, kRange, kGate, kLock, kFree, kClear, kParamCount };
+enum { kChange, kLength, kRate, kMode, kRange, kGate, kChance, kLock, kFree, kClear, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -37,13 +40,14 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "mode",   "Mode",   0.0f, 2.0f,  0.0f, mp_unit_choice,  mp_curve_linear },
 	{ "range",  "Range",  1.0f, 24.0f, 7.0f, mp_unit_int,     mp_curve_linear },
 	{ "gate",   "Gate",   0.1f, 1.0f,  0.6f, mp_unit_percent, mp_curve_linear },
+	{ "chance", "Chance", 0.0f, 1.0f,  1.0f, mp_unit_percent, mp_curve_linear },
 	{ "lock",   "Lock",   0.0f, 1.0f,  0.0f, mp_unit_toggle,  mp_curve_linear },
 	{ "free",   "Free",   0.0f, 1.0f,  0.0f, mp_unit_toggle,  mp_curve_linear },
 	{ "clear",  "Clear",  0.0f, 1.0f,  0.0f, mp_unit_button,  mp_curve_linear },
 };
 
 static const char* const k_mode_names[] = { "Notes", "Order", "Both" };
-static const char* const* const k_choices[kParamCount] = { 0, 0, k_tgm_div_names, k_mode_names, 0, 0, 0, 0, 0 };
+static const char* const* const k_choices[kParamCount] = { 0, 0, k_tgm_div_names, k_mode_names, 0, 0, 0, 0, 0, 0 };
 
 #define kSteps	16u
 
@@ -116,7 +120,9 @@ static void mutate_process(void* state, mp_note_block* blk)
 					st->note[other] = note; st->home[other] = home; st->vel[other] = vel;
 				}
 			}
-			tgm_add(&st->pool, (float)offsets[k] * bps, p[kGate] * rate, st->note[s], st->vel[s], st->chan, 0, 0);
+			// (At 100% no number is drawn, so the loop mutates just as it did before Chance)
+			if (1.0f <= p[kChance]  ||  tgm_rnd(&st->seed) < p[kChance])
+				tgm_add(&st->pool, (float)offsets[k] * bps, p[kGate] * rate, st->note[s], st->vel[s], st->chan, 0, 0);
 		}
 
 	unsigned at = 0;
@@ -155,7 +161,7 @@ static void mutate_process(void* state, mp_note_block* blk)
 
 const mp_note_desc mp_mutate_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.mutate", "Mutate", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.mutate", "Mutate", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	sizeof(mutate_state),
 	mutate_init, mutate_reset, mutate_process,

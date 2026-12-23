@@ -19,6 +19,10 @@
 //  every pass is new, lower holds a pattern for a few passes, and at 0 it's
 //  frozen into a loop.
 //
+//  Chance is how likely each of those notes is to play: under 100% some
+//  are left out, so a pattern that's settled into a loop still varies. The
+//  grid itself isn't touched.
+//
 //  When the grid dies out, or stops changing, it's sown again at random:
 //  Seed is how much of it starts alive. Reseed, a button, does that now.
 //
@@ -29,7 +33,7 @@
 
 #include "../tg_midi.h"
 
-enum {kEvolve, kRate, kNote, kSpread, kVoices, kSeed, kGate, kVel, kReseed, kFree, kParamCount };
+enum {kEvolve, kRate, kNote, kSpread, kVoices, kSeed, kGate, kVel, kChance, kReseed, kFree, kParamCount };
 
 static const mp_param_desc k_params[kParamCount] =
 {
@@ -41,6 +45,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "seed",   "Seed",     0.1f, 0.6f,   0.3f,   mp_unit_percent, mp_curve_linear },
 	{ "gate",   "Gate",     0.1f, 1.0f,   0.6f,   mp_unit_percent, mp_curve_linear },
 	{ "vel",    "Velocity", 1.0f, 127.0f, 100.0f, mp_unit_int,     mp_curve_linear },
+	{ "chance", "Chance",   0.0f, 1.0f,   1.0f,   mp_unit_percent, mp_curve_linear },
 	{ "reseed", "Reroll",   0.0f, 1.0f,   0.0f,   mp_unit_button,  mp_curve_linear },
 	{ "free",   "Free",     0.0f, 1.0f,   0.0f,   mp_unit_toggle,  mp_curve_linear },
 };
@@ -166,7 +171,8 @@ static void life_process(void* state, mp_note_block* blk)
 			if (!((st->grid[column] >> r) & 1u))
 				continue;
 			int note = tgm_move_steps(tr, base, (int)r * spread);
-			if (note <= 127)
+			// (At 100% no number is drawn, so the grid grows just as it did before Chance)
+			if (note <= 127  &&  (1.0f <= p[kChance]  ||  tgm_rnd(&st->seed) < p[kChance]))
 				tgm_add(&st->pool, (float)offsets[k] * bps, len, note, vel, chan, 0, 0);
 			played++;
 		}
@@ -176,7 +182,7 @@ static void life_process(void* state, mp_note_block* blk)
 
 const mp_note_desc mp_life_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.life", "Life", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.life", "Life", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	sizeof(life_state),
 	life_init, life_reset, life_process,

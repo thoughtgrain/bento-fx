@@ -16,6 +16,9 @@
 //  times, and Tie holds one long note for that many steps. Dir runs the
 //  stages forwards, backwards, or there and back.
 //
+//  Chance is how likely each note is to play: under 100% some are left
+//  out, different ones every time round. A tied note plays or rests whole.
+//
 //  What it starts from: the lowest key you hold, like an arpeggiator. With
 //  no key held it starts from Note, while the song plays (or with Free on,
 //  all the time). It's locked to the song, so it's in the same place every
@@ -27,7 +30,7 @@
 #include "../tg_midi.h"
 
 #define kMaxStages	8u
-enum { kPitch1, kCount1 = kMaxStages, kStages = 2 * kMaxStages, kRate, kGate, kMode, kDir, kNote, kVel, kFree, kParamCount };
+enum { kPitch1, kCount1 = kMaxStages, kStages = 2 * kMaxStages, kRate, kGate, kMode, kDir, kNote, kVel, kChance, kFree, kParamCount };
 
 #define PITCH(n, def)	{ "p" #n, "Pitch " #n, -12.0f, 12.0f, def, mp_unit_int, mp_curve_linear }
 #define COUNT(n, def)	{ "c" #n, "Count " #n, 0.0f,   4.0f,  def, mp_unit_int, mp_curve_linear }
@@ -43,6 +46,7 @@ static const mp_param_desc k_params[kParamCount] =
 	{ "dir",    "Dir",      0.0f, 2.0f,   0.0f,   mp_unit_choice,  mp_curve_linear },
 	{ "note",   "Note",     0.0f, 127.0f, 48.0f,  mp_unit_int,     mp_curve_linear },
 	{ "vel",    "Velocity", 1.0f, 127.0f, 100.0f, mp_unit_int,     mp_curve_linear },
+	{ "chance", "Chance",   0.0f, 1.0f,   1.0f,   mp_unit_percent, mp_curve_linear },
 	{ "free",   "Free",     0.0f, 1.0f,   0.0f,   mp_unit_toggle,  mp_curve_linear },
 };
 
@@ -55,12 +59,14 @@ typedef struct
 	tgm_pool		pool;
 	mp_held_notes	held;
 	mp_tick_counter	ticks;
+	unsigned		seed;
 } stages_state;
 
 static void stages_reset(void* state)
 {
 	stages_state* st = (stages_state*)state;
 	memset(st, 0, sizeof(*st));
+	st->seed = 0x2545F491u;
 	mp_held_clear(&st->held);
 	mp_ticks_reset(&st->ticks);
 }
@@ -116,6 +122,8 @@ static void stages_process(void* state, mp_note_block* blk)
 		unsigned first = back ? (step + 1u == steps[stage]) : (step == 0u);
 		if (tie  &&  !first)
 			continue;
+		if (p[kChance] < 1.0f  &&  p[kChance] <= tgm_rnd(&st->seed))
+			continue;								// Left out this time
 
 		int base = held ? (int)st->held.note[order[0]] : tgm_int(p[kNote]);
 		int pitch = tgm_int(p[kPitch1 + stage]);
@@ -129,7 +137,7 @@ static void stages_process(void* state, mp_note_block* blk)
 
 const mp_note_desc mp_stages_desc =
 {
-	MP_ABI_VERSION, "com.thoughtgrain.stages", "Stages", MP_VERSION(1, 0, 0),
+	MP_ABI_VERSION, "com.thoughtgrain.stages", "Stages", MP_VERSION(1, 1, 0),
 	kParamCount, k_params,
 	sizeof(stages_state),
 	stages_init, stages_reset, stages_process,
